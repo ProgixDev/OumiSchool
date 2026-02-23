@@ -20,11 +20,16 @@ export async function refresh(req: Request, res: Response): Promise<void> {
 
 export async function forgotPassword(req: Request, res: Response): Promise<void> {
   await service.requestPasswordReset(req.body.email as string);
-  sendSuccess(res, { message: "Password reset email sent" });
+  sendSuccess(res, { message: "Password reset code sent" });
 }
 
 export async function resetPassword(req: Request, res: Response): Promise<void> {
-  await service.resetPassword(req.body.token as string, req.body.password as string);
+  await service.resetPassword(
+    req.body.password as string,
+    req.body.token as string | undefined,
+    req.body.email as string | undefined,
+    req.body.code as string | undefined
+  );
   sendSuccess(res, { message: "Password reset successfully" });
 }
 

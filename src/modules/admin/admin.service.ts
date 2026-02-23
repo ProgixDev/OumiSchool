@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors/AppError";
-import { AccountStatus, NotificationType, TutorApprovalStatus, UserRole } from "../../shared/constants/enums";
+import { AccountStatus, NotificationType, ResourceStatus, TutorApprovalStatus, UserRole } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./admin.repo";
 import * as notificationService from "../notifications/notifications.service";
@@ -20,15 +20,38 @@ function derivePaymentStatus(
 // ─── Overview ─────────────────────────────────────────────────────────────────
 
 export async function getOverviewMetrics() {
-  const [users, approvedTutors, pendingApprovals, activeSubscriptions, sessions, classesToday, activeSessions, recentActivity, upcomingClasses, satisfactionRate] =
+  const [
+    users,
+    totalTutors,
+    approvedTutors,
+    pendingApprovals,
+    activeParents,
+    enrolledStudents,
+    resourceCount,
+    activeSubscriptions,
+    sessions,
+    classesToday,
+    classesScheduledPerDay,
+    activeSessions,
+    revenueSummary,
+    recentActivity,
+    upcomingClasses,
+    satisfactionRate,
+  ] =
     await Promise.all([
       repo.countUsers(),
+      repo.countAllTutors(),
       repo.countTutors(),
       repo.countPendingTutors(),
+      repo.countActiveParents(),
+      repo.countStudents(),
+      repo.countResources(),
       repo.countActiveSubscriptions(),
       repo.countSessions(),
       repo.countSessionsToday(),
+      repo.getClassesScheduledPerDay(7),
       repo.countActiveSessions(),
+      repo.aggregateRevenueSummary(),
       repo.findRecentActivity(8),
       repo.findUpcomingClasses(5),
       repo.computePlatformSatisfactionRate(),
@@ -36,12 +59,18 @@ export async function getOverviewMetrics() {
 
   return {
     users,
+    totalTutors,
     approvedTutors,
     pendingApprovals,
+    activeParents,
+    enrolledStudents,
+    resourceCount,
     activeSubscriptions,
     sessions,
     classesToday,
+    classesScheduledPerDay,
     activeSessions,
+    revenueSummary,
     satisfactionRate,
     recentActivity: recentActivity.map((s) => ({
       sessionId: s.id,
@@ -271,6 +300,32 @@ export async function createAdminParent(data: {
 
 export async function listAllResources() {
   return repo.findAllResources();
+}
+
+export async function updateResourceStatus(id: string, status: string) {
+  if (
+    status !== ResourceStatus.DRAFT &&
+    status !== ResourceStatus.PUBLISHED &&
+    status !== ResourceStatus.ARCHIVED
+  ) {
+    throw new ValidationError("Invalid resource status");
+  }
+
+  const resource = await repo.findResourceById(id);
+  if (!resource) throw new NotFoundError("Resource not found");
+
+  return repo.updateResourceStatus(id, status);
+}
+
+export async function archiveResource(id: string) {
+  const resource = await repo.findResourceById(id);
+  if (!resource) throw new NotFoundError("Resource not found");
+
+  if (resource.status === ResourceStatus.ARCHIVED && resource.deletedAt) {
+    return resource;
+  }
+
+  return repo.archiveResource(id);
 }
 
 // ─── Settings ─────────────────────────────────────────────────────────────────

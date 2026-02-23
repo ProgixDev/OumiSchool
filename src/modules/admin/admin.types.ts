@@ -5,6 +5,10 @@ export const UpdateCommissionSchema = z.object({
   commissionPct: z.number().min(0).max(1),
 });
 
+export const UpdateResourceStatusSchema = z.object({
+  status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
+});
+
 export type TutorAdminListRecord = Prisma.TutorGetPayload<{
   include: {
     user: true;

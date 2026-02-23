@@ -1,5 +1,13 @@
 import { NotFoundError, ForbiddenError, DomainError } from "../../shared/errors/AppError";
-import { ParentProfile, CreateChildInput, UpdateChildInput, ChildRecord } from "./parents.types";
+import { Prisma } from "@prisma/client";
+import {
+  AssignChildLessonInput,
+  ChildRecord,
+  CreateChildInput,
+  ParentProfile,
+  UpdateChildInput,
+  UpdateParentProfileInput,
+} from "./parents.types";
 import * as repo from "./parents.repo";
 
 async function requireParent(userId: string): Promise<ParentProfile> {
@@ -31,7 +39,7 @@ export async function getParentProfile(userId: string): Promise<ParentProfile> {
 
 export async function updateParentProfile(
   userId: string,
-  data: Partial<Pick<ParentProfile, "firstName" | "lastName" | "phone" | "location">>
+  data: UpdateParentProfileInput
 ): Promise<ParentProfile> {
   await requireParent(userId);
 
@@ -40,6 +48,11 @@ export async function updateParentProfile(
     lastName: data.lastName,
     phone: data.phone,
     location: data.location,
+    avatarUrl: data.avatarUrl,
+    preferredLanguage: data.preferredLanguage,
+    timezone: data.timezone,
+    notificationPreferences: data.notificationPreferences as Prisma.InputJsonValue | undefined,
+    privacySettings: data.privacySettings as Prisma.InputJsonValue | undefined,
   });
 }
 
@@ -106,4 +119,60 @@ export async function deleteChild(userId: string, childId: string): Promise<void
   }
 
   await repo.softDeleteChild(childId);
+}
+
+export async function updateParentAvatar(userId: string, avatarUrl: string): Promise<ParentProfile> {
+  await requireParent(userId);
+  return repo.updateParentByUserId(userId, { avatarUrl });
+}
+
+export async function requestAccountDeletion(userId: string, reason?: string): Promise<ParentProfile> {
+  await requireParent(userId);
+  return repo.requestParentDeletion(userId, reason);
+}
+
+export async function assignLessonToChild(
+  userId: string,
+  childId: string,
+  data: AssignChildLessonInput
+) {
+  const parent = await requireParent(userId);
+  const child = await repo.findChildById(childId);
+  if (!child) {
+    throw new NotFoundError("Child not found");
+  }
+  ensureOwnership(child, parent.id);
+
+  const lesson = await repo.findLessonById(data.lessonId);
+  if (!lesson) {
+    throw new NotFoundError("Lesson not found");
+  }
+
+  return repo.assignLessonToChild(childId, data.lessonId);
+}
+
+export async function listChildLessons(userId: string, childId: string) {
+  const parent = await requireParent(userId);
+  const child = await repo.findChildById(childId);
+  if (!child) {
+    throw new NotFoundError("Child not found");
+  }
+  ensureOwnership(child, parent.id);
+
+  return repo.listChildAssignedLessons(childId);
+}
+
+export async function removeLessonFromChild(userId: string, childId: string, lessonId: string): Promise<void> {
+  const parent = await requireParent(userId);
+  const child = await repo.findChildById(childId);
+  if (!child) {
+    throw new NotFoundError("Child not found");
+  }
+  ensureOwnership(child, parent.id);
+
+  try {
+    await repo.removeChildLessonAssignment(childId, lessonId);
+  } catch {
+    throw new NotFoundError("Assigned lesson not found");
+  }
 }

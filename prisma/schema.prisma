@@ -18,8 +18,8 @@ datasource db {
 model Subject {
   id        String   @id @default(uuid())
   name      String   @unique
-  color     String   // hex color e.g. "#4F46E5"
-  icon      String?  // icon name/identifier for the UI
+  color     String // hex color e.g. "#4F46E5"
+  icon      String? // icon name/identifier for the UI
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -35,7 +35,7 @@ model User {
   role          String // UserRole: ADMIN | PARENT | TUTOR | CHILD
   status        String   @default("ACTIVE") // AccountStatus: ACTIVE | INACTIVE | SUSPENDED
   emailVerified Boolean  @default(false)
-  expoPushToken String?  // Expo push token for native push notifications
+  expoPushToken String? // Expo push token for native push notifications
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -59,26 +59,33 @@ model User {
 ///////////////////////////
 
 model Parent {
-  id               String   @id @default(uuid())
-  userId           String   @unique
-  user             User     @relation(fields: [userId], references: [id])
-  firstName        String
-  lastName         String
-  phone            String?
-  location         String?
-  stripeCustomerId String?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id                      String    @id @default(uuid())
+  userId                  String    @unique
+  user                    User      @relation(fields: [userId], references: [id])
+  firstName               String
+  lastName                String
+  phone                   String?
+  location                String?
+  avatarUrl               String?
+  preferredLanguage       String?   @default("en")
+  timezone                String?   @default("UTC")
+  notificationPreferences Json?
+  privacySettings         Json?
+  deletionRequestedAt     DateTime?
+  deletionRequestReason   String?
+  stripeCustomerId        String?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
 
-  notes           String?
+  notes String?
 
-  subscription    Subscription?
-  children        Child[]
-  sessions        Session[]
-  reviews         Review[]
-  paymentMethods  PaymentMethod[]
-  orders          Order[]
-  entitlements    ResourceEntitlement[]
+  subscription   Subscription?
+  children       Child[]
+  sessions       Session[]
+  reviews        Review[]
+  paymentMethods PaymentMethod[]
+  orders         Order[]
+  entitlements   ResourceEntitlement[]
 
   @@index([userId])
 }
@@ -88,27 +95,28 @@ model Parent {
 ///////////////////////////
 
 model Child {
-  id          String    @id @default(uuid())
-  parentId    String
-  parent      Parent    @relation(fields: [parentId], references: [id])
-  userId      String?   @unique
-  user        User?     @relation(fields: [userId], references: [id])
+  id               String    @id @default(uuid())
+  parentId         String
+  parent           Parent    @relation(fields: [parentId], references: [id])
+  userId           String?   @unique
+  user             User?     @relation(fields: [userId], references: [id])
   name             String
   dateOfBirth      DateTime
   grade            String
   // Denormalized performance aggregates — updated on every PerformanceRecord write
-  avgScore         Float    @default(0)
-  attendanceRate   Int      @default(0)  // percentage 0-100
-  enrolledSubjects String[]              // subjectIds with at least one activity
+  avgScore         Float     @default(0)
+  attendanceRate   Int       @default(0) // percentage 0-100
+  enrolledSubjects String[] // subjectIds with at least one activity
   deletedAt        DateTime?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  sessions            Session[]
-  groupSessions       SessionChild[]
-  performanceRecords  PerformanceRecord[]
-  reviews             Review[]
-  calendarEvents      CalendarEvent[]
+  sessions           Session[]
+  groupSessions      SessionChild[]
+  performanceRecords PerformanceRecord[]
+  reviews            Review[]
+  calendarEvents     CalendarEvent[]
+  lessonAssignments  ChildLessonAssignment[]
 
   @@index([parentId])
 }
@@ -121,26 +129,27 @@ model Tutor {
   id             String   @id @default(uuid())
   userId         String   @unique
   user           User     @relation(fields: [userId], references: [id])
-  approvalStatus  String   @default("PENDING") // TutorApprovalStatus: PENDING | APPROVED | REJECTED | DEACTIVATED
-  bio             String?
-  hourlyRate      Float
-  rating          Float    @default(0)
-  reviewsCount    Int      @default(0)
-  sessionPricing  Json?    // TutorSessionPricing: { individual?: {online?, presential?}, group?: {online?, presential?, maxStudents?} }
-  subjects        String[]
-  languages       String[]
-  location        String?
-  experience      String?
-  qualifications  String[]
+  approvalStatus String   @default("PENDING") // TutorApprovalStatus: PENDING | APPROVED | REJECTED | DEACTIVATED
+  bio            String?
+  hourlyRate     Float
+  rating         Float    @default(0)
+  reviewsCount   Int      @default(0)
+  sessionPricing Json? // TutorSessionPricing: { individual?: {online?, presential?}, group?: {online?, presential?, maxStudents?} }
+  subjects       String[]
+  languages      String[]
+  location       String?
+  experience     String?
+  qualifications String[]
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  availability  AvailabilitySlot[]
-  sessions      Session[]
-  revenues      Revenue[]
-  lessonSeries  LessonSeries[]
-  lessons       Lesson[]
-  reviews       Review[]
+  availability AvailabilitySlot[]
+  sessions     Session[]
+  revenues     Revenue[]
+  lessonSeries LessonSeries[]
+  lessons      Lesson[]
+  reviews      Review[]
+  payouts      Payout[]
 
   @@index([approvalStatus])
 }
@@ -173,11 +182,11 @@ model Session {
   child       Child     @relation(fields: [childId], references: [id])
   parentId    String
   parent      Parent    @relation(fields: [parentId], references: [id])
-  subjectId   String?   // references Subject.id
-  seriesId    String?   // references LessonSeries.id — set when session is part of a series
-  lessonId    String?   // references Lesson.id — set when session covers a specific lesson
-  mode        String    @default("online")      // SessionMode: online | presential
-  type        String    @default("individual")  // SessionType: individual | group
+  subjectId   String? // references Subject.id
+  seriesId    String? // references LessonSeries.id — set when session is part of a series
+  lessonId    String? // references Lesson.id — set when session covers a specific lesson
+  mode        String    @default("online") // SessionMode: online | presential
+  type        String    @default("individual") // SessionType: individual | group
   recurring   Boolean   @default(false)
   startTime   DateTime
   endTime     DateTime
@@ -224,7 +233,7 @@ model Review {
   childId   String
   child     Child    @relation(fields: [childId], references: [id])
   sessionId String?  @unique // optional: link to a completed session
-  rating    Int      // 1–5
+  rating    Int // 1–5
   comment   String?
   createdAt DateTime @default(now())
 
@@ -240,10 +249,10 @@ model PerformanceRecord {
   id           String   @id @default(uuid())
   childId      String
   child        Child    @relation(fields: [childId], references: [id])
-  subjectId    String   // references Subject.id
-  activityType String   // ActivityType: lesson | exercise | quiz
+  subjectId    String // references Subject.id
+  activityType String // ActivityType: lesson | exercise | quiz
   title        String
-  score        Float?   // 0–100, null if attendance-only
+  score        Float? // 0–100, null if attendance-only
   attended     Boolean  @default(true)
   recordedAt   DateTime @default(now())
   createdAt    DateTime @default(now())
@@ -261,7 +270,7 @@ model LessonSeries {
   id          String   @id @default(uuid())
   tutorId     String
   tutor       Tutor    @relation(fields: [tutorId], references: [id])
-  subjectId   String   // references Subject.id
+  subjectId   String // references Subject.id
   title       String
   description String?
   createdAt   DateTime @default(now())
@@ -277,17 +286,18 @@ model Lesson {
   id            String        @id @default(uuid())
   tutorId       String
   tutor         Tutor         @relation(fields: [tutorId], references: [id])
-  subjectId     String        // references Subject.id
+  subjectId     String // references Subject.id
   seriesId      String?
   series        LessonSeries? @relation(fields: [seriesId], references: [id])
   title         String
   description   String?
-  duration      String?       // e.g. "45 min"
+  duration      String? // e.g. "45 min"
   orderInSeries Int?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  materials LessonMaterial[]
+  materials   LessonMaterial[]
+  assignments ChildLessonAssignment[]
 
   @@index([tutorId])
   @@index([subjectId])
@@ -295,12 +305,25 @@ model Lesson {
 }
 
 model LessonMaterial {
-  id             String   @id @default(uuid())
+  id             String  @id @default(uuid())
   lessonId       String
-  lesson         Lesson   @relation(fields: [lessonId], references: [id])
+  lesson         Lesson  @relation(fields: [lessonId], references: [id])
   title          String
-  soldSeparately Boolean  @default(false)
-  resourceId     String?  // optional link to Resource.id
+  soldSeparately Boolean @default(false)
+  resourceId     String? // optional link to Resource.id
+}
+
+model ChildLessonAssignment {
+  id         String   @id @default(uuid())
+  childId    String
+  child      Child    @relation(fields: [childId], references: [id])
+  lessonId   String
+  lesson     Lesson   @relation(fields: [lessonId], references: [id])
+  assignedAt DateTime @default(now())
+
+  @@unique([childId, lessonId])
+  @@index([childId])
+  @@index([lessonId])
 }
 
 ///////////////////////////
@@ -380,6 +403,24 @@ model Revenue {
   @@index([tutorId])
 }
 
+model Payout {
+  id          String    @id @default(uuid())
+  tutorId     String
+  tutor       Tutor     @relation(fields: [tutorId], references: [id])
+  amount      Float
+  method      String?
+  reference   String?
+  periodStart DateTime?
+  periodEnd   DateTime?
+  paidAt      DateTime?
+  status      String    @default("RECORDED") // PayoutStatus: RECORDED | PAID | FAILED
+  createdAt   DateTime  @default(now())
+
+  @@index([tutorId])
+  @@index([status])
+  @@index([createdAt])
+}
+
 ///////////////////////////
 // MESSAGING
 ///////////////////////////
@@ -444,7 +485,7 @@ model Resource {
   fileUrl     String
   fileSize    String?
   isPaid      Boolean   @default(false)
-  price       Int?      // price in cents (e.g. 999 = $9.99)
+  price       Int? // price in cents (e.g. 999 = $9.99)
   uploaderId  String
   uploader    User      @relation(fields: [uploaderId], references: [id])
   views       Int       @default(0)
@@ -487,7 +528,7 @@ model PaymentMethod {
   id         String   @id @default(uuid())
   parentId   String
   parent     Parent   @relation(fields: [parentId], references: [id])
-  type       String   // PaymentMethodType: card | paypal | bank
+  type       String // PaymentMethodType: card | paypal | bank
   last4      String?
   expiryDate String?
   isDefault  Boolean  @default(false)
@@ -540,7 +581,7 @@ model CalendarEvent {
 model EmailOtp {
   id        String    @id @default(uuid())
   userId    String
-  code      String    // 6-digit numeric code
+  code      String // 6-digit numeric code
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
@@ -563,20 +604,20 @@ model PlatformSetting {
 ///////////////////////////
 
 model Order {
-  id                    String      @id @default(cuid())
+  id                    String                @id @default(cuid())
   parentId              String
-  parent                Parent      @relation(fields: [parentId], references: [id])
-  type                  String      // OrderType: RESOURCE | SESSION | SUBSCRIPTION
-  status                String      // OrderStatus: PENDING | PAID | FAILED | REFUNDED | CANCELLED
-  stripePaymentIntentId String?     @unique
-  amount                Int         // total in cents
-  currency              String      @default("cad")
-  idempotencyKey        String?     @unique
+  parent                Parent                @relation(fields: [parentId], references: [id])
+  type                  String // OrderType: RESOURCE | SESSION | SUBSCRIPTION
+  status                String // OrderStatus: PENDING | PAID | FAILED | REFUNDED | CANCELLED
+  stripePaymentIntentId String?               @unique
+  amount                Int // total in cents
+  currency              String                @default("cad")
+  idempotencyKey        String?               @unique
   metadata              Json?
   items                 OrderItem[]
   entitlements          ResourceEntitlement[]
-  createdAt             DateTime    @default(now())
-  updatedAt             DateTime    @updatedAt
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
 
   @@index([parentId])
   @@index([status])

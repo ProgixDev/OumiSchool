@@ -12,6 +12,14 @@ const revenueInclude = {
   },
 } satisfies Prisma.RevenueInclude;
 
+const payoutInclude = {
+  tutor: {
+    include: {
+      user: true,
+    },
+  },
+} satisfies Prisma.PayoutInclude;
+
 export function createRevenue(
   data: Prisma.RevenueUncheckedCreateInput,
   db: DbClient = prisma
@@ -49,5 +57,23 @@ export function aggregatePlatformRevenue(db: DbClient = prisma) {
     _count: {
       _all: true,
     },
+  });
+}
+
+export function listPayoutsByTutorId(tutorId: string, db: DbClient = prisma) {
+  return db.payout.findMany({
+    where: { tutorId },
+    include: payoutInclude,
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export function createPayout(
+  data: Prisma.PayoutUncheckedCreateInput,
+  db: DbClient = prisma
+) {
+  return db.payout.create({
+    data,
+    include: payoutInclude,
   });
 }

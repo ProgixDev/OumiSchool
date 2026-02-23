@@ -15,7 +15,7 @@ export const paymentsRepo = {
     return prisma.parent.findUnique({
       where: { userId },
       include: {
-        user: { select: { email: true } },
+        user: { select: { email: true, status: true } },
       },
     });
   },

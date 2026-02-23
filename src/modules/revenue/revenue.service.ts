@@ -1,7 +1,7 @@
 import { NotFoundError } from "../../shared/errors/AppError";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./revenue.repo";
-import { RevenueRecord } from "./revenue.types";
+import { CreatePayoutInput, RevenueRecord } from "./revenue.types";
 
 export async function calculateSessionRevenue(sessionId: string): Promise<RevenueRecord> {
   const session = await prisma.session.findUnique({
@@ -130,4 +130,29 @@ export async function getPlatformRevenueSummary(): Promise<{
     totalNet: aggregate._sum.net ?? 0,
     entryCount: aggregate._count._all,
   };
+}
+
+export async function getTutorPayouts(userIdOrTutorId: string) {
+  const tutorByUser = await prisma.tutor.findUnique({ where: { userId: userIdOrTutorId } });
+  const tutorId = tutorByUser?.id ?? userIdOrTutorId;
+  return repo.listPayoutsByTutorId(tutorId);
+}
+
+export async function createTutorPayout(
+  tutorId: string,
+  data: CreatePayoutInput
+) {
+  const tutor = await prisma.tutor.findUnique({ where: { id: tutorId } });
+  if (!tutor) throw new NotFoundError("Tutor not found");
+
+  return repo.createPayout({
+    tutorId,
+    amount: data.amount,
+    method: data.method,
+    reference: data.reference,
+    periodStart: data.periodStart ? new Date(data.periodStart) : undefined,
+    periodEnd: data.periodEnd ? new Date(data.periodEnd) : undefined,
+    paidAt: data.paidAt ? new Date(data.paidAt) : undefined,
+    status: data.status ?? "RECORDED",
+  });
 }

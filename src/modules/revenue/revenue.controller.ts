@@ -19,3 +19,15 @@ export async function getMyRevenueBreakdown(req: Request, res: Response): Promis
 export async function getTutorRevenueBreakdown(req: Request, res: Response): Promise<void> {
   sendSuccess(res, await service.getTutorRevenueBreakdown(req.params.id));
 }
+
+export async function getMyPayouts(req: Request, res: Response): Promise<void> {
+  sendSuccess(res, await service.getTutorPayouts(req.user!.userId));
+}
+
+export async function getTutorPayouts(req: Request, res: Response): Promise<void> {
+  sendSuccess(res, await service.getTutorPayouts(req.params.id));
+}
+
+export async function createTutorPayout(req: Request, res: Response): Promise<void> {
+  sendSuccess(res, await service.createTutorPayout(req.params.id, req.body));
+}

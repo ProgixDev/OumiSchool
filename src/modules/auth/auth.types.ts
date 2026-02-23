@@ -23,8 +23,18 @@ export const ForgotPasswordSchema = z.object({
 });
 
 export const ResetPasswordSchema = z.object({
-  token: z.string(),
+  token: z.string().optional(),
+  email: z.string().email().optional(),
+  code: z.string().length(6).optional(),
   password: z.string().min(8),
+}).superRefine((data, ctx) => {
+  if (data.token) return;
+  if (!data.email || !data.code) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Provide either token, or email + code",
+    });
+  }
 });
 
 export const SendOtpSchema = z.object({

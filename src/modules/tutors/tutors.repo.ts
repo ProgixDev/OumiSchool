@@ -44,12 +44,14 @@ export function findTutorStudents(tutorId: string, db: DbClient = prisma) {
   return db.session.findMany({
     where: {
       tutorId,
-      status: { in: ["ACCEPTED", "SCHEDULED", "COMPLETED"] },
+      status: { in: ["REQUESTED", "ACCEPTED", "SCHEDULED", "COMPLETED"] },
     },
     select: {
       child: true,
       parent: { select: { id: true, firstName: true, lastName: true, user: { select: { email: true } } } },
       subjectId: true,
+      startTime: true,
+      status: true,
     },
     orderBy: { startTime: "desc" },
   });

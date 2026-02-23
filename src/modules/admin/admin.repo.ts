@@ -9,8 +9,20 @@ export function countTutors() {
   return prisma.tutor.count({ where: { approvalStatus: TutorApprovalStatus.APPROVED } });
 }
 
+export function countAllTutors() {
+  return prisma.tutor.count();
+}
+
 export function countPendingTutors() {
   return prisma.tutor.count({ where: { approvalStatus: TutorApprovalStatus.PENDING } });
+}
+
+export function countActiveParents() {
+  return prisma.parent.count({
+    where: {
+      user: { status: "ACTIVE" },
+    },
+  });
 }
 
 export function countActiveSubscriptions() {
@@ -25,6 +37,10 @@ export function countStudents() {
   return prisma.child.count({ where: { deletedAt: null } });
 }
 
+export function countResources() {
+  return prisma.resource.count({ where: { deletedAt: null } });
+}
+
 export function countSessionsToday() {
   const start = new Date();
   start.setUTCHours(0, 0, 0, 0);
@@ -33,6 +49,51 @@ export function countSessionsToday() {
   return prisma.session.count({
     where: { startTime: { gte: start, lte: end }, status: { in: ["ACCEPTED", "SCHEDULED", "COMPLETED"] } },
   });
+}
+
+export async function getClassesScheduledPerDay(days = 7) {
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCDate(start.getUTCDate() - (days - 1));
+
+  const rows = await prisma.session.findMany({
+    where: {
+      startTime: { gte: start },
+      status: { in: ["ACCEPTED", "SCHEDULED", "COMPLETED"] },
+    },
+    select: { startTime: true },
+    orderBy: { startTime: "asc" },
+  });
+
+  const buckets = new Map<string, number>();
+  for (let i = 0; i < days; i += 1) {
+    const d = new Date(start);
+    d.setUTCDate(start.getUTCDate() + i);
+    buckets.set(d.toISOString().slice(0, 10), 0);
+  }
+
+  for (const row of rows) {
+    const key = row.startTime.toISOString().slice(0, 10);
+    if (buckets.has(key)) {
+      buckets.set(key, (buckets.get(key) ?? 0) + 1);
+    }
+  }
+
+  return Array.from(buckets.entries()).map(([date, count]) => ({ date, count }));
+}
+
+export async function aggregateRevenueSummary() {
+  const aggregate = await prisma.revenue.aggregate({
+    _sum: { gross: true, commission: true, net: true },
+    _count: { _all: true },
+  });
+
+  return {
+    totalGross: aggregate._sum.gross ?? 0,
+    totalCommission: aggregate._sum.commission ?? 0,
+    totalNet: aggregate._sum.net ?? 0,
+    entryCount: aggregate._count._all,
+  };
 }
 
 export function countActiveSessions() {
@@ -103,7 +164,7 @@ export async function findAllTutorsEnriched() {
 
   const tutorIds = tutors.map((t) => t.id);
 
-  const [monthSessions, completedSessions, acceptedSessions, tutorStudentPairs] = await Promise.all([
+  const [monthSessions, completedSessions, acceptedSessions, tutorStudentPairs, revenueByTutor] = await Promise.all([
     prisma.session.groupBy({
       by: ["tutorId"],
       where: { tutorId: { in: tutorIds }, startTime: { gte: startOfMonth } },
@@ -127,6 +188,11 @@ export async function findAllTutorsEnriched() {
       distinct: ["tutorId", "childId"],
       select: { tutorId: true, childId: true },
     }),
+    prisma.revenue.groupBy({
+      by: ["tutorId"],
+      where: { tutorId: { in: tutorIds } },
+      _sum: { gross: true, commission: true, net: true },
+    }),
   ]);
 
   const monthMap = new Map(monthSessions.map((r) => [r.tutorId, r._count._all]));
@@ -143,6 +209,17 @@ export async function findAllTutorsEnriched() {
   for (const pair of tutorStudentPairs) {
     studentsCountMap.set(pair.tutorId, (studentsCountMap.get(pair.tutorId) ?? 0) + 1);
   }
+
+  const revenueMap = new Map(
+    revenueByTutor.map((r) => [
+      r.tutorId,
+      {
+        gross: r._sum.gross ?? 0,
+        commission: r._sum.commission ?? 0,
+        net: r._sum.net ?? 0,
+      },
+    ])
+  );
 
   // responseTime: avg hours from session creation to acceptance (updatedAt proxy)
   const responseTimeAccum = new Map<string, { totalMs: number; count: number }>();
@@ -171,6 +248,7 @@ export async function findAllTutorsEnriched() {
       completionRate,
       satisfactionRate,
       responseTimeHours,
+      revenue: revenueMap.get(t.id) ?? { gross: 0, commission: 0, net: 0 },
     };
   });
 }
@@ -305,6 +383,32 @@ export function reactivateStudent(id: string) {
 
 export function findAllResources() {
   return prisma.resource.findMany({ include: { uploader: true }, orderBy: { createdAt: "desc" } });
+}
+
+export function findResourceById(id: string) {
+  return prisma.resource.findUnique({ where: { id }, include: { uploader: true } });
+}
+
+export function updateResourceStatus(id: string, status: string) {
+  return prisma.resource.update({
+    where: { id },
+    data: {
+      status,
+      deletedAt: status === "ARCHIVED" ? new Date() : null,
+    },
+    include: { uploader: true },
+  });
+}
+
+export function archiveResource(id: string) {
+  return prisma.resource.update({
+    where: { id },
+    data: {
+      status: "ARCHIVED",
+      deletedAt: new Date(),
+    },
+    include: { uploader: true },
+  });
 }
 
 export async function getOrCreatePlatformSetting() {

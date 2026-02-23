@@ -39,5 +39,11 @@ export async function createAdminTutor(req: Request, res: Response): Promise<voi
 export async function createAdminParent(req: Request, res: Response): Promise<void> { sendCreated(res, await service.createAdminParent(req.body)); }
 export async function deactivateParent(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.updateParentStatus(req.params.id, "SUSPENDED")); }
 export async function listResources(_req: Request, res: Response): Promise<void> { sendSuccess(res, await service.listAllResources()); }
+export async function updateResourceStatus(req: Request, res: Response): Promise<void> {
+  sendSuccess(res, await service.updateResourceStatus(req.params.id, req.body.status));
+}
+export async function archiveResource(req: Request, res: Response): Promise<void> {
+  sendSuccess(res, await service.archiveResource(req.params.id));
+}
 export async function getCommission(_req: Request, res: Response): Promise<void> { sendSuccess(res, await service.getCommission()); }
 export async function updateCommission(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.updateCommission(req.body.commissionPct)); }

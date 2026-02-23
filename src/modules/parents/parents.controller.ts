@@ -10,6 +10,19 @@ export async function updateProfile(req: Request, res: Response): Promise<void> 
   const data = await service.updateParentProfile(req.user!.userId, req.body);
   sendSuccess(res, data);
 }
+export async function uploadAvatar(req: Request, res: Response): Promise<void> {
+  if (!req.file) {
+    sendSuccess(res, { message: "No avatar uploaded" });
+    return;
+  }
+  const avatarUrl = `/uploads/${req.file.filename}`;
+  const data = await service.updateParentAvatar(req.user!.userId, avatarUrl);
+  sendSuccess(res, data);
+}
+export async function requestDeletion(req: Request, res: Response): Promise<void> {
+  const data = await service.requestAccountDeletion(req.user!.userId, req.body.reason as string | undefined);
+  sendSuccess(res, data);
+}
 export async function listChildren(req: Request, res: Response): Promise<void> {
   const data = await service.listChildren(req.user!.userId);
   sendSuccess(res, data);
@@ -25,6 +38,18 @@ export async function getChild(req: Request, res: Response): Promise<void> {
 export async function updateChild(req: Request, res: Response): Promise<void> {
   const data = await service.updateChild(req.user!.userId, req.params.id, req.body);
   sendSuccess(res, data);
+}
+export async function listChildLessons(req: Request, res: Response): Promise<void> {
+  const data = await service.listChildLessons(req.user!.userId, req.params.id);
+  sendSuccess(res, data);
+}
+export async function assignLessonToChild(req: Request, res: Response): Promise<void> {
+  const data = await service.assignLessonToChild(req.user!.userId, req.params.id, req.body);
+  sendCreated(res, data);
+}
+export async function removeLessonFromChild(req: Request, res: Response): Promise<void> {
+  await service.removeLessonFromChild(req.user!.userId, req.params.id, req.params.lessonId);
+  sendNoContent(res);
 }
 export async function deleteChild(req: Request, res: Response): Promise<void> {
   await service.deleteChild(req.user!.userId, req.params.id);

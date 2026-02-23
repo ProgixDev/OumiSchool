@@ -22,15 +22,7 @@ import {
   CreateSessionIntentInput,
   CreateSubscriptionIntentInput,
 } from "./payments.types";
-
-function getTimeOfDay(date: Date): string {
-  return `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
-}
-
-function parseMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + m;
-}
+import { assertWithinAvailabilityForTimezone } from "../../shared/utils/timezone";
 
 async function getOrCreateStripeCustomer(
   parent: NonNullable<Awaited<ReturnType<typeof repo.getParentByUserId>>>
@@ -119,19 +111,13 @@ export async function createSessionIntent(
     throw new ForbiddenError("Tutor is not available for booking");
   }
 
-  // Validate availability
-  const day = startTime.getUTCDay();
-  const startMin = parseMinutes(getTimeOfDay(startTime));
-  const endMin = parseMinutes(getTimeOfDay(endTime));
-  const withinAvail = (tutor as any).availability?.some(
-    (slot: { dayOfWeek: number; startTime: string; endTime: string }) =>
-      slot.dayOfWeek === day &&
-      startMin >= parseMinutes(slot.startTime) &&
-      endMin <= parseMinutes(slot.endTime)
+  const bookingTimeZone = data.timezone || (parent as any).timezone || "UTC";
+  assertWithinAvailabilityForTimezone(
+    (tutor as any).availability ?? [],
+    startTime,
+    endTime,
+    bookingTimeZone
   );
-  if (!withinAvail) {
-    throw new ValidationError("Requested time is outside tutor availability");
-  }
 
   // Check overlap
   const overlaps = await repo2.findOverlappingSessions(

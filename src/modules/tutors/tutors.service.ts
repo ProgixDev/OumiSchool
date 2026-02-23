@@ -15,6 +15,61 @@ function validateTimeRange(startTime: string, endTime: string): void {
   }
 }
 
+function startOfWeekUTC(date: Date): Date {
+  const d = new Date(date);
+  d.setUTCHours(0, 0, 0, 0);
+  const day = d.getUTCDay();
+  const diff = (day + 6) % 7; // Monday-based week
+  d.setUTCDate(d.getUTCDate() - diff);
+  return d;
+}
+
+function buildWeeklyAvailability(
+  slots: Array<{ dayOfWeek: number; startTime: string; endTime: string }>,
+  weekStartDate: Date
+) {
+  return Array.from({ length: 7 }).map((_, i) => {
+    const date = new Date(weekStartDate);
+    date.setUTCDate(weekStartDate.getUTCDate() + i);
+    const dayOfWeek = date.getUTCDay();
+    const daySlots = slots
+      .filter((slot) => slot.dayOfWeek === dayOfWeek)
+      .map((slot) => ({ startTime: slot.startTime, endTime: slot.endTime }));
+    return {
+      date: date.toISOString().slice(0, 10),
+      dayOfWeek,
+      slots: daySlots,
+    };
+  });
+}
+
+function buildMonthlyAvailability(
+  slots: Array<{ dayOfWeek: number; startTime: string; endTime: string }>,
+  monthToken?: string
+) {
+  const now = new Date();
+  const [year, monthIndex] = monthToken
+    ? monthToken.split("-").map(Number)
+    : [now.getUTCFullYear(), now.getUTCMonth() + 1];
+  const first = new Date(Date.UTC(year, monthIndex - 1, 1));
+  const last = new Date(Date.UTC(year, monthIndex, 0));
+  const daysInMonth = last.getUTCDate();
+
+  return Array.from({ length: daysInMonth }).map((_, i) => {
+    const date = new Date(first);
+    date.setUTCDate(first.getUTCDate() + i);
+    const dayOfWeek = date.getUTCDay();
+    const daySlots = slots
+      .filter((slot) => slot.dayOfWeek === dayOfWeek)
+      .map((slot) => ({ startTime: slot.startTime, endTime: slot.endTime }));
+    return {
+      date: date.toISOString().slice(0, 10),
+      dayOfWeek,
+      slots: daySlots,
+    };
+  });
+}
+
 async function requireTutorByUserId(userId: string): Promise<TutorPublicProfile> {
   const tutor = await repo.findTutorByUserId(userId);
   if (!tutor) {
@@ -60,19 +115,98 @@ export async function getTutorAvailability(id: string) {
   return repo.findAvailabilityByTutorId(id);
 }
 
+export async function getTutorAvailabilityWeekly(id: string, query: { weekStart?: string } = {}) {
+  const slots = await getTutorAvailability(id);
+  const weekStart = query.weekStart ? new Date(query.weekStart) : startOfWeekUTC(new Date());
+  return {
+    weekStart: startOfWeekUTC(weekStart).toISOString(),
+    days: buildWeeklyAvailability(slots, startOfWeekUTC(weekStart)),
+  };
+}
+
+export async function getTutorAvailabilityMonthly(id: string, query: { month?: string } = {}) {
+  const slots = await getTutorAvailability(id);
+  return {
+    month: query.month ?? new Date().toISOString().slice(0, 7),
+    days: buildMonthlyAvailability(slots, query.month),
+  };
+}
+
 export async function listTutorStudents(userId: string) {
   const tutor = await requireTutorByUserId(userId);
   const sessions = await repo.findTutorStudents(tutor.id);
+  const subjectIds = Array.from(
+    new Set(sessions.map((session) => session.subjectId).filter(Boolean)),
+  ) as string[];
+  const subjects = subjectIds.length
+    ? await prisma.subject.findMany({
+        where: { id: { in: subjectIds } },
+        select: { id: true, name: true, color: true, icon: true },
+      })
+    : [];
+  const subjectById = new Map(subjects.map((subject) => [subject.id, subject]));
 
-  // Dedupe by childId, keep most recent session info per child
-  const seen = new Map<string, (typeof sessions)[number]>();
-  for (const s of sessions) {
-    if (!seen.has(s.child.id)) seen.set(s.child.id, s);
+  type StudentAggregate = {
+    child: (typeof sessions)[number]["child"];
+    parent: (typeof sessions)[number]["parent"];
+    sessionsTotal: number;
+    nextSessionAt: Date | null;
+    primarySubjectId: string | null;
+    primarySubjectName: string | null;
+    primarySubjectColor: string | null;
+  };
+
+  const now = Date.now();
+  const byChild = new Map<string, StudentAggregate>();
+  for (const session of sessions) {
+    const existing = byChild.get(session.child.id);
+    const sessionTs = session.startTime.getTime();
+    const subjectInfo = session.subjectId
+      ? subjectById.get(session.subjectId)
+      : null;
+
+    if (!existing) {
+      byChild.set(session.child.id, {
+        child: session.child,
+        parent: session.parent,
+        sessionsTotal: 1,
+        nextSessionAt: sessionTs > now ? session.startTime : null,
+        primarySubjectId: subjectInfo?.id ?? null,
+        primarySubjectName: subjectInfo?.name ?? null,
+        primarySubjectColor: subjectInfo?.color ?? null,
+      });
+      continue;
+    }
+
+    existing.sessionsTotal += 1;
+    if (
+      sessionTs > now &&
+      (!existing.nextSessionAt ||
+        sessionTs < existing.nextSessionAt.getTime())
+    ) {
+      existing.nextSessionAt = session.startTime;
+    }
+    if (!existing.primarySubjectId && subjectInfo) {
+      existing.primarySubjectId = subjectInfo.id;
+      existing.primarySubjectName = subjectInfo.name;
+      existing.primarySubjectColor = subjectInfo.color;
+    }
   }
-  return Array.from(seen.values()).map((s) => ({
-    child: s.child,
-    parent: s.parent,
-    subjectId: s.subjectId,
+
+  return Array.from(byChild.values()).map((entry) => ({
+    child: entry.child,
+    parent: entry.parent,
+    sessionsTotal: entry.sessionsTotal,
+    nextSessionAt: entry.nextSessionAt,
+    progressScore: entry.child.avgScore,
+    attendanceRate: entry.child.attendanceRate,
+    primarySubject: entry.primarySubjectId
+      ? {
+          id: entry.primarySubjectId,
+          name: entry.primarySubjectName ?? "Matière",
+          color: entry.primarySubjectColor ?? "#6366F1",
+        }
+      : null,
   }));
 }
 
@@ -169,9 +303,43 @@ export async function removeAvailabilitySlot(userId: string, slotId: string): Pr
   await repo.deleteAvailabilitySlot(slotId);
 }
 
+export async function getMyAvailabilityWeekly(userId: string, query: { weekStart?: string } = {}) {
+  const tutor = await requireTutorByUserId(userId);
+  const slots = await repo.findAvailabilityByTutorId(tutor.id);
+  const weekStart = query.weekStart ? new Date(query.weekStart) : startOfWeekUTC(new Date());
+  return {
+    weekStart: startOfWeekUTC(weekStart).toISOString(),
+    days: buildWeeklyAvailability(slots, startOfWeekUTC(weekStart)),
+  };
+}
+
+export async function getMyAvailabilityMonthly(userId: string, query: { month?: string } = {}) {
+  const tutor = await requireTutorByUserId(userId);
+  const slots = await repo.findAvailabilityByTutorId(tutor.id);
+  return {
+    month: query.month ?? new Date().toISOString().slice(0, 7),
+    days: buildMonthlyAvailability(slots, query.month),
+  };
+}
+
 export async function listTutorSessions(userId: string) {
   const tutor = await requireTutorByUserId(userId);
-  return repo.findTutorSessions(tutor.id);
+  const sessions = await repo.findTutorSessions(tutor.id);
+  const subjectIds = Array.from(
+    new Set(sessions.map((session) => session.subjectId).filter(Boolean)),
+  ) as string[];
+  const subjects = subjectIds.length
+    ? await prisma.subject.findMany({
+        where: { id: { in: subjectIds } },
+        select: { id: true, name: true, color: true, icon: true },
+      })
+    : [];
+  const byId = new Map(subjects.map((subject) => [subject.id, subject]));
+
+  return sessions.map((session) => ({
+    ...session,
+    subject: session.subjectId ? byId.get(session.subjectId) ?? null : null,
+  }));
 }
 
 export async function getTutorEarnings(userId: string): Promise<{

@@ -13,8 +13,31 @@ export const UpdateChildSchema = z.object({
   grade: z.string().min(1).optional(),
 });
 
+export const UpdateParentProfileSchema = z.object({
+  firstName: z.string().min(1).optional(),
+  lastName: z.string().min(1).optional(),
+  phone: z.string().optional(),
+  location: z.string().optional(),
+  avatarUrl: z.string().optional(),
+  preferredLanguage: z.string().min(2).max(10).optional(),
+  timezone: z.string().min(2).max(64).optional(),
+  notificationPreferences: z.record(z.unknown()).optional(),
+  privacySettings: z.record(z.unknown()).optional(),
+});
+
+export const RequestDeletionSchema = z.object({
+  reason: z.string().min(3).max(500).optional(),
+});
+
+export const AssignChildLessonSchema = z.object({
+  lessonId: z.string().uuid(),
+});
+
 export type CreateChildInput = z.infer<typeof CreateChildSchema>;
 export type UpdateChildInput = z.infer<typeof UpdateChildSchema>;
+export type UpdateParentProfileInput = z.infer<typeof UpdateParentProfileSchema>;
+export type RequestDeletionInput = z.infer<typeof RequestDeletionSchema>;
+export type AssignChildLessonInput = z.infer<typeof AssignChildLessonSchema>;
 
 export type ParentProfile = Prisma.ParentGetPayload<{
   include: {

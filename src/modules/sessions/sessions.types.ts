@@ -6,8 +6,9 @@ export const RequestSessionSchema = z.object({
   childId: z.string().uuid(),
   // For group sessions: additional children beyond the primary childId
   childrenIds: z.array(z.string().uuid()).optional(),
-  startTime: z.string().datetime(),
-  endTime: z.string().datetime(),
+  startTime: z.string().datetime({ offset: true }),
+  endTime: z.string().datetime({ offset: true }),
+  timezone: z.string().min(2).max(64).optional(),
   subjectId: z.string().uuid().optional(),
   seriesId: z.string().uuid().optional(),
   lessonId: z.string().uuid().optional(),

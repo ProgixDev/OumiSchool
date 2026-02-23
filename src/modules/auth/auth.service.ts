@@ -13,6 +13,11 @@ import { AccountStatus, UserRole } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./auth.repo";
 import { AuthResult, LoginInput, RegisterInput } from "./auth.types";
+import {
+  sendOtpEmail,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from "../../shared/utils/email";
 
 // Token reuse tracked in DB (PasswordResetToken table) instead of in-memory Sets
 // so it survives server restarts and works across multiple instances.
@@ -360,6 +365,13 @@ export async function registerUser(input: RegisterInput): Promise<AuthResult> {
     return hydrated;
   });
 
+  const verificationToken = jwt.sign(
+    { userId: user.id, action: "verify-email" },
+    process.env.JWT_SECRET as string,
+    { expiresIn: "24h" } as jwt.SignOptions
+  );
+  await sendVerificationEmail(user.email, verificationToken);
+
   return buildAuthResult(user);
 }
 
@@ -415,15 +427,32 @@ export async function requestPasswordReset(email: string): Promise<void> {
     throw new ForbiddenError("Cannot reset password for inactive account");
   }
 
-  // Token issuance is represented by signing; delivery is handled by external channel.
-  jwt.sign(
-    { userId: user.id, action: "reset-password" },
-    process.env.JWT_SECRET as string,
-    { expiresIn: "15m" } as jwt.SignOptions
-  );
+  // Invalidate any previous unused password-reset OTPs for this user.
+  await prisma.passwordResetToken.updateMany({
+    where: {
+      userId: user.id,
+      usedAt: null,
+      token: { startsWith: "pwdotp:" },
+    },
+    data: { usedAt: new Date() },
+  });
+
+  const code = String(Math.floor(100_000 + Math.random() * 900_000));
+  const tokenValue = `pwdotp:${user.id}:${code}`;
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+  await prisma.passwordResetToken.create({
+    data: {
+      userId: user.id,
+      token: tokenValue,
+      expiresAt,
+    },
+  });
+
+  await sendPasswordResetEmail(user.email, code);
 }
 
-export async function resetPassword(token: string, password: string): Promise<void> {
+async function resetPasswordWithJwtToken(token: string, password: string): Promise<void> {
   if (await isTokenUsed(token)) {
     throw new UnauthorizedError("Reset token has already been used");
   }
@@ -453,6 +482,52 @@ export async function resetPassword(token: string, password: string): Promise<vo
   await markTokenUsed(user.id, token, new Date(payload.exp * 1000));
 }
 
+async function resetPasswordWithOtp(email: string, code: string, password: string): Promise<void> {
+  const user = await repo.findUserByEmail(email);
+  if (!user) {
+    throw new NotFoundError("User not found");
+  }
+
+  const otpRow = await prisma.passwordResetToken.findFirst({
+    where: {
+      userId: user.id,
+      usedAt: null,
+      expiresAt: { gt: new Date() },
+      token: { startsWith: `pwdotp:${user.id}:`, endsWith: `:${code}` },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  if (!otpRow) {
+    throw new UnauthorizedError("Invalid or expired reset code");
+  }
+
+  const passwordHash = await bcrypt.hash(password, Number(process.env.BCRYPT_ROUNDS ?? 12));
+  await repo.updateUserPassword(user.id, passwordHash);
+  await prisma.passwordResetToken.update({
+    where: { id: otpRow.id },
+    data: { usedAt: new Date() },
+  });
+}
+
+export async function resetPassword(
+  password: string,
+  token?: string,
+  email?: string,
+  code?: string
+): Promise<void> {
+  if (token) {
+    await resetPasswordWithJwtToken(token, password);
+    return;
+  }
+
+  if (!email || !code) {
+    throw new ValidationError("Provide either token, or email + code");
+  }
+
+  await resetPasswordWithOtp(email, code, password);
+}
+
 // ─── OTP ──────────────────────────────────────────────────────────────────────
 
 export async function sendOtp(email: string): Promise<void> {
@@ -476,9 +551,7 @@ export async function sendOtp(email: string): Promise<void> {
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
   await prisma.emailOtp.create({ data: { userId: user.id, code, expiresAt } });
-
-  // TODO: replace with real email delivery
-  console.log(`[OTP] ${email} → code: ${code} (expires ${expiresAt.toISOString()})`);
+  await sendOtpEmail(email, code);
 }
 
 export async function verifyOtp(email: string, code: string): Promise<void> {

@@ -22,40 +22,46 @@ import * as revenueService from "../revenue/revenue.service";
 import * as notificationService from "../notifications/notifications.service";
 import { RequestSessionInput, SessionWithRelations } from "./sessions.types";
 import { stripe } from "../../shared/utils/stripe";
+import { assertWithinAvailabilityForTimezone } from "../../shared/utils/timezone";
+
+type SessionSubjectInfo = {
+  id: string;
+  name: string;
+  color: string;
+  icon: string | null;
+};
+
+type SessionWithSubject = SessionWithRelations & {
+  subject: SessionSubjectInfo | null;
+};
 
 function canTransition(from: SessionStatus, to: SessionStatus): boolean {
   return SESSION_TRANSITIONS[from]?.includes(to) ?? false;
 }
 
-function getTimeOfDay(date: Date): string {
-  return `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
-}
-
-function parseMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + m;
-}
-
-function assertWithinAvailability(
-  availability: Array<{ dayOfWeek: number; startTime: string; endTime: string }>,
-  start: Date,
-  end: Date
-): void {
-  const day = start.getUTCDay();
-  const startMinutes = parseMinutes(getTimeOfDay(start));
-  const endMinutes = parseMinutes(getTimeOfDay(end));
-
-  const ok = availability.some((slot) => {
-    if (slot.dayOfWeek !== day) {
-      return false;
-    }
-
-    return startMinutes >= parseMinutes(slot.startTime) && endMinutes <= parseMinutes(slot.endTime);
-  });
-
-  if (!ok) {
-    throw new ValidationError("Requested time is outside tutor availability");
+async function attachSubjectsToSessions(
+  sessions: SessionWithRelations[],
+): Promise<SessionWithSubject[]> {
+  const subjectIds = Array.from(
+    new Set(sessions.map((session) => session.subjectId).filter(Boolean)),
+  ) as string[];
+  if (!subjectIds.length) {
+    return sessions.map((session) => ({
+      ...session,
+      subject: null,
+    }));
   }
+
+  const subjects = await prisma.subject.findMany({
+    where: { id: { in: subjectIds } },
+    select: { id: true, name: true, color: true, icon: true },
+  });
+  const byId = new Map(subjects.map((subject) => [subject.id, subject]));
+
+  return sessions.map((session) => ({
+    ...session,
+    subject: session.subjectId ? byId.get(session.subjectId) ?? null : null,
+  }));
 }
 
 async function requireSession(id: string): Promise<SessionWithRelations> {
@@ -79,20 +85,27 @@ function assertCanView(user: AuthPayload, session: SessionWithRelations): void {
   }
 }
 
-export async function listSessions(user: AuthPayload): Promise<SessionWithRelations[]> {
-  return repo.listSessionsByRole(user);
+export async function listSessions(
+  user: AuthPayload,
+): Promise<SessionWithSubject[]> {
+  const sessions = await repo.listSessionsByRole(user);
+  return attachSubjectsToSessions(sessions);
 }
 
-export async function getSessionById(user: AuthPayload, id: string): Promise<SessionWithRelations> {
+export async function getSessionById(
+  user: AuthPayload,
+  id: string,
+): Promise<SessionWithSubject> {
   const session = await requireSession(id);
   assertCanView(user, session);
-  return session;
+  const [enriched] = await attachSubjectsToSessions([session]);
+  return enriched;
 }
 
 export async function requestSession(
   user: AuthPayload,
   data: RequestSessionInput
-): Promise<SessionWithRelations> {
+): Promise<SessionWithSubject> {
   if (user.role !== UserRole.PARENT) {
     throw new ForbiddenError("Only parents can request sessions");
   }
@@ -155,7 +168,13 @@ export async function requestSession(
     throw new ForbiddenError("Tutor is not available for booking");
   }
 
-  assertWithinAvailability(tutor.availability, startTime, endTime);
+  const bookingTimeZone = data.timezone || parent.timezone || "UTC";
+  assertWithinAvailabilityForTimezone(
+    tutor.availability,
+    startTime,
+    endTime,
+    bookingTimeZone
+  );
 
   const hours = (endTime.getTime() - startTime.getTime()) / 3_600_000;
   const price = Number((hours * tutor.hourlyRate).toFixed(2));
@@ -206,10 +225,14 @@ export async function requestSession(
     { sessionId: session.id, parentId: parent.id }
   );
 
-  return session;
+  const [enriched] = await attachSubjectsToSessions([session]);
+  return enriched;
 }
 
-export async function acceptSession(user: AuthPayload, id: string): Promise<SessionWithRelations> {
+export async function acceptSession(
+  user: AuthPayload,
+  id: string,
+): Promise<SessionWithSubject> {
   if (user.role !== UserRole.TUTOR) {
     throw new ForbiddenError("Only tutors can accept sessions");
   }
@@ -230,10 +253,14 @@ export async function acceptSession(user: AuthPayload, id: string): Promise<Sess
     { sessionId: updated.id }
   );
 
-  return updated;
+  const [enriched] = await attachSubjectsToSessions([updated]);
+  return enriched;
 }
 
-export async function scheduleSession(user: AuthPayload, id: string): Promise<SessionWithRelations> {
+export async function scheduleSession(
+  user: AuthPayload,
+  id: string,
+): Promise<SessionWithSubject> {
   const session = await requireSession(id);
 
   const isTutorOwner = user.role === UserRole.TUTOR && session.tutor.userId === user.userId;
@@ -246,10 +273,17 @@ export async function scheduleSession(user: AuthPayload, id: string): Promise<Se
     throw new DomainError("Invalid session state transition");
   }
 
-  return repo.updateSessionById(id, { status: SessionStatus.SCHEDULED });
+  const updated = await repo.updateSessionById(id, {
+    status: SessionStatus.SCHEDULED,
+  });
+  const [enriched] = await attachSubjectsToSessions([updated]);
+  return enriched;
 }
 
-export async function rejectSession(user: AuthPayload, id: string): Promise<SessionWithRelations> {
+export async function rejectSession(
+  user: AuthPayload,
+  id: string,
+): Promise<SessionWithSubject> {
   if (user.role !== UserRole.TUTOR) {
     throw new ForbiddenError("Only tutors can reject sessions");
   }
@@ -296,10 +330,14 @@ export async function rejectSession(user: AuthPayload, id: string): Promise<Sess
     }
   }
 
-  return updated;
+  const [enriched] = await attachSubjectsToSessions([updated]);
+  return enriched;
 }
 
-export async function cancelSession(user: AuthPayload, id: string): Promise<SessionWithRelations> {
+export async function cancelSession(
+  user: AuthPayload,
+  id: string,
+): Promise<SessionWithSubject> {
   const session = await requireSession(id);
   const isTutor = user.role === UserRole.TUTOR && session.tutor.userId === user.userId;
   const isParent = user.role === UserRole.PARENT && session.parent.userId === user.userId;
@@ -322,10 +360,14 @@ export async function cancelSession(user: AuthPayload, id: string): Promise<Sess
     { sessionId: updated.id }
   );
 
-  return updated;
+  const [enriched] = await attachSubjectsToSessions([updated]);
+  return enriched;
 }
 
-export async function completeSession(user: AuthPayload, id: string): Promise<SessionWithRelations> {
+export async function completeSession(
+  user: AuthPayload,
+  id: string,
+): Promise<SessionWithSubject> {
   if (user.role !== UserRole.TUTOR) {
     throw new ForbiddenError("Only tutors can complete sessions");
   }
@@ -382,5 +424,6 @@ export async function completeSession(user: AuthPayload, id: string): Promise<Se
     { sessionId: updated.id }
   );
 
-  return updated;
+  const [enriched] = await attachSubjectsToSessions([updated]);
+  return enriched;
 }

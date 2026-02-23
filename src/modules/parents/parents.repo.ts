@@ -80,3 +80,61 @@ export function countUnpaidInvoicesForParent(parentId: string, db: DbClient = pr
     },
   });
 }
+
+export function requestParentDeletion(
+  userId: string,
+  reason?: string,
+  db: DbClient = prisma
+) {
+  return db.parent.update({
+    where: { userId },
+    data: {
+      deletionRequestedAt: new Date(),
+      deletionRequestReason: reason,
+    },
+    include: parentInclude,
+  });
+}
+
+export function findLessonById(id: string, db: DbClient = prisma) {
+  return db.lesson.findUnique({ where: { id } });
+}
+
+export function assignLessonToChild(
+  childId: string,
+  lessonId: string,
+  db: DbClient = prisma
+) {
+  return db.childLessonAssignment.upsert({
+    where: { childId_lessonId: { childId, lessonId } },
+    update: {},
+    create: { childId, lessonId },
+    include: {
+      lesson: {
+        include: { series: true },
+      },
+    },
+  });
+}
+
+export function listChildAssignedLessons(childId: string, db: DbClient = prisma) {
+  return db.childLessonAssignment.findMany({
+    where: { childId },
+    include: {
+      lesson: {
+        include: { series: true },
+      },
+    },
+    orderBy: { assignedAt: "desc" },
+  });
+}
+
+export function removeChildLessonAssignment(
+  childId: string,
+  lessonId: string,
+  db: DbClient = prisma
+) {
+  return db.childLessonAssignment.delete({
+    where: { childId_lessonId: { childId, lessonId } },
+  });
+}

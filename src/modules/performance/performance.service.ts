@@ -58,9 +58,19 @@ export async function getChildPerformance(userId: string, role: string, childId:
   const child = await prisma.child.findUnique({ where: { id: childId } });
   if (!child || child.deletedAt) throw new NotFoundError("Child not found");
 
-  const [bySubject, recent] = await Promise.all([
+  const [bySubject, recent, completedSessions, activityDates] = await Promise.all([
     repo.aggregateBySubject(childId),
     repo.findByChild(childId, 20),
+    prisma.session.findMany({
+      where: { childId, status: "COMPLETED" },
+      select: { startTime: true, endTime: true, completedAt: true },
+    }),
+    prisma.performanceRecord.findMany({
+      where: { childId },
+      select: { recordedAt: true },
+      orderBy: { recordedAt: "desc" },
+      take: 365,
+    }),
   ]);
 
   const subjectPerformance = bySubject.map((r) => ({
@@ -69,11 +79,41 @@ export async function getChildPerformance(userId: string, role: string, childId:
     activityCount: r._count._all,
   }));
 
+  const studyTimeMinutes = completedSessions.reduce((sum, s) => {
+    const mins = Math.max(
+      0,
+      Math.round((s.endTime.getTime() - s.startTime.getTime()) / 60000)
+    );
+    return sum + mins;
+  }, 0);
+
+  const sessionCount = completedSessions.length;
+
+  const activityDays = new Set<string>();
+  for (const item of activityDates) {
+    activityDays.add(item.recordedAt.toISOString().slice(0, 10));
+  }
+  for (const s of completedSessions) {
+    const marker = (s.completedAt ?? s.endTime).toISOString().slice(0, 10);
+    activityDays.add(marker);
+  }
+
+  let learningStreakDays = 0;
+  let cursor = new Date();
+  cursor.setUTCHours(0, 0, 0, 0);
+  while (activityDays.has(cursor.toISOString().slice(0, 10))) {
+    learningStreakDays += 1;
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
+
   return {
     childId,
     avgScore: child.avgScore,
     attendanceRate: child.attendanceRate,
     enrolledSubjects: child.enrolledSubjects,
+    studyTimeMinutes,
+    sessionCount,
+    learningStreakDays,
     subjectPerformance,
     recentActivities: recent,
   };

@@ -46,9 +46,19 @@ export const ListTutorsQuerySchema = z.object({
   maxPrice: z.coerce.number().positive().optional(),
 });
 
+export const WeeklyAvailabilityQuerySchema = z.object({
+  weekStart: z.string().datetime().optional(),
+});
+
+export const MonthlyAvailabilityQuerySchema = z.object({
+  month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+});
+
 export type AvailabilitySlotInput = z.infer<typeof AvailabilitySlotSchema>;
 export type UpdateTutorProfileInput = z.infer<typeof UpdateTutorProfileSchema>;
 export type ListTutorsQuery = z.infer<typeof ListTutorsQuerySchema>;
+export type WeeklyAvailabilityQuery = z.infer<typeof WeeklyAvailabilityQuerySchema>;
+export type MonthlyAvailabilityQuery = z.infer<typeof MonthlyAvailabilityQuerySchema>;
 
 export type TutorPublicProfile = Prisma.TutorGetPayload<{
   include: {
