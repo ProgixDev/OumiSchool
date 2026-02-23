@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "Tutor" ADD COLUMN     "rating" DOUBLE PRECISION NOT NULL DEFAULT 0,
+ADD COLUMN     "reviewsCount" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN     "sessionPricing" JSONB;
