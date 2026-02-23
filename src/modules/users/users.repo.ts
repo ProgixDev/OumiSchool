@@ -25,6 +25,14 @@ export function updateById(
   return db.user.update({ where: { id }, data, include: userProfileInclude });
 }
 
+export function savePushToken(userId: string, token: string | null, db: DbClient = prisma) {
+  return db.user.update({
+    where: { id: userId },
+    data: { expoPushToken: token },
+    select: { id: true },
+  });
+}
+
 export function updateParentProfileByUserId(
   userId: string,
   data: Prisma.ParentUpdateInput,

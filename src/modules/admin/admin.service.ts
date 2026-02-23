@@ -1,8 +1,9 @@
 import bcrypt from "bcryptjs";
 import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors/AppError";
-import { AccountStatus, TutorApprovalStatus, UserRole } from "../../shared/constants/enums";
+import { AccountStatus, NotificationType, TutorApprovalStatus, UserRole } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./admin.repo";
+import * as notificationService from "../notifications/notifications.service";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -82,12 +83,28 @@ export async function updateTutorStatus(id: string, status: string) {
 }
 
 export async function approveTutor(id: string) {
-  return updateTutorStatus(id, TutorApprovalStatus.APPROVED);
+  const tutor = await repo.updateTutorApproval(id, TutorApprovalStatus.APPROVED);
+  if (!tutor) throw new NotFoundError("Tutor not found");
+
+  void notificationService.createNotification(
+    tutor.userId,
+    NotificationType.TUTOR_APPROVED,
+    { tutorId: id }
+  );
+
+  return tutor;
 }
 
 export async function rejectTutor(id: string) {
   const tutor = await repo.updateTutorApproval(id, TutorApprovalStatus.REJECTED);
   if (!tutor) throw new NotFoundError("Tutor not found");
+
+  void notificationService.createNotification(
+    tutor.userId,
+    NotificationType.TUTOR_REJECTED,
+    { tutorId: id }
+  );
+
   return tutor;
 }
 

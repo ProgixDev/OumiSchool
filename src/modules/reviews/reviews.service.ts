@@ -1,7 +1,8 @@
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors/AppError";
-import { SessionStatus } from "../../shared/constants/enums";
+import { NotificationType, SessionStatus } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./reviews.repo";
+import * as notificationService from "../notifications/notifications.service";
 import { CreateReviewInput } from "./reviews.types";
 
 export async function listTutorReviews(tutorId: string) {
@@ -62,6 +63,13 @@ export async function createReview(userId: string, data: CreateReviewInput) {
 
     return created;
   });
+
+  // Notify the tutor of the new review
+  void notificationService.createNotification(
+    tutor.userId,
+    NotificationType.REVIEW_RECEIVED,
+    { reviewId: review.id, tutorId: tutor.id, rating: data.rating }
+  );
 
   return review;
 }

@@ -7,12 +7,15 @@ import {
 } from "../../shared/errors/AppError";
 import {
   AccountStatus,
+  NotificationType,
   OrderType,
   TutorApprovalStatus,
   UserRole,
 } from "../../shared/constants/enums";
+import { prisma } from "../../shared/db/prisma";
 import { stripe } from "../../shared/utils/stripe";
 import { paymentsRepo as repo } from "./payments.repo";
+import * as notificationService from "../notifications/notifications.service";
 import * as repo2 from "../sessions/sessions.repo";
 import {
   CreateResourceIntentInput,
@@ -328,6 +331,25 @@ export async function issueRefund(user: AuthPayload, orderId: string) {
   return { success: true };
 }
 
+async function notifyParentFromOrder(orderId: string, type: string, extra?: Record<string, unknown>) {
+  try {
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { parent: { include: { user: true } } },
+    });
+    if (order?.parent?.user) {
+      void notificationService.createNotification(order.parent.user.id, type, {
+        orderId,
+        amount: order.amount,
+        currency: order.currency,
+        ...extra,
+      });
+    }
+  } catch (err) {
+    console.error("[payments] Failed to send payment notification:", err);
+  }
+}
+
 export async function handleStripeWebhook(
   rawBody: Buffer,
   signature: string
@@ -358,12 +380,14 @@ export async function handleStripeWebhook(
       const orderType = pi.metadata?.orderType;
       if (orderId && orderType) {
         await repo.handlePaymentSuccess(orderId, orderType);
+        void notifyParentFromOrder(orderId, NotificationType.PAYMENT_RECEIVED);
       }
     } else if (event.type === "payment_intent.payment_failed") {
       const pi = event.data.object as { metadata: Record<string, string> };
       const orderId = pi.metadata?.orderId;
       if (orderId) {
         await repo.handlePaymentFailed(orderId);
+        void notifyParentFromOrder(orderId, NotificationType.PAYMENT_FAILED);
       }
     } else if (event.type === "charge.refunded") {
       const charge = event.data.object as { payment_intent: string };
@@ -373,6 +397,7 @@ export async function handleStripeWebhook(
         );
         if (order) {
           await repo.handleRefund(order.id);
+          void notifyParentFromOrder(order.id, NotificationType.ORDER_REFUNDED);
         }
       }
     }

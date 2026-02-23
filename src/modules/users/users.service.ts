@@ -57,6 +57,10 @@ export async function updateProfile(userId: string, data: Record<string, unknown
   return sanitizeUser(updated);
 }
 
+export async function savePushToken(userId: string, token: string | null): Promise<void> {
+  await repo.savePushToken(userId, token);
+}
+
 export async function changePassword(userId: string, current: string, next: string): Promise<void> {
   const user = await repo.findById(userId);
   if (!user) {

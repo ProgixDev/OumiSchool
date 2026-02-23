@@ -163,13 +163,13 @@ export async function requestSession(
     throw new ValidationError("Calculated session price must be positive");
   }
 
-  return prisma.$transaction(async (tx) => {
+  const session = await prisma.$transaction(async (tx) => {
     const overlaps = await repo.findOverlappingSessions(tutor.id, startTime, endTime, undefined, tx);
     if (overlaps.length > 0) {
       throw new ConflictError("Session overlaps an existing booking");
     }
 
-    const session = await repo.createSession(
+    const created = await repo.createSession(
       {
         tutorId: tutor.id,
         childId: child.id,
@@ -191,13 +191,22 @@ export async function requestSession(
     // Write SessionChild rows for group sessions
     if (allChildIds.length > 1) {
       await tx.sessionChild.createMany({
-        data: allChildIds.map((cid) => ({ sessionId: session.id, childId: cid })),
+        data: allChildIds.map((cid) => ({ sessionId: created.id, childId: cid })),
         skipDuplicates: true,
       });
     }
 
-    return session;
+    return created;
   });
+
+  // Notify the tutor of the new booking request (outside the transaction)
+  void notificationService.createNotification(
+    tutor.user.id,
+    NotificationType.SESSION_REQUESTED,
+    { sessionId: session.id, parentId: parent.id }
+  );
+
+  return session;
 }
 
 export async function acceptSession(user: AuthPayload, id: string): Promise<SessionWithRelations> {
@@ -257,6 +266,12 @@ export async function rejectSession(user: AuthPayload, id: string): Promise<Sess
   const updated = await repo.updateSessionById(id, {
     status: SessionStatus.REJECTED,
   });
+
+  void notificationService.createNotification(
+    session.parent.userId,
+    NotificationType.SESSION_REJECTED,
+    { sessionId: updated.id }
+  );
 
   // Auto-refund: if the session was paid via Stripe, issue a refund
   if (session.orderId) {

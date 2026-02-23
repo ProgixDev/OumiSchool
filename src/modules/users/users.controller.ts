@@ -16,3 +16,14 @@ export async function changePassword(req: Request, res: Response): Promise<void>
   await service.changePassword(req.user!.userId, req.body.currentPassword, req.body.newPassword);
   sendSuccess(res, { message: "Password updated" });
 }
+
+export async function savePushToken(req: Request, res: Response): Promise<void> {
+  // Accept { token: string } to register, or { token: null } to deregister
+  const token = req.body.token ?? null;
+  if (token !== null && typeof token !== "string") {
+    res.status(400).json({ message: "token must be a string or null" });
+    return;
+  }
+  await service.savePushToken(req.user!.userId, token);
+  sendSuccess(res, { message: "Push token saved" });
+}

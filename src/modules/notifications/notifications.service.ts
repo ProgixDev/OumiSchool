@@ -1,5 +1,7 @@
 import { ForbiddenError, NotFoundError } from "../../shared/errors/AppError";
 import { NotificationType } from "../../shared/constants/enums";
+import { prisma } from "../../shared/db/prisma";
+import { sendPushNotification } from "../../shared/utils/push";
 import * as repo from "./notifications.repo";
 import { NotificationPayload, NotificationRecord } from "./notifications.types";
 
@@ -14,11 +16,30 @@ export async function createNotification(
     throw new ForbiddenError(`Unsupported notification type: ${type}`);
   }
 
-  return repo.createNotification({
-    userId,
-    type,
-    payload,
-  });
+  const notification = await repo.createNotification({ userId, type, payload });
+
+  // Fire push in the background — never blocks or throws
+  void sendPushToUser(userId, type, payload as Record<string, unknown>);
+
+  return notification;
+}
+
+async function sendPushToUser(
+  userId: string,
+  type: string,
+  payload: Record<string, unknown>
+): Promise<void> {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { expoPushToken: true },
+    });
+    if (user?.expoPushToken) {
+      await sendPushNotification(user.expoPushToken, type, payload);
+    }
+  } catch (err) {
+    console.error("[push] Failed to look up push token for user:", userId, err);
+  }
 }
 
 export async function listNotifications(userId: string): Promise<NotificationRecord[]> {

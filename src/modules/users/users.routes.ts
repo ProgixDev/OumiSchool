@@ -11,5 +11,6 @@ router.use(authenticate);
 router.get("/me", asyncHandler(controller.getMe));
 router.put("/me", validate(UpdateProfileSchema), asyncHandler(controller.updateMe));
 router.put("/me/password", validate(ChangePasswordSchema), asyncHandler(controller.changePassword));
+router.put("/me/push-token", asyncHandler(controller.savePushToken));
 
 export default router;
