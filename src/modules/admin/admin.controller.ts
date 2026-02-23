@@ -1,0 +1,43 @@
+import { Request, Response } from "express";
+import * as service from "./admin.service";
+import { sendSuccess, sendCreated } from "../../shared/utils/response";
+import { parsePagination, paginateArray } from "../../shared/utils/pagination";
+
+export async function getOverview(_req: Request, res: Response): Promise<void> { sendSuccess(res, await service.getOverviewMetrics()); }
+export async function listTutors(req: Request, res: Response): Promise<void> {
+  const pagination = parsePagination(req.query);
+  const all = await service.listAllTutors();
+  sendSuccess(res, paginateArray(all, pagination));
+}
+export async function listPendingTutors(req: Request, res: Response): Promise<void> {
+  const pagination = parsePagination(req.query);
+  const all = await service.listPendingTutors();
+  sendSuccess(res, paginateArray(all, pagination));
+}
+export async function getTutorDetail(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.getTutorDetail(req.params.id)); }
+export async function approveTutor(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.approveTutor(req.params.id)); }
+export async function rejectTutor(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.rejectTutor(req.params.id)); }
+export async function deactivateTutor(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.deactivateTutor(req.params.id)); }
+export async function listParents(req: Request, res: Response): Promise<void> {
+  const pagination = parsePagination(req.query);
+  const all = await service.listAllParents();
+  sendSuccess(res, paginateArray(all, pagination));
+}
+export async function getParentDetail(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.getParentDetail(req.params.id)); }
+export async function activateParent(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.updateParentStatus(req.params.id, "ACTIVE")); }
+export async function suspendParent(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.updateParentStatus(req.params.id, "SUSPENDED")); }
+export async function listStudents(req: Request, res: Response): Promise<void> {
+  const pagination = parsePagination(req.query);
+  const all = await service.listStudents();
+  sendSuccess(res, paginateArray(all, pagination));
+}
+export async function getStudentDetail(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.getStudentDetail(req.params.id)); }
+export async function deactivateStudent(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.deactivateStudent(req.params.id)); }
+export async function reactivateStudent(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.reactivateStudent(req.params.id)); }
+export async function createAdminStudent(req: Request, res: Response): Promise<void> { sendCreated(res, await service.createAdminStudent(req.body)); }
+export async function createAdminTutor(req: Request, res: Response): Promise<void> { sendCreated(res, await service.createAdminTutor(req.body)); }
+export async function createAdminParent(req: Request, res: Response): Promise<void> { sendCreated(res, await service.createAdminParent(req.body)); }
+export async function deactivateParent(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.updateParentStatus(req.params.id, "SUSPENDED")); }
+export async function listResources(_req: Request, res: Response): Promise<void> { sendSuccess(res, await service.listAllResources()); }
+export async function getCommission(_req: Request, res: Response): Promise<void> { sendSuccess(res, await service.getCommission()); }
+export async function updateCommission(req: Request, res: Response): Promise<void> { sendSuccess(res, await service.updateCommission(req.body.commissionPct)); }

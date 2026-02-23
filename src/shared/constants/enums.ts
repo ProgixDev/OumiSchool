@@ -1,0 +1,128 @@
+// Code-based enums — these replace database-level enums.
+// All DB columns storing these values are typed as String.
+// Services validate against these constants before writing to the DB.
+
+export const UserRole = {
+  ADMIN: "ADMIN",
+  PARENT: "PARENT",
+  TUTOR: "TUTOR",
+  CHILD: "CHILD",
+} as const;
+export type UserRole = (typeof UserRole)[keyof typeof UserRole];
+
+export const AccountStatus = {
+  ACTIVE: "ACTIVE",
+  INACTIVE: "INACTIVE",
+  SUSPENDED: "SUSPENDED",
+} as const;
+export type AccountStatus = (typeof AccountStatus)[keyof typeof AccountStatus];
+
+export const TutorApprovalStatus = {
+  PENDING: "PENDING",
+  APPROVED: "APPROVED",
+  REJECTED: "REJECTED",
+  DEACTIVATED: "DEACTIVATED",
+} as const;
+export type TutorApprovalStatus =
+  (typeof TutorApprovalStatus)[keyof typeof TutorApprovalStatus];
+
+export const SessionStatus = {
+  PENDING_PAYMENT: "PENDING_PAYMENT",
+  REQUESTED: "REQUESTED",
+  ACCEPTED: "ACCEPTED",
+  REJECTED: "REJECTED",
+  SCHEDULED: "SCHEDULED",
+  COMPLETED: "COMPLETED",
+  CANCELLED: "CANCELLED",
+} as const;
+export type SessionStatus = (typeof SessionStatus)[keyof typeof SessionStatus];
+
+// Valid session state transitions
+export const SESSION_TRANSITIONS: Record<SessionStatus, SessionStatus[]> = {
+  [SessionStatus.PENDING_PAYMENT]: [SessionStatus.REQUESTED],
+  [SessionStatus.REQUESTED]: [SessionStatus.ACCEPTED, SessionStatus.REJECTED],
+  [SessionStatus.ACCEPTED]: [
+    SessionStatus.SCHEDULED,
+    SessionStatus.CANCELLED,
+    SessionStatus.COMPLETED,
+  ],
+  [SessionStatus.SCHEDULED]: [
+    SessionStatus.CANCELLED,
+    SessionStatus.COMPLETED,
+  ],
+  [SessionStatus.REJECTED]: [],
+  [SessionStatus.COMPLETED]: [],
+  [SessionStatus.CANCELLED]: [],
+};
+
+export const SubscriptionStatus = {
+  ACTIVE: "ACTIVE",
+  INACTIVE: "INACTIVE",
+  CANCELLED: "CANCELLED",
+  EXPIRED: "EXPIRED",
+} as const;
+export type SubscriptionStatus =
+  (typeof SubscriptionStatus)[keyof typeof SubscriptionStatus];
+
+export const ResourceStatus = {
+  DRAFT: "DRAFT",
+  PUBLISHED: "PUBLISHED",
+  ARCHIVED: "ARCHIVED",
+} as const;
+export type ResourceStatus =
+  (typeof ResourceStatus)[keyof typeof ResourceStatus];
+
+export const ResourceType = {
+  DOCUMENT: "document",
+  VIDEO: "video",
+  AUDIO: "audio",
+  IMAGE: "image",
+  OTHER: "other",
+} as const;
+export type ResourceType = (typeof ResourceType)[keyof typeof ResourceType];
+
+export const ActivityType = {
+  LESSON: "lesson",
+  EXERCISE: "exercise",
+  QUIZ: "quiz",
+} as const;
+export type ActivityType = (typeof ActivityType)[keyof typeof ActivityType];
+
+export const SessionMode = {
+  ONLINE: "online",
+  PRESENTIAL: "presential",
+} as const;
+export type SessionMode = (typeof SessionMode)[keyof typeof SessionMode];
+
+export const SessionType = {
+  INDIVIDUAL: "individual",
+  GROUP: "group",
+} as const;
+export type SessionType = (typeof SessionType)[keyof typeof SessionType];
+
+export const NotificationType = {
+  SESSION_ACCEPTED: "SESSION_ACCEPTED",
+  SESSION_CANCELLED: "SESSION_CANCELLED",
+  SESSION_COMPLETED: "SESSION_COMPLETED",
+  PAYMENT_RECEIVED: "PAYMENT_RECEIVED",
+  SUBSCRIPTION_EXPIRING: "SUBSCRIPTION_EXPIRING",
+  NEW_MESSAGE: "NEW_MESSAGE",
+} as const;
+export type NotificationType =
+  (typeof NotificationType)[keyof typeof NotificationType];
+
+export const OrderType = {
+  RESOURCE: "RESOURCE",
+  SESSION: "SESSION",
+  SUBSCRIPTION: "SUBSCRIPTION",
+} as const;
+export type OrderType = (typeof OrderType)[keyof typeof OrderType];
+
+export const OrderStatus = {
+  PENDING: "PENDING",
+  PAID: "PAID",
+  FAILED: "FAILED",
+  REFUNDED: "REFUNDED",
+  CANCELLED: "CANCELLED",
+} as const;
+export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus];

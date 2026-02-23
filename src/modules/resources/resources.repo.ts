@@ -1,0 +1,60 @@
+import { Prisma, PrismaClient } from "@prisma/client";
+import { prisma } from "../../shared/db/prisma";
+
+export type DbClient = PrismaClient | Prisma.TransactionClient;
+
+const resourceInclude = {
+  uploader: true,
+} satisfies Prisma.ResourceInclude;
+
+export function findPublished(filters: { uploaderId?: string; subject?: string } = {}, db: DbClient = prisma) {
+  return db.resource.findMany({
+    where: {
+      status: "PUBLISHED",
+      deletedAt: null,
+      ...(filters.uploaderId ? { uploaderId: filters.uploaderId } : {}),
+      ...(filters.subject ? { subject: filters.subject } : {}),
+    },
+    include: resourceInclude,
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export function findById(id: string, db: DbClient = prisma) {
+  return db.resource.findUnique({ where: { id }, include: resourceInclude });
+}
+
+export function createResource(
+  data: Prisma.ResourceUncheckedCreateInput,
+  db: DbClient = prisma
+) {
+  return db.resource.create({ data, include: resourceInclude });
+}
+
+export function updateResource(
+  id: string,
+  data: Prisma.ResourceUpdateInput,
+  db: DbClient = prisma
+) {
+  return db.resource.update({ where: { id }, data, include: resourceInclude });
+}
+
+export function archiveResource(id: string, db: DbClient = prisma) {
+  return db.resource.update({
+    where: { id },
+    data: { status: "ARCHIVED", deletedAt: new Date() },
+    include: resourceInclude,
+  });
+}
+
+export function incrementViewCount(id: string, db: DbClient = prisma) {
+  return db.resource.update({ where: { id }, data: { views: { increment: 1 } }, include: resourceInclude });
+}
+
+export function incrementDownloadCount(id: string, db: DbClient = prisma) {
+  return db.resource.update({ where: { id }, data: { downloads: { increment: 1 } }, include: resourceInclude });
+}
+
+export function findAllForAdmin(db: DbClient = prisma) {
+  return db.resource.findMany({ include: resourceInclude, orderBy: { createdAt: "desc" } });
+}
