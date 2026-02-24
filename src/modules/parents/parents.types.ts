@@ -33,11 +33,21 @@ export const AssignChildLessonSchema = z.object({
   lessonId: z.string().uuid(),
 });
 
+export const SetChildEnrolledSubjectsSchema = z.object({
+  subjectIds: z.array(z.string().uuid()),
+});
+
+export const MutateChildEnrolledSubjectSchema = z.object({
+  subjectId: z.string().uuid(),
+});
+
 export type CreateChildInput = z.infer<typeof CreateChildSchema>;
 export type UpdateChildInput = z.infer<typeof UpdateChildSchema>;
 export type UpdateParentProfileInput = z.infer<typeof UpdateParentProfileSchema>;
 export type RequestDeletionInput = z.infer<typeof RequestDeletionSchema>;
 export type AssignChildLessonInput = z.infer<typeof AssignChildLessonSchema>;
+export type SetChildEnrolledSubjectsInput = z.infer<typeof SetChildEnrolledSubjectsSchema>;
+export type MutateChildEnrolledSubjectInput = z.infer<typeof MutateChildEnrolledSubjectSchema>;
 
 export type ParentProfile = Prisma.ParentGetPayload<{
   include: {

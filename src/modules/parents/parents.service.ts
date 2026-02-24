@@ -4,7 +4,9 @@ import {
   AssignChildLessonInput,
   ChildRecord,
   CreateChildInput,
+  MutateChildEnrolledSubjectInput,
   ParentProfile,
+  SetChildEnrolledSubjectsInput,
   UpdateChildInput,
   UpdateParentProfileInput,
 } from "./parents.types";
@@ -100,6 +102,54 @@ export async function updateChild(userId: string, childId: string, data: UpdateC
     dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : undefined,
     grade: data.grade,
   });
+}
+
+export async function setChildEnrolledSubjects(
+  userId: string,
+  childId: string,
+  data: SetChildEnrolledSubjectsInput
+): Promise<ChildRecord> {
+  const parent = await requireParent(userId);
+  const child = await repo.findChildById(childId);
+  if (!child) {
+    throw new NotFoundError("Child not found");
+  }
+  ensureOwnership(child, parent.id);
+
+  const subjectIds = Array.from(new Set(data.subjectIds));
+  return repo.updateChildById(childId, { enrolledSubjects: subjectIds });
+}
+
+export async function addChildEnrolledSubject(
+  userId: string,
+  childId: string,
+  data: MutateChildEnrolledSubjectInput
+): Promise<ChildRecord> {
+  const parent = await requireParent(userId);
+  const child = await repo.findChildById(childId);
+  if (!child) {
+    throw new NotFoundError("Child not found");
+  }
+  ensureOwnership(child, parent.id);
+
+  const subjectIds = Array.from(new Set([...child.enrolledSubjects, data.subjectId]));
+  return repo.updateChildById(childId, { enrolledSubjects: subjectIds });
+}
+
+export async function removeChildEnrolledSubject(
+  userId: string,
+  childId: string,
+  data: MutateChildEnrolledSubjectInput
+): Promise<ChildRecord> {
+  const parent = await requireParent(userId);
+  const child = await repo.findChildById(childId);
+  if (!child) {
+    throw new NotFoundError("Child not found");
+  }
+  ensureOwnership(child, parent.id);
+
+  const subjectIds = child.enrolledSubjects.filter((id) => id !== data.subjectId);
+  return repo.updateChildById(childId, { enrolledSubjects: subjectIds });
 }
 
 export async function deleteChild(userId: string, childId: string): Promise<void> {

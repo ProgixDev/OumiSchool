@@ -39,6 +39,18 @@ export async function updateChild(req: Request, res: Response): Promise<void> {
   const data = await service.updateChild(req.user!.userId, req.params.id, req.body);
   sendSuccess(res, data);
 }
+export async function setChildEnrolledSubjects(req: Request, res: Response): Promise<void> {
+  const data = await service.setChildEnrolledSubjects(req.user!.userId, req.params.id, req.body);
+  sendSuccess(res, data);
+}
+export async function addChildEnrolledSubject(req: Request, res: Response): Promise<void> {
+  const data = await service.addChildEnrolledSubject(req.user!.userId, req.params.id, req.body);
+  sendSuccess(res, data);
+}
+export async function removeChildEnrolledSubject(req: Request, res: Response): Promise<void> {
+  const data = await service.removeChildEnrolledSubject(req.user!.userId, req.params.id, req.body);
+  sendSuccess(res, data);
+}
 export async function listChildLessons(req: Request, res: Response): Promise<void> {
   const data = await service.listChildLessons(req.user!.userId, req.params.id);
   sendSuccess(res, data);
