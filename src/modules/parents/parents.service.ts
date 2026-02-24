@@ -69,6 +69,9 @@ export async function createChild(userId: string, data: CreateChildInput): Promi
     name: data.name,
     dateOfBirth: new Date(data.dateOfBirth),
     grade: data.grade,
+    avgScore: 0,
+    attendanceRate: 0,
+    enrolledSubjects: [],
   });
 }
 
