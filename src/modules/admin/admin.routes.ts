@@ -47,6 +47,7 @@ router.post(
 );
 
 router.get("/resources", asyncHandler(controller.listResources));
+router.get("/resources/:id", asyncHandler(controller.getResourceDetail));
 router.put(
   "/resources/:id/status",
   validate(UpdateResourceStatusSchema),

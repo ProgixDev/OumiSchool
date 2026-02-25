@@ -119,6 +119,12 @@ export async function listResources(
 ): Promise<void> {
   sendSuccess(res, await service.listAllResources());
 }
+export async function getResourceDetail(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(res, await service.getResourceDetail(req.params.id));
+}
 export async function updateResourceStatus(
   req: Request,
   res: Response,

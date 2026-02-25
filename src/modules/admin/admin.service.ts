@@ -354,6 +354,12 @@ export async function listAllResources() {
   return repo.findAllResources();
 }
 
+export async function getResourceDetail(id: string) {
+  const resource = await repo.findResourceById(id);
+  if (!resource) throw new NotFoundError("Resource not found");
+  return resource;
+}
+
 export async function updateResourceStatus(id: string, status: string) {
   if (
     status !== ResourceStatus.DRAFT &&

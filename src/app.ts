@@ -41,10 +41,7 @@ const app = express();
 app.use(helmet());
 app.use(
   cors({
-    origin:
-      process.env.NODE_ENV === "development"
-        ? (process.env.ALLOWED_ORIGINS?.split(",") ?? "*")
-        : "*",
+    origin: process.env.ALLOWED_ORIGINS?.split(",") ?? "*",
     credentials: true,
   }),
 );
