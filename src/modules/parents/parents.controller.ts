@@ -122,3 +122,34 @@ export async function deleteChild(req: Request, res: Response): Promise<void> {
   await service.deleteChild(req.user!.userId, req.params.id);
   sendNoContent(res);
 }
+export async function getChildProgress(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const data = await service.getChildProgress(req.user!.userId, req.params.id);
+  sendSuccess(res, data);
+}
+
+export async function listFavoriteTutors(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const data = await service.listFavoriteTutors(req.user!.userId);
+  sendSuccess(res, data);
+}
+
+export async function addFavoriteTutor(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  await service.addFavoriteTutor(req.user!.userId, req.params.tutorId);
+  sendSuccess(res, { message: "Tutor added to favorites" });
+}
+
+export async function removeFavoriteTutor(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  await service.removeFavoriteTutor(req.user!.userId, req.params.tutorId);
+  sendSuccess(res, { message: "Tutor removed from favorites" });
+}

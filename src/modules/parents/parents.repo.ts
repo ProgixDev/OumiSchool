@@ -163,3 +163,81 @@ export function removeChildLessonAssignment(
     where: { childId_lessonId: { childId, lessonId } },
   });
 }
+
+export interface ChildProgress {
+  progress: number;
+  lessonsCompleted: number;
+  totalLessons: number;
+  scheduledLessons: number;
+  improvementPercentage: number;
+}
+
+export async function getChildProgress(
+  childId: string,
+  db: DbClient = prisma,
+): Promise<ChildProgress> {
+  const child = await db.child.findUnique({
+    where: { id: childId },
+    include: {
+      sessions: {
+        where: { status: "COMPLETED" },
+      },
+    },
+  });
+
+  if (!child) {
+    throw new Error("Child not found");
+  }
+
+  const lessonsCompleted = child.sessions.length;
+  const totalLessons = 20;
+  const scheduledSessions = await db.session.count({
+    where: {
+      childId,
+      status: { in: ["REQUESTED", "ACCEPTED", "SCHEDULED"] },
+      startTime: { gt: new Date() },
+    },
+  });
+
+  const progress = totalLessons > 0 ? Math.round((lessonsCompleted / totalLessons) * 100) : 0;
+  const improvementPercentage = Math.round(child.avgScore > 0 ? (child.avgScore - 50) / 50 * 100 : 0);
+
+  return {
+    progress,
+    lessonsCompleted,
+    totalLessons,
+    scheduledLessons: scheduledSessions,
+    improvementPercentage,
+  };
+}
+
+export async function getFavoriteTutorIds(
+  parentId: string,
+  db: DbClient = prisma,
+): Promise<string[]> {
+  const favorites = await db.favoriteTutor.findMany({
+    where: { parentId },
+    select: { tutorId: true },
+  });
+  return favorites.map((f) => f.tutorId);
+}
+
+export async function addFavoriteTutor(
+  parentId: string,
+  tutorId: string,
+  db: DbClient = prisma,
+) {
+  return db.favoriteTutor.create({
+    data: { parentId, tutorId },
+  });
+}
+
+export async function removeFavoriteTutor(
+  parentId: string,
+  tutorId: string,
+  db: DbClient = prisma,
+) {
+  return db.favoriteTutor.delete({
+    where: { parentId_tutorId: { parentId, tutorId } },
+  });
+}

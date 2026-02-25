@@ -18,6 +18,14 @@ import {
 } from "./parents.types";
 import * as repo from "./parents.repo";
 
+export interface ChildProgress {
+  progress: number;
+  lessonsCompleted: number;
+  totalLessons: number;
+  scheduledLessons: number;
+  improvementPercentage: number;
+}
+
 async function requireParent(userId: string): Promise<ParentProfile> {
   const parent = await repo.findParentByUserId(userId);
   if (!parent) {
@@ -284,4 +292,39 @@ export async function removeLessonFromChild(
   } catch {
     throw new NotFoundError("Assigned lesson not found");
   }
+}
+
+export async function getChildProgress(
+  userId: string,
+  childId: string,
+): Promise<ChildProgress> {
+  const parent = await requireParent(userId);
+  const child = await repo.findChildById(childId);
+  if (!child) {
+    throw new NotFoundError("Child not found");
+  }
+  ensureOwnership(child, parent.id);
+
+  return repo.getChildProgress(childId);
+}
+
+export async function listFavoriteTutors(userId: string): Promise<string[]> {
+  const parent = await requireParent(userId);
+  return repo.getFavoriteTutorIds(parent.id);
+}
+
+export async function addFavoriteTutor(
+  userId: string,
+  tutorId: string,
+): Promise<void> {
+  const parent = await requireParent(userId);
+  await repo.addFavoriteTutor(parent.id, tutorId);
+}
+
+export async function removeFavoriteTutor(
+  userId: string,
+  tutorId: string,
+): Promise<void> {
+  const parent = await requireParent(userId);
+  await repo.removeFavoriteTutor(parent.id, tutorId);
 }

@@ -87,6 +87,7 @@ model Parent {
   orders               Order[]
   entitlements         ResourceEntitlement[]
   monthlyDownloadQuotas MonthlyDownloadQuota[]
+  favoriteTutors       FavoriteTutor[]
 
   @@index([userId])
 }
@@ -151,6 +152,7 @@ model Tutor {
   lessons      Lesson[]
   reviews      Review[]
   payouts      Payout[]
+  favoriteTutors FavoriteTutor[]
 
   @@index([approvalStatus])
 }
@@ -542,6 +544,23 @@ model PaymentMethod {
   createdAt  DateTime @default(now())
 
   @@index([parentId])
+}
+
+///////////////////////////
+// FAVORITE TUTORS
+///////////////////////////
+
+model FavoriteTutor {
+  id        String   @id @default(uuid())
+  parentId  String
+  parent    Parent   @relation(fields: [parentId], references: [id])
+  tutorId   String
+  tutor     Tutor    @relation(fields: [tutorId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([parentId, tutorId])
+  @@index([parentId])
+  @@index([tutorId])
 }
 
 ///////////////////////////

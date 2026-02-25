@@ -73,5 +73,10 @@ router.delete(
   asyncHandler(controller.removeLessonFromChild),
 );
 router.delete("/children/:id", asyncHandler(controller.deleteChild));
+router.get("/children/:id/progress", asyncHandler(controller.getChildProgress));
+
+router.get("/favorites", asyncHandler(controller.listFavoriteTutors));
+router.post("/favorites/:tutorId", asyncHandler(controller.addFavoriteTutor));
+router.delete("/favorites/:tutorId", asyncHandler(controller.removeFavoriteTutor));
 
 export default router;
