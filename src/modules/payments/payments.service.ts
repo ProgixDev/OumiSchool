@@ -9,6 +9,7 @@ import {
   AccountStatus,
   NotificationType,
   OrderType,
+  SubscriptionStatus,
   TutorApprovalStatus,
   UserRole,
 } from "../../shared/constants/enums";
@@ -17,6 +18,7 @@ import { stripe } from "../../shared/utils/stripe";
 import { paymentsRepo as repo } from "./payments.repo";
 import * as notificationService from "../notifications/notifications.service";
 import * as repo2 from "../sessions/sessions.repo";
+import * as resourcesRepo from "../resources/resources.repo";
 import {
   CreateResourceIntentInput,
   CreateSessionIntentInput,
@@ -201,6 +203,28 @@ export async function createResourceIntent(
   const alreadyOwned = await repo.hasEntitlement(parent.id, resource.id);
   if (alreadyOwned) {
     throw new ConflictError("Resource already purchased");
+  }
+
+  const isPlatformResource = resource.uploaderId
+    ? await prisma.user
+        .findUnique({ where: { id: resource.uploaderId } })
+        .then((u) => u?.role === UserRole.ADMIN)
+    : false;
+
+  if (isPlatformResource) {
+    const subscription = await prisma.subscription.findFirst({
+      where: { 
+        parentId: parent.id,
+        status: SubscriptionStatus.ACTIVE,
+        expiresAt: { gt: new Date() },
+      },
+      include: { plan: true },
+    });
+    if (subscription?.plan.includesPaidResources) {
+      throw new ConflictError(
+        "Votre abonnement inclut déjà l'accès à cette ressource payante"
+      );
+    }
   }
 
   const customerId = await getOrCreateStripeCustomer(parent as any);

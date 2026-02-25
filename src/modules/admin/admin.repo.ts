@@ -498,3 +498,110 @@ export async function updateCommissionPct(pct: number) {
   }
   return prisma.platformSetting.create({ data: { commissionPct: pct } });
 }
+
+export async function getAllPlans() {
+  return prisma.plan.findMany({
+    orderBy: { price: "asc" },
+    include: {
+      _count: {
+        select: { subscriptions: true },
+      },
+    },
+  });
+}
+
+export async function getPlanById(id: string) {
+  return prisma.plan.findUnique({
+    where: { id },
+    include: {
+      _count: {
+        select: { subscriptions: true },
+      },
+    },
+  });
+}
+
+export async function createPlan(data: {
+  name: string;
+  price: number;
+  description?: string;
+  features: string[];
+  maxChildren: number | null;
+  includesFreeResources?: boolean;
+  includesPaidResources?: boolean;
+  maxResourceDownloads?: number;
+  hasPrioritySupport?: boolean;
+  hasAdvancedAnalytics?: boolean;
+}) {
+  return prisma.plan.create({
+    data: {
+      name: data.name,
+      price: data.price,
+      description: data.description,
+      features: data.features,
+      maxChildren: data.maxChildren,
+      includesFreeResources: data.includesFreeResources ?? false,
+      includesPaidResources: data.includesPaidResources ?? false,
+      maxResourceDownloads: data.maxResourceDownloads ?? 0,
+      hasPrioritySupport: data.hasPrioritySupport ?? false,
+      hasAdvancedAnalytics: data.hasAdvancedAnalytics ?? false,
+      isActive: true,
+    },
+    include: {
+      _count: {
+        select: { subscriptions: true },
+      },
+    },
+  });
+}
+
+export async function updatePlan(
+  id: string,
+  data: {
+    name?: string;
+    price?: number;
+    description?: string;
+    features?: string[];
+    maxChildren?: number | null;
+    isActive?: boolean;
+    includesFreeResources?: boolean;
+    includesPaidResources?: boolean;
+    maxResourceDownloads?: number;
+    hasPrioritySupport?: boolean;
+    hasAdvancedAnalytics?: boolean;
+  },
+) {
+  return prisma.plan.update({
+    where: { id },
+    data,
+    include: {
+      _count: {
+        select: { subscriptions: true },
+      },
+    },
+  });
+}
+
+export async function deletePlan(id: string) {
+  return prisma.plan.update({
+    where: { id },
+    data: { isActive: false },
+    include: {
+      _count: {
+        select: { subscriptions: true },
+      },
+    },
+  });
+}
+
+export async function reactivatePlan(id: string) {
+  return prisma.plan.update({
+    where: { id },
+    data: { isActive: true },
+    include: {
+      _count: {
+        select: { subscriptions: true },
+      },
+    },
+  });
+}

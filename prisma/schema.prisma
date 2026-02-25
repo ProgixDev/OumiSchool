@@ -79,13 +79,14 @@ model Parent {
 
   notes String?
 
-  subscription   Subscription?
-  children       Child[]
-  sessions       Session[]
-  reviews        Review[]
-  paymentMethods PaymentMethod[]
-  orders         Order[]
-  entitlements   ResourceEntitlement[]
+  subscription         Subscription?
+  children             Child[]
+  sessions             Session[]
+  reviews              Review[]
+  paymentMethods       PaymentMethod[]
+  orders               Order[]
+  entitlements         ResourceEntitlement[]
+  monthlyDownloadQuotas MonthlyDownloadQuota[]
 
   @@index([userId])
 }
@@ -332,15 +333,20 @@ model ChildLessonAssignment {
 ///////////////////////////
 
 model Plan {
-  id          String   @id @default(uuid())
-  name        String   @unique
-  price       Float
-  description String?
-  features    String[]
-  maxChildren Int? // null = unlimited
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String   @id @default(uuid())
+  name         String   @unique
+  price        Float
+  description  String?
+  features     String[]
+  maxChildren  Int? // null = unlimited
+  includesFreeResources   Boolean @default(false)
+  includesPaidResources  Boolean @default(false)
+  maxResourceDownloads   Int     @default(0)
+  hasPrioritySupport    Boolean @default(false)
+  hasAdvancedAnalytics Boolean @default(false)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   subscriptions Subscription[]
 }
@@ -598,6 +604,19 @@ model PlatformSetting {
   id            String   @id @default(uuid())
   commissionPct Float
   updatedAt     DateTime @updatedAt
+}
+
+model MonthlyDownloadQuota {
+  id         String   @id @default(uuid())
+  parentId   String
+  parent     Parent   @relation(fields: [parentId], references: [id])
+  year       Int
+  month      Int
+  downloads  Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([parentId, year, month])
+  @@index([parentId])
 }
 
 ///////////////////////////

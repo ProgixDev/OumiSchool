@@ -2,7 +2,9 @@ import {
   NotFoundError,
   ForbiddenError,
   DomainError,
+  ValidationError,
 } from "../../shared/errors/AppError";
+import { SubscriptionStatus } from "../../shared/constants/enums";
 import { Prisma } from "@prisma/client";
 import {
   AssignChildLessonInput,
@@ -36,6 +38,25 @@ function ensureOwnership(child: ChildRecord, parentId: string): void {
 
   if (child.deletedAt) {
     throw new NotFoundError("Child not found");
+  }
+}
+
+async function checkMaxChildrenLimit(parentId: string): Promise<void> {
+  const parent = await repo.findParentById(parentId);
+  if (!parent?.subscription) return;
+  
+  const { subscription } = parent;
+  if (subscription.status !== SubscriptionStatus.ACTIVE) return;
+  if (new Date(subscription.expiresAt) < new Date()) return;
+  
+  const plan = subscription.plan;
+  if (plan.maxChildren === null) return;
+  
+  const childrenCount = parent.children.length;
+  if (childrenCount >= plan.maxChildren) {
+    throw new ValidationError(
+      `Vous avez atteint le nombre maximum d'enfants (${plan.maxChildren}) pour votre plan "${plan.name}". Veuillez升级 votre plan pour ajouter plus d'enfants.`
+    );
   }
 }
 
@@ -74,6 +95,8 @@ export async function createChild(
   data: CreateChildInput,
 ): Promise<ChildRecord> {
   const parent = await requireParent(userId);
+  
+  await checkMaxChildrenLimit(parent.id);
 
   return repo.createChild({
     parentId: parent.id,

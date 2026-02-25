@@ -4,7 +4,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../../shared/errors/AppError";
-import { ResourceStatus, UserRole } from "../../shared/constants/enums";
+import { ResourceStatus, SubscriptionStatus, UserRole } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./resources.repo";
 import {
@@ -159,6 +159,88 @@ export async function incrementDownload(id: string): Promise<ResourceRecord> {
   return repo.incrementDownloadCount(id);
 }
 
+async function hasPaidResourceAccess(parentId: string): Promise<boolean> {
+  const parent = await prisma.parent.findFirst({
+    where: { id: parentId },
+    include: {
+      subscription: {
+        include: {
+          plan: true,
+        },
+      },
+    },
+  });
+
+  if (!parent?.subscription) return false;
+  if (parent.subscription.status !== SubscriptionStatus.ACTIVE) return false;
+  if (new Date(parent.subscription.expiresAt) < new Date()) return false;
+
+  return parent.subscription.plan.includesPaidResources;
+}
+
+async function checkDownloadQuota(parentId: string): Promise<void> {
+  const parent = await prisma.parent.findFirst({
+    where: { id: parentId },
+    include: {
+      subscription: {
+        include: {
+          plan: true,
+        },
+      },
+    },
+  });
+
+  if (!parent?.subscription) return;
+  if (parent.subscription.status !== SubscriptionStatus.ACTIVE) return;
+  if (new Date(parent.subscription.expiresAt) < new Date()) return;
+
+  const maxDownloads = parent.subscription.plan.maxResourceDownloads;
+  if (maxDownloads === 0) return;
+
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+
+  const quota = await prisma.monthlyDownloadQuota.findUnique({
+    where: {
+      parentId_year_month: { parentId, year, month },
+    },
+  });
+
+  if (quota && quota.downloads >= maxDownloads) {
+    throw new ForbiddenError(
+      `Vous avez atteint votre limite de téléchargements (${maxDownloads} par mois). Veuillez升级 votre plan pour plus de téléchargements.`
+    );
+  }
+}
+
+async function incrementDownloadQuota(parentId: string): Promise<void> {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+
+  await prisma.monthlyDownloadQuota.upsert({
+    where: {
+      parentId_year_month: { parentId, year, month },
+    },
+    update: {
+      downloads: { increment: 1 },
+    },
+    create: {
+      parentId,
+      year,
+      month,
+      downloads: 1,
+    },
+  });
+}
+
+function isPlatformResource(uploaderId: string): Promise<boolean> {
+  return prisma.user.findUnique({ where: { id: uploaderId } }).then((user) => {
+    return user?.role === UserRole.ADMIN;
+  });
+}
+
 /**
  * Validates entitlement for paid resources and returns the absolute file path
  * for streaming. Caller is responsible for res.download() / res.sendFile().
@@ -177,31 +259,42 @@ export async function getSecureDownloadPath(
   }
 
   if (resource.isPaid) {
-    // Resolve the parent record for this user
     const parent = await prisma.parent.findUnique({ where: { userId } });
     if (!parent) {
       throw new ForbiddenError("Purchase required to download this resource");
     }
-    const entitlement = await prisma.resourceEntitlement.findUnique({
-      where: { parentId_resourceId: { parentId: parent.id, resourceId } },
-    });
-    if (!entitlement) {
-      throw new ForbiddenError("Purchase required to download this resource");
-    }
-    if (entitlement.expiresAt && entitlement.expiresAt < new Date()) {
-      throw new ForbiddenError("Resource entitlement has expired");
+
+    const isPlatform = await isPlatformResource(resource.uploaderId);
+
+    if (!isPlatform) {
+      const entitlement = await prisma.resourceEntitlement.findUnique({
+        where: { parentId_resourceId: { parentId: parent.id, resourceId } },
+      });
+      if (!entitlement) {
+        throw new ForbiddenError("Purchase required to download this resource");
+      }
+      if (entitlement.expiresAt && entitlement.expiresAt < new Date()) {
+        throw new ForbiddenError("Resource entitlement has expired");
+      }
+    } else {
+      const hasAccess = await hasPaidResourceAccess(parent.id);
+      if (!hasAccess) {
+        throw new ForbiddenError(
+          "Ce ressource payante nécessite un abonnement incluant l'accès aux ressources payantes"
+        );
+      }
+      await checkDownloadQuota(parent.id);
+      await incrementDownloadQuota(parent.id);
     }
   }
 
   await repo.incrementDownloadCount(resourceId);
 
-  // fileUrl is either an absolute URL (external) or /uploads/<filename>
   if (resource.fileUrl.startsWith("/uploads/")) {
     const filename = path.basename(resource.fileUrl);
     return path.resolve(process.cwd(), "uploads", filename);
   }
 
-  // External URL — return as-is so caller can redirect
   return resource.fileUrl;
 }
 

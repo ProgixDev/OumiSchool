@@ -399,3 +399,96 @@ export async function updateCommission(pct: number) {
   }
   return repo.updateCommissionPct(pct);
 }
+
+// ─── Plans ─────────────────────────────────────────────────────────────────
+
+export async function listPlans() {
+  return repo.getAllPlans();
+}
+
+export async function getPlan(id: string) {
+  const plan = await repo.getPlanById(id);
+  if (!plan) throw new NotFoundError("Plan not found");
+  return plan;
+}
+
+export async function createPlan(data: {
+  name: string;
+  price: number;
+  description?: string;
+  features: string[];
+  maxChildren: number | null;
+  includesFreeResources?: boolean;
+  includesPaidResources?: boolean;
+  maxResourceDownloads?: number;
+  hasPrioritySupport?: boolean;
+  hasAdvancedAnalytics?: boolean;
+}) {
+  if (!data.name || data.name.trim().length === 0) {
+    throw new ValidationError("Le nom du plan est requis");
+  }
+  if (data.price < 0) {
+    throw new ValidationError("Le prix doit être positif");
+  }
+  if (data.maxChildren !== null && data.maxChildren < 1) {
+    throw new ValidationError("Le nombre d'enfants doit être positif ou null (illimité)");
+  }
+  if (data.maxResourceDownloads !== undefined && data.maxResourceDownloads < 0) {
+    throw new ValidationError("Le nombre de téléchargements doit être positif");
+  }
+  return repo.createPlan(data);
+}
+
+export async function updatePlan(
+  id: string,
+  data: {
+    name?: string;
+    price?: number;
+    description?: string;
+    features?: string[];
+    maxChildren?: number | null;
+    isActive?: boolean;
+    includesFreeResources?: boolean;
+    includesPaidResources?: boolean;
+    maxResourceDownloads?: number;
+    hasPrioritySupport?: boolean;
+    hasAdvancedAnalytics?: boolean;
+  },
+) {
+  const existing = await repo.getPlanById(id);
+  if (!existing) throw new NotFoundError("Plan not found");
+
+  if (data.price !== undefined && data.price < 0) {
+    throw new ValidationError("Le prix doit être positif");
+  }
+  if (data.maxChildren !== undefined && data.maxChildren !== null && data.maxChildren < 1) {
+    throw new ValidationError("Le nombre d'enfants doit être positif ou null (illimité)");
+  }
+  if (data.maxResourceDownloads !== undefined && data.maxResourceDownloads < 0) {
+    throw new ValidationError("Le nombre de téléchargements doit être positif");
+  }
+
+  return repo.updatePlan(id, data);
+}
+
+export async function deletePlan(id: string) {
+  const existing = await repo.getPlanById(id);
+  if (!existing) throw new NotFoundError("Plan not found");
+
+  if (!existing.isActive) {
+    return existing;
+  }
+
+  return repo.deletePlan(id);
+}
+
+export async function reactivatePlan(id: string) {
+  const existing = await repo.getPlanById(id);
+  if (!existing) throw new NotFoundError("Plan not found");
+
+  if (existing.isActive) {
+    return existing;
+  }
+
+  return repo.reactivatePlan(id);
+}

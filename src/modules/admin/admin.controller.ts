@@ -152,3 +152,47 @@ export async function updateCommission(
 ): Promise<void> {
   sendSuccess(res, await service.updateCommission(req.body.commissionPct));
 }
+
+// ─── Plans ─────────────────────────────────────────────────────────────────
+
+export async function listPlans(
+  _req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(res, await service.listPlans());
+}
+
+export async function getPlan(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(res, await service.getPlan(req.params.id));
+}
+
+export async function createPlan(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  sendCreated(res, await service.createPlan(req.body));
+}
+
+export async function updatePlan(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(res, await service.updatePlan(req.params.id, req.body));
+}
+
+export async function deletePlan(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(res, await service.deletePlan(req.params.id));
+}
+
+export async function reactivatePlan(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(res, await service.reactivatePlan(req.params.id));
+}

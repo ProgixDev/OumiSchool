@@ -8,6 +8,8 @@ import * as controller from "./admin.controller";
 import {
   UpdateCommissionSchema,
   UpdateResourceStatusSchema,
+  CreatePlanSchema,
+  UpdatePlanSchema,
 } from "./admin.types";
 
 const router = Router();
@@ -61,5 +63,20 @@ router.put(
   validate(UpdateCommissionSchema),
   asyncHandler(controller.updateCommission),
 );
+
+router.get("/settings/plans", asyncHandler(controller.listPlans));
+router.post(
+  "/settings/plans",
+  validate(CreatePlanSchema),
+  asyncHandler(controller.createPlan),
+);
+router.get("/settings/plans/:id", asyncHandler(controller.getPlan));
+router.put(
+  "/settings/plans/:id",
+  validate(UpdatePlanSchema),
+  asyncHandler(controller.updatePlan),
+);
+router.delete("/settings/plans/:id", asyncHandler(controller.deletePlan));
+router.post("/settings/plans/:id/reactivate", asyncHandler(controller.reactivatePlan));
 
 export default router;

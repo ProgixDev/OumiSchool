@@ -21,6 +21,19 @@ export function findParentByUserId(userId: string, db: DbClient = prisma) {
   return db.parent.findUnique({ where: { userId }, include: parentInclude });
 }
 
+export function findParentById(id: string, db: DbClient = prisma) {
+  return db.parent.findUnique({
+    where: { id },
+    include: {
+      ...parentInclude,
+      children: {
+        where: { deletedAt: null },
+        select: { id: true },
+      },
+    },
+  });
+}
+
 export function updateParentByUserId(
   userId: string,
   data: Prisma.ParentUpdateInput,
