@@ -43,6 +43,16 @@ router.get("/:id([0-9a-fA-F-]{36})", asyncHandler(controller.getTutor));
 
 router.use(authenticate);
 router.get(
+  "/me",
+  requireRole(UserRole.TUTOR),
+  asyncHandler(controller.getMe),
+);
+router.get(
+  "/me/resources",
+  requireRole(UserRole.TUTOR),
+  asyncHandler(controller.listMyResources),
+);
+router.get(
   "/me/students",
   requireRole(UserRole.TUTOR),
   asyncHandler(controller.listMyStudents),

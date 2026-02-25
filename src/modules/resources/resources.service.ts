@@ -76,6 +76,19 @@ export async function uploadResource(
 
   const subject = await resolveSubjectName(data.subject);
 
+  if (user.role === UserRole.TUTOR) {
+    const tutor = await prisma.tutor.findUnique({ where: { userId } });
+    const tutorSubjects = tutor?.subjects ?? [];
+    const isValidSubject = tutorSubjects.some(
+      (s) => s.toLowerCase() === subject.toLowerCase(),
+    );
+    if (!isValidSubject) {
+      throw new ForbiddenError(
+        `Vous ne pouvez pas créer une ressource pour la matière "${subject}". Vos matières autorisées sont: ${tutorSubjects.join(", ")}`,
+      );
+    }
+  }
+
   return repo.createResource({
     title: data.title.trim(),
     description: data.description,
@@ -110,6 +123,19 @@ export async function updateResource(
   const subject = data.subject
     ? await resolveSubjectName(data.subject)
     : undefined;
+
+  if (subject && user.role === UserRole.TUTOR) {
+    const tutor = await prisma.tutor.findUnique({ where: { userId } });
+    const tutorSubjects = tutor?.subjects ?? [];
+    const isValidSubject = tutorSubjects.some(
+      (s) => s.toLowerCase() === subject.toLowerCase(),
+    );
+    if (!isValidSubject) {
+      throw new ForbiddenError(
+        `Vous ne pouvez pas modifier la matière en "${subject}". Vos matières autorisées sont: ${tutorSubjects.join(", ")}`,
+      );
+    }
+  }
 
   return repo.updateResource(id, {
     title: data.title?.trim(),

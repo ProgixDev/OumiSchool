@@ -428,3 +428,26 @@ export async function getTutorEarnings(userId: string): Promise<{
     sessionCount: aggregate._count._all,
   };
 }
+
+export async function getMe(userId: string) {
+  const tutor = await prisma.tutor.findUnique({
+    where: { userId },
+    include: { user: { select: { email: true } } },
+  });
+  if (!tutor) {
+    throw new NotFoundError("Tutor not found");
+  }
+  return tutor;
+}
+
+export async function listMyResources(userId: string) {
+  const resources = await prisma.resource.findMany({
+    where: {
+      uploaderId: userId,
+      deletedAt: null,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return resources;
+}
