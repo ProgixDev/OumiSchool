@@ -81,6 +81,21 @@ export async function removeAvailability(
   await service.removeAvailabilitySlot(req.user!.userId, req.params.id);
   sendNoContent(res);
 }
+export async function getMyAvailability(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(res, await service.getMyAvailability(req.user!.userId));
+}
+export async function toggleAvailability(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(
+    res,
+    await service.toggleAvailabilitySlot(req.user!.userId, req.params.id),
+  );
+}
 export async function getMyAvailabilityWeekly(
   req: Request,
   res: Response,

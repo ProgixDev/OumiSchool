@@ -129,7 +129,7 @@ export async function getTutorAvailability(id: string) {
   ) {
     throw new NotFoundError("Tutor not found");
   }
-  return repo.findAvailabilityByTutorId(id);
+  return repo.findActiveAvailabilityByTutorId(id);
 }
 
 export async function getTutorAvailabilityWeekly(
@@ -333,12 +333,17 @@ export async function removeAvailabilitySlot(
   await repo.deleteAvailabilitySlot(slotId);
 }
 
+export async function getMyAvailability(userId: string) {
+  const tutor = await requireTutorByUserId(userId);
+  return repo.findAvailabilityByTutorId(tutor.id);
+}
+
 export async function getMyAvailabilityWeekly(
   userId: string,
   query: { weekStart?: string } = {},
 ) {
   const tutor = await requireTutorByUserId(userId);
-  const slots = await repo.findAvailabilityByTutorId(tutor.id);
+  const slots = await repo.findActiveAvailabilityByTutorId(tutor.id);
   const weekStart = query.weekStart
     ? new Date(query.weekStart)
     : startOfWeekUTC(new Date());
@@ -353,11 +358,34 @@ export async function getMyAvailabilityMonthly(
   query: { month?: string } = {},
 ) {
   const tutor = await requireTutorByUserId(userId);
-  const slots = await repo.findAvailabilityByTutorId(tutor.id);
+  const slots = await repo.findActiveAvailabilityByTutorId(tutor.id);
   return {
     month: query.month ?? new Date().toISOString().slice(0, 7),
     days: buildMonthlyAvailability(slots, query.month),
   };
+}
+
+export async function toggleAvailabilitySlot(
+  userId: string,
+  slotId: string,
+) {
+  const tutor = await requireTutorByUserId(userId);
+  const slot = await repo.findTutorAvailabilityById(slotId);
+  if (!slot || slot.tutorId !== tutor.id) {
+    throw new NotFoundError("Availability slot not found");
+  }
+
+  if (!slot.isActive) {
+    await ensureNoAvailabilityOverlap(
+      tutor.id,
+      slot.dayOfWeek,
+      slot.startTime,
+      slot.endTime,
+      slotId,
+    );
+  }
+
+  return repo.updateAvailabilitySlot(slotId, { isActive: !slot.isActive });
 }
 
 export async function listTutorSessions(userId: string) {

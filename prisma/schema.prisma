@@ -165,6 +165,7 @@ model AvailabilitySlot {
   dayOfWeek Int // 0 = Sunday … 6 = Saturday
   startTime String // "HH:MM" — time of day, not a timestamp
   endTime   String // "HH:MM"
+  isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
 
   @@index([tutorId])

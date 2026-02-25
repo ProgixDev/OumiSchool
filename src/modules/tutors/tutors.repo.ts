@@ -7,6 +7,14 @@ export type DbClient = PrismaClient | Prisma.TransactionClient;
 const tutorPublicInclude = {
   user: true,
   availability: {
+    where: { isActive: true },
+    orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
+  },
+} satisfies Prisma.TutorInclude;
+
+const tutorSelfInclude = {
+  user: true,
+  availability: {
     orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
   },
 } satisfies Prisma.TutorInclude;
@@ -47,6 +55,16 @@ export function findAvailabilityByTutorId(
   });
 }
 
+export function findActiveAvailabilityByTutorId(
+  tutorId: string,
+  db: DbClient = prisma,
+) {
+  return db.availabilitySlot.findMany({
+    where: { tutorId, isActive: true },
+    orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
+  });
+}
+
 export function findTutorStudents(tutorId: string, db: DbClient = prisma) {
   return db.session.findMany({
     where: {
@@ -78,7 +96,7 @@ export function findTutorById(id: string, db: DbClient = prisma) {
 export function findTutorByUserId(userId: string, db: DbClient = prisma) {
   return db.tutor.findUnique({
     where: { userId },
-    include: tutorPublicInclude,
+    include: tutorSelfInclude,
   });
 }
 
@@ -90,7 +108,7 @@ export function updateTutorByUserId(
   return db.tutor.update({
     where: { userId },
     data,
-    include: tutorPublicInclude,
+    include: tutorSelfInclude,
   });
 }
 
@@ -110,6 +128,7 @@ export function findOverlappingAvailability(
     where: {
       tutorId,
       dayOfWeek,
+      isActive: true,
       id: excludeId ? { not: excludeId } : undefined,
       startTime: { lt: endTime },
       endTime: { gt: startTime },

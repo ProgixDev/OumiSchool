@@ -80,6 +80,16 @@ router.delete(
   requireRole(UserRole.TUTOR),
   asyncHandler(controller.removeAvailability),
 );
+router.patch(
+  "/me/availability/:id/toggle",
+  requireRole(UserRole.TUTOR),
+  asyncHandler(controller.toggleAvailability),
+);
+router.get(
+  "/me/availability",
+  requireRole(UserRole.TUTOR),
+  asyncHandler(controller.getMyAvailability),
+);
 router.get(
   "/me/availability/weekly",
   requireRole(UserRole.TUTOR),
