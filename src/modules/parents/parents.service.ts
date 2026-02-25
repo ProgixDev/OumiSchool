@@ -1,4 +1,8 @@
-import { NotFoundError, ForbiddenError, DomainError } from "../../shared/errors/AppError";
+import {
+  NotFoundError,
+  ForbiddenError,
+  DomainError,
+} from "../../shared/errors/AppError";
 import { Prisma } from "@prisma/client";
 import {
   AssignChildLessonInput,
@@ -41,7 +45,7 @@ export async function getParentProfile(userId: string): Promise<ParentProfile> {
 
 export async function updateParentProfile(
   userId: string,
-  data: UpdateParentProfileInput
+  data: UpdateParentProfileInput,
 ): Promise<ParentProfile> {
   await requireParent(userId);
 
@@ -53,7 +57,9 @@ export async function updateParentProfile(
     avatarUrl: data.avatarUrl,
     preferredLanguage: data.preferredLanguage,
     timezone: data.timezone,
-    notificationPreferences: data.notificationPreferences as Prisma.InputJsonValue | undefined,
+    notificationPreferences: data.notificationPreferences as
+      | Prisma.InputJsonValue
+      | undefined,
     privacySettings: data.privacySettings as Prisma.InputJsonValue | undefined,
   });
 }
@@ -63,7 +69,10 @@ export async function listChildren(userId: string): Promise<ChildRecord[]> {
   return repo.findChildrenByParentId(parent.id);
 }
 
-export async function createChild(userId: string, data: CreateChildInput): Promise<ChildRecord> {
+export async function createChild(
+  userId: string,
+  data: CreateChildInput,
+): Promise<ChildRecord> {
   const parent = await requireParent(userId);
 
   return repo.createChild({
@@ -77,7 +86,10 @@ export async function createChild(userId: string, data: CreateChildInput): Promi
   });
 }
 
-export async function getChildById(userId: string, childId: string): Promise<ChildRecord> {
+export async function getChildById(
+  userId: string,
+  childId: string,
+): Promise<ChildRecord> {
   const parent = await requireParent(userId);
   const child = await repo.findChildById(childId);
   if (!child) {
@@ -88,7 +100,11 @@ export async function getChildById(userId: string, childId: string): Promise<Chi
   return child;
 }
 
-export async function updateChild(userId: string, childId: string, data: UpdateChildInput): Promise<ChildRecord> {
+export async function updateChild(
+  userId: string,
+  childId: string,
+  data: UpdateChildInput,
+): Promise<ChildRecord> {
   const parent = await requireParent(userId);
   const child = await repo.findChildById(childId);
   if (!child) {
@@ -107,7 +123,7 @@ export async function updateChild(userId: string, childId: string, data: UpdateC
 export async function setChildEnrolledSubjects(
   userId: string,
   childId: string,
-  data: SetChildEnrolledSubjectsInput
+  data: SetChildEnrolledSubjectsInput,
 ): Promise<ChildRecord> {
   const parent = await requireParent(userId);
   const child = await repo.findChildById(childId);
@@ -123,7 +139,7 @@ export async function setChildEnrolledSubjects(
 export async function addChildEnrolledSubject(
   userId: string,
   childId: string,
-  data: MutateChildEnrolledSubjectInput
+  data: MutateChildEnrolledSubjectInput,
 ): Promise<ChildRecord> {
   const parent = await requireParent(userId);
   const child = await repo.findChildById(childId);
@@ -132,14 +148,16 @@ export async function addChildEnrolledSubject(
   }
   ensureOwnership(child, parent.id);
 
-  const subjectIds = Array.from(new Set([...child.enrolledSubjects, data.subjectId]));
+  const subjectIds = Array.from(
+    new Set([...child.enrolledSubjects, data.subjectId]),
+  );
   return repo.updateChildById(childId, { enrolledSubjects: subjectIds });
 }
 
 export async function removeChildEnrolledSubject(
   userId: string,
   childId: string,
-  data: MutateChildEnrolledSubjectInput
+  data: MutateChildEnrolledSubjectInput,
 ): Promise<ChildRecord> {
   const parent = await requireParent(userId);
   const child = await repo.findChildById(childId);
@@ -148,11 +166,16 @@ export async function removeChildEnrolledSubject(
   }
   ensureOwnership(child, parent.id);
 
-  const subjectIds = child.enrolledSubjects.filter((id) => id !== data.subjectId);
+  const subjectIds = child.enrolledSubjects.filter(
+    (id) => id !== data.subjectId,
+  );
   return repo.updateChildById(childId, { enrolledSubjects: subjectIds });
 }
 
-export async function deleteChild(userId: string, childId: string): Promise<void> {
+export async function deleteChild(
+  userId: string,
+  childId: string,
+): Promise<void> {
   const parent = await requireParent(userId);
   const child = await repo.findChildById(childId);
   if (!child) {
@@ -174,12 +197,18 @@ export async function deleteChild(userId: string, childId: string): Promise<void
   await repo.softDeleteChild(childId);
 }
 
-export async function updateParentAvatar(userId: string, avatarUrl: string): Promise<ParentProfile> {
+export async function updateParentAvatar(
+  userId: string,
+  avatarUrl: string,
+): Promise<ParentProfile> {
   await requireParent(userId);
   return repo.updateParentByUserId(userId, { avatarUrl });
 }
 
-export async function requestAccountDeletion(userId: string, reason?: string): Promise<ParentProfile> {
+export async function requestAccountDeletion(
+  userId: string,
+  reason?: string,
+): Promise<ParentProfile> {
   await requireParent(userId);
   return repo.requestParentDeletion(userId, reason);
 }
@@ -187,7 +216,7 @@ export async function requestAccountDeletion(userId: string, reason?: string): P
 export async function assignLessonToChild(
   userId: string,
   childId: string,
-  data: AssignChildLessonInput
+  data: AssignChildLessonInput,
 ) {
   const parent = await requireParent(userId);
   const child = await repo.findChildById(childId);
@@ -215,7 +244,11 @@ export async function listChildLessons(userId: string, childId: string) {
   return repo.listChildAssignedLessons(childId);
 }
 
-export async function removeLessonFromChild(userId: string, childId: string, lessonId: string): Promise<void> {
+export async function removeLessonFromChild(
+  userId: string,
+  childId: string,
+  lessonId: string,
+): Promise<void> {
   const parent = await requireParent(userId);
   const child = await repo.findChildById(childId);
   if (!child) {

@@ -91,4 +91,3 @@ Directory: `src/modules/messaging`
 
 - `CreateConversationSchema`: participantIds
 - `SendMessageSchema`: conversationId, content
-

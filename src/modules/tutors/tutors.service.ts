@@ -1,8 +1,17 @@
-import { ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors/AppError";
+import {
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../../shared/errors/AppError";
 import { TutorApprovalStatus } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./tutors.repo";
-import { AvailabilitySlotInput, ListTutorsQuery, TutorPublicProfile, UpdateTutorProfileInput } from "./tutors.types";
+import {
+  AvailabilitySlotInput,
+  ListTutorsQuery,
+  TutorPublicProfile,
+  UpdateTutorProfileInput,
+} from "./tutors.types";
 
 function minutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
@@ -26,7 +35,7 @@ function startOfWeekUTC(date: Date): Date {
 
 function buildWeeklyAvailability(
   slots: Array<{ dayOfWeek: number; startTime: string; endTime: string }>,
-  weekStartDate: Date
+  weekStartDate: Date,
 ) {
   return Array.from({ length: 7 }).map((_, i) => {
     const date = new Date(weekStartDate);
@@ -45,7 +54,7 @@ function buildWeeklyAvailability(
 
 function buildMonthlyAvailability(
   slots: Array<{ dayOfWeek: number; startTime: string; endTime: string }>,
-  monthToken?: string
+  monthToken?: string,
 ) {
   const now = new Date();
   const [year, monthIndex] = monthToken
@@ -70,7 +79,9 @@ function buildMonthlyAvailability(
   });
 }
 
-async function requireTutorByUserId(userId: string): Promise<TutorPublicProfile> {
+async function requireTutorByUserId(
+  userId: string,
+): Promise<TutorPublicProfile> {
   const tutor = await repo.findTutorByUserId(userId);
   if (!tutor) {
     throw new NotFoundError("Tutor profile not found");
@@ -88,14 +99,14 @@ async function ensureNoAvailabilityOverlap(
   dayOfWeek: number,
   startTime: string,
   endTime: string,
-  excludeId?: string
+  excludeId?: string,
 ): Promise<void> {
   const overlaps = await repo.findOverlappingAvailability(
     tutorId,
     dayOfWeek,
     startTime,
     endTime,
-    excludeId
+    excludeId,
   );
 
   if (overlaps.length > 0) {
@@ -103,28 +114,42 @@ async function ensureNoAvailabilityOverlap(
   }
 }
 
-export async function listPublicTutors(filters: ListTutorsQuery = {}): Promise<TutorPublicProfile[]> {
+export async function listPublicTutors(
+  filters: ListTutorsQuery = {},
+): Promise<TutorPublicProfile[]> {
   return repo.findAllApproved(filters);
 }
 
 export async function getTutorAvailability(id: string) {
   const tutor = await repo.findTutorById(id);
-  if (!tutor || tutor.approvalStatus !== TutorApprovalStatus.APPROVED || tutor.user.status !== "ACTIVE") {
+  if (
+    !tutor ||
+    tutor.approvalStatus !== TutorApprovalStatus.APPROVED ||
+    tutor.user.status !== "ACTIVE"
+  ) {
     throw new NotFoundError("Tutor not found");
   }
   return repo.findAvailabilityByTutorId(id);
 }
 
-export async function getTutorAvailabilityWeekly(id: string, query: { weekStart?: string } = {}) {
+export async function getTutorAvailabilityWeekly(
+  id: string,
+  query: { weekStart?: string } = {},
+) {
   const slots = await getTutorAvailability(id);
-  const weekStart = query.weekStart ? new Date(query.weekStart) : startOfWeekUTC(new Date());
+  const weekStart = query.weekStart
+    ? new Date(query.weekStart)
+    : startOfWeekUTC(new Date());
   return {
     weekStart: startOfWeekUTC(weekStart).toISOString(),
     days: buildWeeklyAvailability(slots, startOfWeekUTC(weekStart)),
   };
 }
 
-export async function getTutorAvailabilityMonthly(id: string, query: { month?: string } = {}) {
+export async function getTutorAvailabilityMonthly(
+  id: string,
+  query: { month?: string } = {},
+) {
   const slots = await getTutorAvailability(id);
   return {
     month: query.month ?? new Date().toISOString().slice(0, 7),
@@ -181,8 +206,7 @@ export async function listTutorStudents(userId: string) {
     existing.sessionsTotal += 1;
     if (
       sessionTs > now &&
-      (!existing.nextSessionAt ||
-        sessionTs < existing.nextSessionAt.getTime())
+      (!existing.nextSessionAt || sessionTs < existing.nextSessionAt.getTime())
     ) {
       existing.nextSessionAt = session.startTime;
     }
@@ -216,7 +240,10 @@ export async function getTutorProfile(id: string): Promise<TutorPublicProfile> {
     throw new NotFoundError("Tutor not found");
   }
 
-  if (tutor.approvalStatus !== TutorApprovalStatus.APPROVED || tutor.user.status !== "ACTIVE") {
+  if (
+    tutor.approvalStatus !== TutorApprovalStatus.APPROVED ||
+    tutor.user.status !== "ACTIVE"
+  ) {
     throw new ForbiddenError("Tutor is not publicly available");
   }
 
@@ -225,7 +252,7 @@ export async function getTutorProfile(id: string): Promise<TutorPublicProfile> {
 
 export async function updateTutorProfile(
   userId: string,
-  data: UpdateTutorProfileInput
+  data: UpdateTutorProfileInput,
 ): Promise<TutorPublicProfile> {
   await requireTutorByUserId(userId);
 
@@ -247,7 +274,7 @@ export async function updateTutorProfile(
 
 export async function addAvailabilitySlot(
   userId: string,
-  data: AvailabilitySlotInput
+  data: AvailabilitySlotInput,
 ) {
   const tutor = await requireTutorByUserId(userId);
   validateTimeRange(data.startTime, data.endTime);
@@ -255,7 +282,7 @@ export async function addAvailabilitySlot(
     tutor.id,
     data.dayOfWeek,
     data.startTime,
-    data.endTime
+    data.endTime,
   );
 
   return repo.createAvailabilitySlot({
@@ -269,7 +296,7 @@ export async function addAvailabilitySlot(
 export async function updateAvailabilitySlot(
   userId: string,
   slotId: string,
-  data: AvailabilitySlotInput
+  data: AvailabilitySlotInput,
 ) {
   const tutor = await requireTutorByUserId(userId);
   const slot = await repo.findTutorAvailabilityById(slotId);
@@ -283,7 +310,7 @@ export async function updateAvailabilitySlot(
     data.dayOfWeek,
     data.startTime,
     data.endTime,
-    slotId
+    slotId,
   );
 
   return repo.updateAvailabilitySlot(slotId, {
@@ -293,7 +320,10 @@ export async function updateAvailabilitySlot(
   });
 }
 
-export async function removeAvailabilitySlot(userId: string, slotId: string): Promise<void> {
+export async function removeAvailabilitySlot(
+  userId: string,
+  slotId: string,
+): Promise<void> {
   const tutor = await requireTutorByUserId(userId);
   const slot = await repo.findTutorAvailabilityById(slotId);
   if (!slot || slot.tutorId !== tutor.id) {
@@ -303,17 +333,25 @@ export async function removeAvailabilitySlot(userId: string, slotId: string): Pr
   await repo.deleteAvailabilitySlot(slotId);
 }
 
-export async function getMyAvailabilityWeekly(userId: string, query: { weekStart?: string } = {}) {
+export async function getMyAvailabilityWeekly(
+  userId: string,
+  query: { weekStart?: string } = {},
+) {
   const tutor = await requireTutorByUserId(userId);
   const slots = await repo.findAvailabilityByTutorId(tutor.id);
-  const weekStart = query.weekStart ? new Date(query.weekStart) : startOfWeekUTC(new Date());
+  const weekStart = query.weekStart
+    ? new Date(query.weekStart)
+    : startOfWeekUTC(new Date());
   return {
     weekStart: startOfWeekUTC(weekStart).toISOString(),
     days: buildWeeklyAvailability(slots, startOfWeekUTC(weekStart)),
   };
 }
 
-export async function getMyAvailabilityMonthly(userId: string, query: { month?: string } = {}) {
+export async function getMyAvailabilityMonthly(
+  userId: string,
+  query: { month?: string } = {},
+) {
   const tutor = await requireTutorByUserId(userId);
   const slots = await repo.findAvailabilityByTutorId(tutor.id);
   return {
@@ -338,7 +376,7 @@ export async function listTutorSessions(userId: string) {
 
   return sessions.map((session) => ({
     ...session,
-    subject: session.subjectId ? byId.get(session.subjectId) ?? null : null,
+    subject: session.subjectId ? (byId.get(session.subjectId) ?? null) : null,
   }));
 }
 

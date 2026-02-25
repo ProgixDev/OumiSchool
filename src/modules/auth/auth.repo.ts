@@ -12,7 +12,10 @@ export function findUserByEmail(email: string, db: DbClient = prisma) {
   return db.user.findUnique({ where: { email }, include: authUserInclude });
 }
 
-export function findUserByEmailInsensitive(email: string, db: DbClient = prisma) {
+export function findUserByEmailInsensitive(
+  email: string,
+  db: DbClient = prisma,
+) {
   return db.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" } },
     include: authUserInclude,
@@ -30,24 +33,36 @@ export function createUser(
     role: string;
     emailVerified?: boolean;
   },
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.user.create({ data, include: authUserInclude });
 }
 
-export function updateUserPassword(userId: string, passwordHash: string, db: DbClient = prisma) {
-  return db.user.update({ where: { id: userId }, data: { passwordHash }, include: authUserInclude });
+export function updateUserPassword(
+  userId: string,
+  passwordHash: string,
+  db: DbClient = prisma,
+) {
+  return db.user.update({
+    where: { id: userId },
+    data: { passwordHash },
+    include: authUserInclude,
+  });
 }
 
 export function markUserEmailVerified(userId: string, db: DbClient = prisma) {
-  return db.user.update({ where: { id: userId }, data: { emailVerified: true }, include: authUserInclude });
+  return db.user.update({
+    where: { id: userId },
+    data: { emailVerified: true },
+    include: authUserInclude,
+  });
 }
 
 export function createParentProfile(
   userId: string,
   firstName: string,
   lastName: string,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.parent.create({
     data: {
@@ -67,7 +82,7 @@ export function createTutorProfile(
     languages?: string[];
     qualifications?: string[];
   },
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.tutor.create({
     data: {

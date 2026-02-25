@@ -10,7 +10,10 @@ import { CreateReviewSchema } from "./reviews.types";
 const router = Router();
 
 // Public: list reviews for a tutor (mounted at /tutors/:tutorId/reviews via tutors router)
-router.get("/tutors/:tutorId/reviews", asyncHandler(controller.listTutorReviews));
+router.get(
+  "/tutors/:tutorId/reviews",
+  asyncHandler(controller.listTutorReviews),
+);
 
 // Authenticated: parents submit reviews
 router.post(
@@ -18,7 +21,7 @@ router.post(
   authenticate,
   requireRole(UserRole.PARENT),
   validate(CreateReviewSchema),
-  asyncHandler(controller.createReview)
+  asyncHandler(controller.createReview),
 );
 
 export default router;

@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260221235154_enrich_tutor_rating_pricing`
 - Path: `prisma/migrations/20260221235154_enrich_tutor_rating_pricing/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 1
-

@@ -1,9 +1,17 @@
 import path from "path";
-import { ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors/AppError";
+import {
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../../shared/errors/AppError";
 import { ResourceStatus, UserRole } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./resources.repo";
-import { ResourceRecord, UploadResourceInput, UpdateResourceInput } from "./resources.types";
+import {
+  ResourceRecord,
+  UploadResourceInput,
+  UpdateResourceInput,
+} from "./resources.types";
 
 async function requireActiveUser(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -39,7 +47,7 @@ async function resolveSubjectName(subjectInput: string): Promise<string> {
 }
 
 export async function listResources(
-  filters: { uploaderId?: string; subject?: string } = {}
+  filters: { uploaderId?: string; subject?: string } = {},
 ): Promise<ResourceRecord[]> {
   return repo.findPublished(filters);
 }
@@ -57,7 +65,10 @@ export async function getResource(id: string): Promise<ResourceRecord> {
   return resource;
 }
 
-export async function uploadResource(userId: string, data: UploadResourceInput): Promise<ResourceRecord> {
+export async function uploadResource(
+  userId: string,
+  data: UploadResourceInput,
+): Promise<ResourceRecord> {
   const user = await requireActiveUser(userId);
   if (user.role !== UserRole.ADMIN && user.role !== UserRole.TUTOR) {
     throw new ForbiddenError("Only admins and tutors can upload resources");
@@ -83,7 +94,7 @@ export async function uploadResource(userId: string, data: UploadResourceInput):
 export async function updateResource(
   userId: string,
   id: string,
-  data: UpdateResourceInput
+  data: UpdateResourceInput,
 ): Promise<ResourceRecord> {
   const user = await requireActiveUser(userId);
   const resource = await repo.findById(id);
@@ -112,7 +123,10 @@ export async function updateResource(
   });
 }
 
-export async function archiveResource(userId: string, id: string): Promise<void> {
+export async function archiveResource(
+  userId: string,
+  id: string,
+): Promise<void> {
   const user = await requireActiveUser(userId);
   const resource = await repo.findById(id);
   if (!resource || resource.deletedAt) {
@@ -151,10 +165,14 @@ export async function incrementDownload(id: string): Promise<ResourceRecord> {
  */
 export async function getSecureDownloadPath(
   userId: string,
-  resourceId: string
+  resourceId: string,
 ): Promise<string> {
   const resource = await repo.findById(resourceId);
-  if (!resource || resource.deletedAt || resource.status !== ResourceStatus.PUBLISHED) {
+  if (
+    !resource ||
+    resource.deletedAt ||
+    resource.status !== ResourceStatus.PUBLISHED
+  ) {
     throw new NotFoundError("Resource not found");
   }
 
@@ -192,7 +210,7 @@ export async function getSecureDownloadPath(
  */
 export async function getResourceWithEntitlement(
   resourceId: string,
-  userId?: string
+  userId?: string,
 ): Promise<ResourceRecord & { hasEntitlement: boolean }> {
   const resource = await getResource(resourceId);
 

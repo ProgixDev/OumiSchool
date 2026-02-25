@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260222120000_add_parent_notes_session_children`
 - Path: `prisma/migrations/20260222120000_add_parent_notes_session_children/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 7
-

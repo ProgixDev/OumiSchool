@@ -3,7 +3,11 @@ import { prisma } from "../../shared/db/prisma";
 
 export type DbClient = PrismaClient | Prisma.TransactionClient;
 
-export function findByChild(childId: string, limit = 50, db: DbClient = prisma) {
+export function findByChild(
+  childId: string,
+  limit = 50,
+  db: DbClient = prisma,
+) {
   return db.performanceRecord.findMany({
     where: { childId },
     orderBy: { recordedAt: "desc" },
@@ -11,7 +15,11 @@ export function findByChild(childId: string, limit = 50, db: DbClient = prisma) 
   });
 }
 
-export function findByChildAndSubject(childId: string, subjectId: string, db: DbClient = prisma) {
+export function findByChildAndSubject(
+  childId: string,
+  subjectId: string,
+  db: DbClient = prisma,
+) {
   return db.performanceRecord.findMany({
     where: { childId, subjectId },
     orderBy: { recordedAt: "desc" },
@@ -43,7 +51,10 @@ export function countAttendedByChild(childId: string, db: DbClient = prisma) {
   `;
 }
 
-export function createRecord(data: Prisma.PerformanceRecordUncheckedCreateInput, db: DbClient = prisma) {
+export function createRecord(
+  data: Prisma.PerformanceRecordUncheckedCreateInput,
+  db: DbClient = prisma,
+) {
   return db.performanceRecord.create({ data });
 }
 
@@ -52,7 +63,10 @@ export function createRecord(data: Prisma.PerformanceRecordUncheckedCreateInput,
  * from all their PerformanceRecords and write back to Child row.
  * Call this inside the same transaction as createRecord for consistency.
  */
-export async function refreshChildAggregates(childId: string, db: DbClient = prisma): Promise<void> {
+export async function refreshChildAggregates(
+  childId: string,
+  db: DbClient = prisma,
+): Promise<void> {
   const [bySubject, attendanceRows, distinctSubjects] = await Promise.all([
     db.performanceRecord.groupBy({
       by: ["subjectId"],
@@ -72,9 +86,8 @@ export async function refreshChildAggregates(childId: string, db: DbClient = pri
   ]);
 
   const scores = bySubject.map((r) => r._avg.score ?? 0);
-  const avgScore = scores.length > 0
-    ? scores.reduce((a, b) => a + b, 0) / scores.length
-    : 0;
+  const avgScore =
+    scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
 
   const total = Number(attendanceRows[0]?.total ?? 0);
   const attended = Number(attendanceRows[0]?.attended ?? 0);
@@ -92,7 +105,10 @@ export async function refreshChildAggregates(childId: string, db: DbClient = pri
   });
 }
 
-export function findDistinctSubjectsByChild(childId: string, db: DbClient = prisma) {
+export function findDistinctSubjectsByChild(
+  childId: string,
+  db: DbClient = prisma,
+) {
   return db.performanceRecord.findMany({
     where: { childId },
     distinct: ["subjectId"],

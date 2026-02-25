@@ -5,7 +5,10 @@ import { requireRole } from "../../middleware/role.middleware";
 import { validate } from "../../middleware/validation.middleware";
 import { UserRole } from "../../shared/constants/enums";
 import * as controller from "./admin.controller";
-import { UpdateCommissionSchema, UpdateResourceStatusSchema } from "./admin.types";
+import {
+  UpdateCommissionSchema,
+  UpdateResourceStatusSchema,
+} from "./admin.types";
 
 const router = Router();
 router.use(authenticate, requireRole(UserRole.ADMIN));
@@ -27,18 +30,35 @@ router.post("/parents/:id/suspend", asyncHandler(controller.suspendParent));
 router.get("/students", asyncHandler(controller.listStudents));
 router.post("/students", asyncHandler(controller.createAdminStudent));
 router.get("/students/:id", asyncHandler(controller.getStudentDetail));
-router.post("/students/:id/deactivate", asyncHandler(controller.deactivateStudent));
-router.post("/students/:id/reactivate", asyncHandler(controller.reactivateStudent));
+router.post(
+  "/students/:id/deactivate",
+  asyncHandler(controller.deactivateStudent),
+);
+router.post(
+  "/students/:id/reactivate",
+  asyncHandler(controller.reactivateStudent),
+);
 
 router.post("/tutors", asyncHandler(controller.createAdminTutor));
 router.post("/parents", asyncHandler(controller.createAdminParent));
-router.post("/parents/:id/deactivate", asyncHandler(controller.deactivateParent));
+router.post(
+  "/parents/:id/deactivate",
+  asyncHandler(controller.deactivateParent),
+);
 
 router.get("/resources", asyncHandler(controller.listResources));
-router.put("/resources/:id/status", validate(UpdateResourceStatusSchema), asyncHandler(controller.updateResourceStatus));
+router.put(
+  "/resources/:id/status",
+  validate(UpdateResourceStatusSchema),
+  asyncHandler(controller.updateResourceStatus),
+);
 router.post("/resources/:id/archive", asyncHandler(controller.archiveResource));
 
 router.get("/settings/commission", asyncHandler(controller.getCommission));
-router.put("/settings/commission", validate(UpdateCommissionSchema), asyncHandler(controller.updateCommission));
+router.put(
+  "/settings/commission",
+  validate(UpdateCommissionSchema),
+  asyncHandler(controller.updateCommission),
+);
 
 export default router;

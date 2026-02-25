@@ -7,7 +7,10 @@ const resourceInclude = {
   uploader: true,
 } satisfies Prisma.ResourceInclude;
 
-export function findPublished(filters: { uploaderId?: string; subject?: string } = {}, db: DbClient = prisma) {
+export function findPublished(
+  filters: { uploaderId?: string; subject?: string } = {},
+  db: DbClient = prisma,
+) {
   return db.resource.findMany({
     where: {
       status: "PUBLISHED",
@@ -26,7 +29,7 @@ export function findById(id: string, db: DbClient = prisma) {
 
 export function createResource(
   data: Prisma.ResourceUncheckedCreateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.resource.create({ data, include: resourceInclude });
 }
@@ -34,7 +37,7 @@ export function createResource(
 export function updateResource(
   id: string,
   data: Prisma.ResourceUpdateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.resource.update({ where: { id }, data, include: resourceInclude });
 }
@@ -48,13 +51,24 @@ export function archiveResource(id: string, db: DbClient = prisma) {
 }
 
 export function incrementViewCount(id: string, db: DbClient = prisma) {
-  return db.resource.update({ where: { id }, data: { views: { increment: 1 } }, include: resourceInclude });
+  return db.resource.update({
+    where: { id },
+    data: { views: { increment: 1 } },
+    include: resourceInclude,
+  });
 }
 
 export function incrementDownloadCount(id: string, db: DbClient = prisma) {
-  return db.resource.update({ where: { id }, data: { downloads: { increment: 1 } }, include: resourceInclude });
+  return db.resource.update({
+    where: { id },
+    data: { downloads: { increment: 1 } },
+    include: resourceInclude,
+  });
 }
 
 export function findAllForAdmin(db: DbClient = prisma) {
-  return db.resource.findMany({ include: resourceInclude, orderBy: { createdAt: "desc" } });
+  return db.resource.findMany({
+    include: resourceInclude,
+    orderBy: { createdAt: "desc" },
+  });
 }

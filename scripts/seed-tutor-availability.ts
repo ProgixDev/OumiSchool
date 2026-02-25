@@ -34,7 +34,7 @@ async function seedAvailability() {
       // Skip if already has availability
       if (tutor.availability.length > 0) {
         console.log(
-          `⏭️  Tutor "${tutor.id}" already has ${tutor.availability.length} availability slots — skipping`
+          `⏭️  Tutor "${tutor.id}" already has ${tutor.availability.length} availability slots — skipping`,
         );
         continue;
       }
@@ -47,7 +47,9 @@ async function seedAvailability() {
         })),
       });
 
-      console.log(`✅ Added ${created.count} availability slots to tutor "${tutor.id}"`);
+      console.log(
+        `✅ Added ${created.count} availability slots to tutor "${tutor.id}"`,
+      );
     }
 
     console.log("\n✨ Done!");

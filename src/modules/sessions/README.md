@@ -81,4 +81,3 @@ Directory: `src/modules/sessions`
 ## Validation Schemas
 
 - `RequestSessionSchema`: tutorId, childId, childrenIds, startTime
-

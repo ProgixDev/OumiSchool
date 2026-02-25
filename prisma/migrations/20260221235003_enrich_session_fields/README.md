@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260221235003_enrich_session_fields`
 - Path: `prisma/migrations/20260221235003_enrich_session_fields/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 1
-

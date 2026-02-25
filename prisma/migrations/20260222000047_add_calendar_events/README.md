@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260222000047_add_calendar_events`
 - Path: `prisma/migrations/20260222000047_add_calendar_events/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 4
-

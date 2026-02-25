@@ -11,10 +11,22 @@ router.use(authenticate);
 router.get("/", asyncHandler(controller.listResources));
 router.get("/:id", asyncHandler(controller.getResource));
 // Multipart file upload — file + metadata fields in the same form
-router.post("/upload", uploadMiddleware.single("file"), asyncHandler(controller.uploadResourceFile));
+router.post(
+  "/upload",
+  uploadMiddleware.single("file"),
+  asyncHandler(controller.uploadResourceFile),
+);
 // JSON-body registration (caller provides fileUrl from external storage)
-router.post("/", validate(UploadResourceSchema), asyncHandler(controller.uploadResource));
-router.put("/:id", validate(UpdateResourceSchema), asyncHandler(controller.updateResource));
+router.post(
+  "/",
+  validate(UploadResourceSchema),
+  asyncHandler(controller.uploadResource),
+);
+router.put(
+  "/:id",
+  validate(UpdateResourceSchema),
+  asyncHandler(controller.updateResource),
+);
 router.delete("/:id", asyncHandler(controller.deleteResource));
 router.get("/:id/download-secure", asyncHandler(controller.downloadSecure));
 router.post("/:id/view", asyncHandler(controller.incrementView));

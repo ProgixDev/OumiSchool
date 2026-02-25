@@ -52,4 +52,3 @@ Directory: `src/modules/calendar`
 
 - `CalendarEventsQuerySchema`: childId, from, to
 - `CreateCalendarEventSchema`: childId, title, description, startTime, endTime, allDay, color
-

@@ -13,7 +13,7 @@ const tutorPublicInclude = {
 
 export function findAllApproved(
   filters: { subject?: string; minRating?: number; maxPrice?: number } = {},
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   const where: Prisma.TutorWhereInput = {
     approvalStatus: TutorApprovalStatus.APPROVED,
@@ -30,10 +30,17 @@ export function findAllApproved(
     where.hourlyRate = { lte: filters.maxPrice };
   }
 
-  return db.tutor.findMany({ where, include: tutorPublicInclude, orderBy: { rating: "desc" } });
+  return db.tutor.findMany({
+    where,
+    include: tutorPublicInclude,
+    orderBy: { rating: "desc" },
+  });
 }
 
-export function findAvailabilityByTutorId(tutorId: string, db: DbClient = prisma) {
+export function findAvailabilityByTutorId(
+  tutorId: string,
+  db: DbClient = prisma,
+) {
   return db.availabilitySlot.findMany({
     where: { tutorId },
     orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
@@ -48,7 +55,14 @@ export function findTutorStudents(tutorId: string, db: DbClient = prisma) {
     },
     select: {
       child: true,
-      parent: { select: { id: true, firstName: true, lastName: true, user: { select: { email: true } } } },
+      parent: {
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          user: { select: { email: true } },
+        },
+      },
       subjectId: true,
       startTime: true,
       status: true,
@@ -62,15 +76,22 @@ export function findTutorById(id: string, db: DbClient = prisma) {
 }
 
 export function findTutorByUserId(userId: string, db: DbClient = prisma) {
-  return db.tutor.findUnique({ where: { userId }, include: tutorPublicInclude });
+  return db.tutor.findUnique({
+    where: { userId },
+    include: tutorPublicInclude,
+  });
 }
 
 export function updateTutorByUserId(
   userId: string,
   data: Prisma.TutorUpdateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
-  return db.tutor.update({ where: { userId }, data, include: tutorPublicInclude });
+  return db.tutor.update({
+    where: { userId },
+    data,
+    include: tutorPublicInclude,
+  });
 }
 
 export function findTutorAvailabilityById(id: string, db: DbClient = prisma) {
@@ -83,7 +104,7 @@ export function findOverlappingAvailability(
   startTime: string,
   endTime: string,
   excludeId?: string,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.availabilitySlot.findMany({
     where: {
@@ -98,7 +119,7 @@ export function findOverlappingAvailability(
 
 export function createAvailabilitySlot(
   data: Prisma.AvailabilitySlotUncheckedCreateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.availabilitySlot.create({ data });
 }
@@ -106,7 +127,7 @@ export function createAvailabilitySlot(
 export function updateAvailabilitySlot(
   id: string,
   data: Prisma.AvailabilitySlotUpdateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.availabilitySlot.update({ where: { id }, data });
 }

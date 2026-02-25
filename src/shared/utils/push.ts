@@ -18,7 +18,7 @@ export interface PushContent {
 
 export function getPushContent(
   type: string,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
 ): PushContent {
   switch (type) {
     // Sessions
@@ -48,7 +48,8 @@ export function getPushContent(
         body: "Your session has been marked as complete",
       };
     case "SESSION_REMINDER": {
-      const minutes = typeof payload.minutesBefore === "number" ? payload.minutesBefore : 30;
+      const minutes =
+        typeof payload.minutesBefore === "number" ? payload.minutesBefore : 30;
       return {
         title: "Session Reminder",
         body: `Your session starts in ${minutes} minutes`,
@@ -83,12 +84,14 @@ export function getPushContent(
       };
     // Messaging
     case "NEW_MESSAGE": {
-      const sender = typeof payload.senderName === "string" ? payload.senderName : null;
+      const sender =
+        typeof payload.senderName === "string" ? payload.senderName : null;
       return {
         title: sender ? `Message from ${sender}` : "New Message",
-        body: typeof payload.preview === "string"
-          ? payload.preview
-          : "You have a new message",
+        body:
+          typeof payload.preview === "string"
+            ? payload.preview
+            : "You have a new message",
       };
     }
     // Reviews
@@ -124,7 +127,7 @@ export function getPushContent(
 export async function sendPushNotification(
   token: string,
   type: string,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
 ): Promise<void> {
   if (!Expo.isExpoPushToken(token)) {
     console.warn(`[push] Invalid Expo push token: ${token}`);
@@ -147,7 +150,10 @@ export async function sendPushNotification(
       const receipts = await expo.sendPushNotificationsAsync(chunk);
       for (const receipt of receipts) {
         if (receipt.status === "error") {
-          console.error(`[push] Delivery error: ${receipt.message}`, receipt.details);
+          console.error(
+            `[push] Delivery error: ${receipt.message}`,
+            receipt.details,
+          );
         }
       }
     }

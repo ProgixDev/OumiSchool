@@ -18,7 +18,11 @@ import {
 
 export const seriesRouter = Router();
 
-seriesRouter.get("/", validate(ListSeriesQuerySchema, "query"), asyncHandler(controller.listSeries));
+seriesRouter.get(
+  "/",
+  validate(ListSeriesQuerySchema, "query"),
+  asyncHandler(controller.listSeries),
+);
 seriesRouter.get("/:id", asyncHandler(controller.getSeries));
 
 seriesRouter.post(
@@ -26,27 +30,31 @@ seriesRouter.post(
   authenticate,
   requireRole(UserRole.TUTOR, UserRole.ADMIN),
   validate(CreateLessonSeriesSchema),
-  asyncHandler(controller.createSeries)
+  asyncHandler(controller.createSeries),
 );
 seriesRouter.put(
   "/:id",
   authenticate,
   requireRole(UserRole.TUTOR, UserRole.ADMIN),
   validate(UpdateLessonSeriesSchema),
-  asyncHandler(controller.updateSeries)
+  asyncHandler(controller.updateSeries),
 );
 seriesRouter.delete(
   "/:id",
   authenticate,
   requireRole(UserRole.TUTOR, UserRole.ADMIN),
-  asyncHandler(controller.deleteSeries)
+  asyncHandler(controller.deleteSeries),
 );
 
 // ─── /lessons router ──────────────────────────────────────────────────────────
 
 export const lessonsRouter = Router();
 
-lessonsRouter.get("/", validate(ListLessonsQuerySchema, "query"), asyncHandler(controller.listLessons));
+lessonsRouter.get(
+  "/",
+  validate(ListLessonsQuerySchema, "query"),
+  asyncHandler(controller.listLessons),
+);
 lessonsRouter.get("/:id", asyncHandler(controller.getLesson));
 
 lessonsRouter.post(
@@ -54,18 +62,18 @@ lessonsRouter.post(
   authenticate,
   requireRole(UserRole.TUTOR, UserRole.ADMIN),
   validate(CreateLessonSchema),
-  asyncHandler(controller.createLesson)
+  asyncHandler(controller.createLesson),
 );
 lessonsRouter.put(
   "/:id",
   authenticate,
   requireRole(UserRole.TUTOR, UserRole.ADMIN),
   validate(UpdateLessonSchema),
-  asyncHandler(controller.updateLesson)
+  asyncHandler(controller.updateLesson),
 );
 lessonsRouter.delete(
   "/:id",
   authenticate,
   requireRole(UserRole.TUTOR, UserRole.ADMIN),
-  asyncHandler(controller.deleteLesson)
+  asyncHandler(controller.deleteLesson),
 );

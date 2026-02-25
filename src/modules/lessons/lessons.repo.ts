@@ -19,7 +19,7 @@ const lessonInclude = {
 
 export function findAllSeries(
   filters: { tutorId?: string; subjectId?: string } = {},
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.lessonSeries.findMany({
     where: {
@@ -35,12 +35,23 @@ export function findSeriesById(id: string, db: DbClient = prisma) {
   return db.lessonSeries.findUnique({ where: { id }, include: seriesInclude });
 }
 
-export function createSeries(data: Prisma.LessonSeriesUncheckedCreateInput, db: DbClient = prisma) {
+export function createSeries(
+  data: Prisma.LessonSeriesUncheckedCreateInput,
+  db: DbClient = prisma,
+) {
   return db.lessonSeries.create({ data, include: seriesInclude });
 }
 
-export function updateSeries(id: string, data: Prisma.LessonSeriesUpdateInput, db: DbClient = prisma) {
-  return db.lessonSeries.update({ where: { id }, data, include: seriesInclude });
+export function updateSeries(
+  id: string,
+  data: Prisma.LessonSeriesUpdateInput,
+  db: DbClient = prisma,
+) {
+  return db.lessonSeries.update({
+    where: { id },
+    data,
+    include: seriesInclude,
+  });
 }
 
 export function deleteSeries(id: string, db: DbClient = prisma) {
@@ -51,7 +62,7 @@ export function deleteSeries(id: string, db: DbClient = prisma) {
 
 export function findAllLessons(
   filters: { tutorId?: string; seriesId?: string; subjectId?: string } = {},
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.lesson.findMany({
     where: {
@@ -70,8 +81,12 @@ export function findLessonById(id: string, db: DbClient = prisma) {
 
 export function createLesson(
   data: Omit<Prisma.LessonUncheckedCreateInput, "materials">,
-  materials: Array<{ title: string; soldSeparately: boolean; resourceId?: string }>,
-  db: DbClient = prisma
+  materials: Array<{
+    title: string;
+    soldSeparately: boolean;
+    resourceId?: string;
+  }>,
+  db: DbClient = prisma,
 ) {
   return db.lesson.create({
     data: {
@@ -85,7 +100,7 @@ export function createLesson(
 export function updateLesson(
   id: string,
   data: Prisma.LessonUpdateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.lesson.update({ where: { id }, data, include: lessonInclude });
 }
@@ -96,15 +111,24 @@ export function deleteLesson(id: string, db: DbClient = prisma) {
 
 export async function replaceLessonMaterials(
   lessonId: string,
-  materials: Array<{ title: string; soldSeparately: boolean; resourceId?: string }>
+  materials: Array<{
+    title: string;
+    soldSeparately: boolean;
+    resourceId?: string;
+  }>,
 ) {
   await prisma.$transaction([
     prisma.lessonMaterial.deleteMany({ where: { lessonId } }),
-    prisma.lessonMaterial.createMany({ data: materials.map((m) => ({ ...m, lessonId })) }),
+    prisma.lessonMaterial.createMany({
+      data: materials.map((m) => ({ ...m, lessonId })),
+    }),
   ]);
 }
 
-export function findTutorLessonsGrouped(tutorId: string, db: DbClient = prisma) {
+export function findTutorLessonsGrouped(
+  tutorId: string,
+  db: DbClient = prisma,
+) {
   return db.lessonSeries.findMany({
     where: { tutorId },
     include: seriesInclude,

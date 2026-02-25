@@ -1,10 +1,20 @@
-import { ConflictError, ForbiddenError, NotFoundError } from "../../shared/errors/AppError";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../shared/errors/AppError";
 import { SubscriptionStatus } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./subscriptions.repo";
-import { CreateSubscriptionInput, PlanRecord, SubscriptionRecord } from "./subscriptions.types";
+import {
+  CreateSubscriptionInput,
+  PlanRecord,
+  SubscriptionRecord,
+} from "./subscriptions.types";
 
-async function requireParent(userId: string): Promise<{ id: string; userId: string }> {
+async function requireParent(
+  userId: string,
+): Promise<{ id: string; userId: string }> {
   const parent = await prisma.parent.findUnique({ where: { userId } });
   if (!parent) {
     throw new NotFoundError("Parent profile not found");
@@ -17,13 +27,18 @@ function isExpired(expiresAt: Date): boolean {
   return expiresAt.getTime() <= Date.now();
 }
 
-async function hydrateSubscription(parentId: string): Promise<SubscriptionRecord | null> {
+async function hydrateSubscription(
+  parentId: string,
+): Promise<SubscriptionRecord | null> {
   const subscription = await repo.findSubscriptionByParentId(parentId);
   if (!subscription) {
     return null;
   }
 
-  if (subscription.status === SubscriptionStatus.ACTIVE && isExpired(subscription.expiresAt)) {
+  if (
+    subscription.status === SubscriptionStatus.ACTIVE &&
+    isExpired(subscription.expiresAt)
+  ) {
     return repo.markSubscriptionExpired(subscription.id);
   }
 
@@ -36,7 +51,7 @@ export async function listPlans(): Promise<PlanRecord[]> {
 
 export async function createSubscription(
   userId: string,
-  data: CreateSubscriptionInput
+  data: CreateSubscriptionInput,
 ): Promise<{ subscription: SubscriptionRecord; invoiceId: string }> {
   const parent = await requireParent(userId);
   const plan = await repo.findPlanById(data.planId);
@@ -45,7 +60,10 @@ export async function createSubscription(
   }
 
   const existing = await hydrateSubscription(parent.id);
-  if (existing?.status === SubscriptionStatus.ACTIVE && !isExpired(existing.expiresAt)) {
+  if (
+    existing?.status === SubscriptionStatus.ACTIVE &&
+    !isExpired(existing.expiresAt)
+  ) {
     throw new ConflictError("Only one active subscription is allowed");
   }
 
@@ -62,7 +80,7 @@ export async function createSubscription(
         startedAt,
         expiresAt,
       },
-      tx
+      tx,
     );
 
     const invoice = await repo.createInvoice(
@@ -71,7 +89,7 @@ export async function createSubscription(
         amount: plan.price,
         paid: false,
       },
-      tx
+      tx,
     );
 
     return { subscription, invoiceId: invoice.id };
@@ -80,12 +98,16 @@ export async function createSubscription(
   return result;
 }
 
-export async function getCurrentSubscription(userId: string): Promise<SubscriptionRecord | null> {
+export async function getCurrentSubscription(
+  userId: string,
+): Promise<SubscriptionRecord | null> {
   const parent = await requireParent(userId);
   return hydrateSubscription(parent.id);
 }
 
-export async function cancelSubscription(userId: string): Promise<SubscriptionRecord> {
+export async function cancelSubscription(
+  userId: string,
+): Promise<SubscriptionRecord> {
   const parent = await requireParent(userId);
   const subscription = await hydrateSubscription(parent.id);
   if (!subscription) {

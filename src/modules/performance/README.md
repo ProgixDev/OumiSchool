@@ -53,4 +53,3 @@ Directory: `src/modules/performance`
 ## Validation Schemas
 
 - `RecordActivitySchema`: subjectId, activityType, title, score, attended, recordedAt
-

@@ -12,4 +12,3 @@ Directory: `src/shared/constants`
 
 - Path: `src/shared/constants/enums.ts`
 - Exported functions/constants: none parsed
-

@@ -12,28 +12,28 @@ const paymentsRouter = Router();
 paymentsRouter.post(
   "/customer",
   requireRole(UserRole.PARENT),
-  controller.getCustomer
+  controller.getCustomer,
 );
 
 // Create PaymentIntent for a new session booking
 paymentsRouter.post(
   "/sessions/create-intent",
   requireRole(UserRole.PARENT),
-  controller.createSessionIntent
+  controller.createSessionIntent,
 );
 
 // Create PaymentIntent for a paid resource
 paymentsRouter.post(
   "/resources/create-intent",
   requireRole(UserRole.PARENT),
-  controller.createResourceIntent
+  controller.createResourceIntent,
 );
 
 // Create PaymentIntent for a subscription plan
 paymentsRouter.post(
   "/subscriptions/create-intent",
   requireRole(UserRole.PARENT),
-  controller.createSubscriptionIntent
+  controller.createSubscriptionIntent,
 );
 
 // Poll order status
@@ -46,7 +46,7 @@ paymentsRouter.get("/orders", controller.listOrders);
 paymentsRouter.post(
   "/orders/:id/refund",
   requireRole(UserRole.ADMIN),
-  controller.issueRefund
+  controller.issueRefund,
 );
 
 export { paymentsRouter };

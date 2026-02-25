@@ -11,6 +11,7 @@ export async function chatHandler(req: Request, res: Response): Promise<void> {
 export async function getConfig(req: Request, res: Response): Promise<void> {
   const validRoles = ["child", "parent", "tutor"];
   const role = req.params.role;
-  if (!validRoles.includes(role)) throw new NotFoundError(`No config for role: ${role}`);
+  if (!validRoles.includes(role))
+    throw new NotFoundError(`No config for role: ${role}`);
   sendSuccess(res, service.getRoleConfig(role));
 }

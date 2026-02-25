@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260222130000_add_session_series_id`
 - Path: `prisma/migrations/20260222130000_add_session_series_id/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 2
-

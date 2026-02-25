@@ -46,4 +46,3 @@ Directory: `src/modules/notifications`
 ## Validation Schemas
 
 - Types file present but no `z.object({...})` schemas were parsed
-

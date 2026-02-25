@@ -20,7 +20,10 @@ export function findBySession(sessionId: string, db: DbClient = prisma) {
   return db.review.findUnique({ where: { sessionId }, include: reviewInclude });
 }
 
-export function createReview(data: Prisma.ReviewUncheckedCreateInput, db: DbClient = prisma) {
+export function createReview(
+  data: Prisma.ReviewUncheckedCreateInput,
+  db: DbClient = prisma,
+) {
   return db.review.create({ data, include: reviewInclude });
 }
 
@@ -36,7 +39,7 @@ export function updateTutorRating(
   tutorId: string,
   rating: number,
   reviewsCount: number,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.tutor.update({
     where: { id: tutorId },

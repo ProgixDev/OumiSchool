@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260223202929_add_revenue_models`
 - Path: `prisma/migrations/20260223202929_add_revenue_models/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 12
-

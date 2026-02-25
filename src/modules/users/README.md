@@ -54,4 +54,3 @@ Directory: `src/modules/users`
 
 - `ChangePasswordSchema`: currentPassword, newPassword
 - `UpdateProfileSchema`: firstName, lastName, phone, location
-

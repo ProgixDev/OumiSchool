@@ -6,14 +6,19 @@ import { RecordActivityInput } from "./performance.types";
 
 // ─── Authorization helpers ────────────────────────────────────────────────────
 
-async function assertCanAccessChild(userId: string, role: string, childId: string): Promise<void> {
+async function assertCanAccessChild(
+  userId: string,
+  role: string,
+  childId: string,
+): Promise<void> {
   if (role === UserRole.ADMIN) return;
 
   if (role === UserRole.PARENT) {
     const child = await prisma.child.findFirst({
       where: { id: childId, parent: { userId }, deletedAt: null },
     });
-    if (!child) throw new ForbiddenError("Child not found or not owned by parent");
+    if (!child)
+      throw new ForbiddenError("Child not found or not owned by parent");
     return;
   }
 
@@ -21,7 +26,10 @@ async function assertCanAccessChild(userId: string, role: string, childId: strin
     const session = await prisma.session.findFirst({
       where: { childId, tutor: { userId } },
     });
-    if (!session) throw new ForbiddenError("No sessions found for this child with this tutor");
+    if (!session)
+      throw new ForbiddenError(
+        "No sessions found for this child with this tutor",
+      );
     return;
   }
 
@@ -29,21 +37,31 @@ async function assertCanAccessChild(userId: string, role: string, childId: strin
     const child = await prisma.child.findFirst({
       where: { id: childId, userId, deletedAt: null },
     });
-    if (!child) throw new ForbiddenError("Not authorized to access this child's performance");
+    if (!child)
+      throw new ForbiddenError(
+        "Not authorized to access this child's performance",
+      );
     return;
   }
 
   throw new ForbiddenError("Not authorized to access this child's performance");
 }
 
-async function assertCanRecordForChild(userId: string, role: string, childId: string): Promise<void> {
+async function assertCanRecordForChild(
+  userId: string,
+  role: string,
+  childId: string,
+): Promise<void> {
   if (role === UserRole.ADMIN) return;
 
   if (role === UserRole.TUTOR) {
     const session = await prisma.session.findFirst({
       where: { childId, tutor: { userId } },
     });
-    if (!session) throw new ForbiddenError("No sessions found for this child with this tutor");
+    if (!session)
+      throw new ForbiddenError(
+        "No sessions found for this child with this tutor",
+      );
     return;
   }
 
@@ -52,26 +70,31 @@ async function assertCanRecordForChild(userId: string, role: string, childId: st
 
 // ─── Service functions ────────────────────────────────────────────────────────
 
-export async function getChildPerformance(userId: string, role: string, childId: string) {
+export async function getChildPerformance(
+  userId: string,
+  role: string,
+  childId: string,
+) {
   await assertCanAccessChild(userId, role, childId);
 
   const child = await prisma.child.findUnique({ where: { id: childId } });
   if (!child || child.deletedAt) throw new NotFoundError("Child not found");
 
-  const [bySubject, recent, completedSessions, activityDates] = await Promise.all([
-    repo.aggregateBySubject(childId),
-    repo.findByChild(childId, 20),
-    prisma.session.findMany({
-      where: { childId, status: "COMPLETED" },
-      select: { startTime: true, endTime: true, completedAt: true },
-    }),
-    prisma.performanceRecord.findMany({
-      where: { childId },
-      select: { recordedAt: true },
-      orderBy: { recordedAt: "desc" },
-      take: 365,
-    }),
-  ]);
+  const [bySubject, recent, completedSessions, activityDates] =
+    await Promise.all([
+      repo.aggregateBySubject(childId),
+      repo.findByChild(childId, 20),
+      prisma.session.findMany({
+        where: { childId, status: "COMPLETED" },
+        select: { startTime: true, endTime: true, completedAt: true },
+      }),
+      prisma.performanceRecord.findMany({
+        where: { childId },
+        select: { recordedAt: true },
+        orderBy: { recordedAt: "desc" },
+        take: 365,
+      }),
+    ]);
 
   const subjectPerformance = bySubject.map((r) => ({
     subjectId: r.subjectId,
@@ -82,7 +105,7 @@ export async function getChildPerformance(userId: string, role: string, childId:
   const studyTimeMinutes = completedSessions.reduce((sum, s) => {
     const mins = Math.max(
       0,
-      Math.round((s.endTime.getTime() - s.startTime.getTime()) / 60000)
+      Math.round((s.endTime.getTime() - s.startTime.getTime()) / 60000),
     );
     return sum + mins;
   }, 0);
@@ -123,7 +146,7 @@ export async function listChildActivities(
   userId: string,
   role: string,
   childId: string,
-  limit = 50
+  limit = 50,
 ) {
   await assertCanAccessChild(userId, role, childId);
 
@@ -133,7 +156,11 @@ export async function listChildActivities(
   return repo.findByChild(childId, limit);
 }
 
-export async function getRecommendations(userId: string, role: string, childId: string) {
+export async function getRecommendations(
+  userId: string,
+  role: string,
+  childId: string,
+) {
   await assertCanAccessChild(userId, role, childId);
 
   const child = await prisma.child.findUnique({ where: { id: childId } });
@@ -141,10 +168,14 @@ export async function getRecommendations(userId: string, role: string, childId: 
 
   const [bySubject, allSubjects] = await Promise.all([
     repo.aggregateBySubject(childId),
-    prisma.subject.findMany({ select: { id: true, name: true, color: true, icon: true } }),
+    prisma.subject.findMany({
+      select: { id: true, name: true, color: true, icon: true },
+    }),
   ]);
 
-  const scoreMap = new Map(bySubject.map((r) => [r.subjectId, r._avg.score ?? 0]));
+  const scoreMap = new Map(
+    bySubject.map((r) => [r.subjectId, r._avg.score ?? 0]),
+  );
   const activeSubjectIds = new Set(bySubject.map((r) => r.subjectId));
 
   const recommendations: Array<{
@@ -205,7 +236,7 @@ export async function recordActivity(
   userId: string,
   role: string,
   childId: string,
-  data: RecordActivityInput
+  data: RecordActivityInput,
 ) {
   await assertCanRecordForChild(userId, role, childId);
 
@@ -213,15 +244,18 @@ export async function recordActivity(
   if (!child || child.deletedAt) throw new NotFoundError("Child not found");
 
   return prisma.$transaction(async (tx) => {
-    const record = await repo.createRecord({
-      childId,
-      subjectId: data.subjectId,
-      activityType: data.activityType,
-      title: data.title,
-      score: data.score,
-      attended: data.attended,
-      recordedAt: data.recordedAt ? new Date(data.recordedAt) : undefined,
-    }, tx);
+    const record = await repo.createRecord(
+      {
+        childId,
+        subjectId: data.subjectId,
+        activityType: data.activityType,
+        title: data.title,
+        score: data.score,
+        attended: data.attended,
+        recordedAt: data.recordedAt ? new Date(data.recordedAt) : undefined,
+      },
+      tx,
+    );
 
     await repo.refreshChildAggregates(childId, tx);
     return record;

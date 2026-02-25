@@ -10,7 +10,11 @@ router.use(authenticate);
 
 router.get("/", asyncHandler(controller.listSessions));
 router.get("/:id", asyncHandler(controller.getSession));
-router.post("/request", validate(RequestSessionSchema), asyncHandler(controller.requestSession));
+router.post(
+  "/request",
+  validate(RequestSessionSchema),
+  asyncHandler(controller.requestSession),
+);
 router.post("/:id/accept", asyncHandler(controller.acceptSession));
 router.post("/:id/schedule", asyncHandler(controller.scheduleSession));
 router.post("/:id/reject", asyncHandler(controller.rejectSession));

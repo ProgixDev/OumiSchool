@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260222000259_add_payment_methods_and_password_re
 - Path: `prisma/migrations/20260222000259_add_payment_methods_and_password_reset_tokens/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 6
-

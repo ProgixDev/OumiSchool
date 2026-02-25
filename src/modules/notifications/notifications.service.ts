@@ -5,12 +5,14 @@ import { sendPushNotification } from "../../shared/utils/push";
 import * as repo from "./notifications.repo";
 import { NotificationPayload, NotificationRecord } from "./notifications.types";
 
-const VALID_NOTIFICATION_TYPES = new Set<string>(Object.values(NotificationType));
+const VALID_NOTIFICATION_TYPES = new Set<string>(
+  Object.values(NotificationType),
+);
 
 export async function createNotification(
   userId: string,
   type: string,
-  payload: NotificationPayload
+  payload: NotificationPayload,
 ): Promise<NotificationRecord> {
   if (!VALID_NOTIFICATION_TYPES.has(type)) {
     throw new ForbiddenError(`Unsupported notification type: ${type}`);
@@ -27,7 +29,7 @@ export async function createNotification(
 async function sendPushToUser(
   userId: string,
   type: string,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
 ): Promise<void> {
   try {
     const user = await prisma.user.findUnique({
@@ -42,11 +44,16 @@ async function sendPushToUser(
   }
 }
 
-export async function listNotifications(userId: string): Promise<NotificationRecord[]> {
+export async function listNotifications(
+  userId: string,
+): Promise<NotificationRecord[]> {
   return repo.findByUserId(userId);
 }
 
-export async function markAsRead(userId: string, id: string): Promise<NotificationRecord> {
+export async function markAsRead(
+  userId: string,
+  id: string,
+): Promise<NotificationRecord> {
   const notification = await repo.findById(id);
   if (!notification) {
     throw new NotFoundError("Notification not found");

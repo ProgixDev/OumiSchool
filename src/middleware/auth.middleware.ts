@@ -19,7 +19,7 @@ declare global {
 export function authenticate(
   req: Request,
   _res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): void {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith("Bearer ")) {
@@ -30,7 +30,7 @@ export function authenticate(
   try {
     const payload = jwt.verify(
       token,
-      process.env.JWT_SECRET as string
+      process.env.JWT_SECRET as string,
     ) as AuthPayload;
     req.user = payload;
     next();

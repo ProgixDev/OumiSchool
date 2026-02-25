@@ -60,7 +60,7 @@ async function attachSubjectsToSessions(
 
   return sessions.map((session) => ({
     ...session,
-    subject: session.subjectId ? byId.get(session.subjectId) ?? null : null,
+    subject: session.subjectId ? (byId.get(session.subjectId) ?? null) : null,
   }));
 }
 
@@ -104,7 +104,7 @@ export async function getSessionById(
 
 export async function requestSession(
   user: AuthPayload,
-  data: RequestSessionInput
+  data: RequestSessionInput,
 ): Promise<SessionWithSubject> {
   if (user.role !== UserRole.PARENT) {
     throw new ForbiddenError("Only parents can request sessions");
@@ -131,24 +131,32 @@ export async function requestSession(
     throw new ForbiddenError("Parent account is inactive");
   }
 
-  const child = parent.children.find((item) => item.id === data.childId && !item.deletedAt);
+  const child = parent.children.find(
+    (item) => item.id === data.childId && !item.deletedAt,
+  );
   if (!child) {
     throw new ForbiddenError("Child does not belong to parent");
   }
 
   // For group sessions, validate any additional children also belong to this parent
-  const allChildIds = Array.from(new Set([data.childId, ...(data.childrenIds ?? [])]));
+  const allChildIds = Array.from(
+    new Set([data.childId, ...(data.childrenIds ?? [])]),
+  );
   if (data.type === "group" && allChildIds.length < 2) {
-    throw new ValidationError("Group sessions require at least one additional child in childrenIds");
+    throw new ValidationError(
+      "Group sessions require at least one additional child in childrenIds",
+    );
   }
   const invalidChild = allChildIds.find(
-    (cid) => !parent.children.find((pc) => pc.id === cid && !pc.deletedAt)
+    (cid) => !parent.children.find((pc) => pc.id === cid && !pc.deletedAt),
   );
   if (invalidChild) {
     throw new ForbiddenError(`Child ${invalidChild} does not belong to parent`);
   }
 
-  const subscription = await subscriptionRepo.findActiveSubscriptionByParentId(parent.id);
+  const subscription = await subscriptionRepo.findActiveSubscriptionByParentId(
+    parent.id,
+  );
   if (!subscription || subscription.status !== SubscriptionStatus.ACTIVE) {
     throw new ForbiddenError("Active subscription is required for booking");
   }
@@ -164,7 +172,10 @@ export async function requestSession(
     throw new NotFoundError("Tutor not found");
   }
 
-  if (tutor.approvalStatus !== TutorApprovalStatus.APPROVED || tutor.user.status !== AccountStatus.ACTIVE) {
+  if (
+    tutor.approvalStatus !== TutorApprovalStatus.APPROVED ||
+    tutor.user.status !== AccountStatus.ACTIVE
+  ) {
     throw new ForbiddenError("Tutor is not available for booking");
   }
 
@@ -173,7 +184,7 @@ export async function requestSession(
     tutor.availability,
     startTime,
     endTime,
-    bookingTimeZone
+    bookingTimeZone,
   );
 
   const hours = (endTime.getTime() - startTime.getTime()) / 3_600_000;
@@ -183,7 +194,13 @@ export async function requestSession(
   }
 
   const session = await prisma.$transaction(async (tx) => {
-    const overlaps = await repo.findOverlappingSessions(tutor.id, startTime, endTime, undefined, tx);
+    const overlaps = await repo.findOverlappingSessions(
+      tutor.id,
+      startTime,
+      endTime,
+      undefined,
+      tx,
+    );
     if (overlaps.length > 0) {
       throw new ConflictError("Session overlaps an existing booking");
     }
@@ -204,13 +221,16 @@ export async function requestSession(
         type: data.type,
         recurring: data.recurring,
       },
-      tx
+      tx,
     );
 
     // Write SessionChild rows for group sessions
     if (allChildIds.length > 1) {
       await tx.sessionChild.createMany({
-        data: allChildIds.map((cid) => ({ sessionId: created.id, childId: cid })),
+        data: allChildIds.map((cid) => ({
+          sessionId: created.id,
+          childId: cid,
+        })),
         skipDuplicates: true,
       });
     }
@@ -222,7 +242,7 @@ export async function requestSession(
   void notificationService.createNotification(
     tutor.user.id,
     NotificationType.SESSION_REQUESTED,
-    { sessionId: session.id, parentId: parent.id }
+    { sessionId: session.id, parentId: parent.id },
   );
 
   const [enriched] = await attachSubjectsToSessions([session]);
@@ -246,11 +266,13 @@ export async function acceptSession(
     throw new DomainError("Invalid session state transition");
   }
 
-  const updated = await repo.updateSessionById(id, { status: SessionStatus.ACCEPTED });
+  const updated = await repo.updateSessionById(id, {
+    status: SessionStatus.ACCEPTED,
+  });
   await notificationService.createNotification(
     session.parent.userId,
     NotificationType.SESSION_ACCEPTED,
-    { sessionId: updated.id }
+    { sessionId: updated.id },
   );
 
   const [enriched] = await attachSubjectsToSessions([updated]);
@@ -263,13 +285,18 @@ export async function scheduleSession(
 ): Promise<SessionWithSubject> {
   const session = await requireSession(id);
 
-  const isTutorOwner = user.role === UserRole.TUTOR && session.tutor.userId === user.userId;
+  const isTutorOwner =
+    user.role === UserRole.TUTOR && session.tutor.userId === user.userId;
   const isAdmin = user.role === UserRole.ADMIN;
   if (!isTutorOwner && !isAdmin) {
-    throw new ForbiddenError("Only assigned tutor or admin can schedule session");
+    throw new ForbiddenError(
+      "Only assigned tutor or admin can schedule session",
+    );
   }
 
-  if (!canTransition(session.status as SessionStatus, SessionStatus.SCHEDULED)) {
+  if (
+    !canTransition(session.status as SessionStatus, SessionStatus.SCHEDULED)
+  ) {
     throw new DomainError("Invalid session state transition");
   }
 
@@ -304,7 +331,7 @@ export async function rejectSession(
   void notificationService.createNotification(
     session.parent.userId,
     NotificationType.SESSION_REJECTED,
-    { sessionId: updated.id }
+    { sessionId: updated.id },
   );
 
   // Auto-refund: if the session was paid via Stripe, issue a refund
@@ -323,9 +350,7 @@ export async function rejectSession(
         });
       } catch {
         // Refund failure should not block session rejection — log only
-        console.error(
-          `[payments] Auto-refund failed for order ${order.id}`
-        );
+        console.error(`[payments] Auto-refund failed for order ${order.id}`);
       }
     }
   }
@@ -339,13 +364,17 @@ export async function cancelSession(
   id: string,
 ): Promise<SessionWithSubject> {
   const session = await requireSession(id);
-  const isTutor = user.role === UserRole.TUTOR && session.tutor.userId === user.userId;
-  const isParent = user.role === UserRole.PARENT && session.parent.userId === user.userId;
+  const isTutor =
+    user.role === UserRole.TUTOR && session.tutor.userId === user.userId;
+  const isParent =
+    user.role === UserRole.PARENT && session.parent.userId === user.userId;
   if (!isTutor && !isParent && user.role !== UserRole.ADMIN) {
     throw new ForbiddenError("Not allowed to cancel this session");
   }
 
-  if (!canTransition(session.status as SessionStatus, SessionStatus.CANCELLED)) {
+  if (
+    !canTransition(session.status as SessionStatus, SessionStatus.CANCELLED)
+  ) {
     throw new DomainError("Invalid session state transition");
   }
 
@@ -357,7 +386,7 @@ export async function cancelSession(
   await notificationService.createNotification(
     session.parent.userId,
     NotificationType.SESSION_CANCELLED,
-    { sessionId: updated.id }
+    { sessionId: updated.id },
   );
 
   const [enriched] = await attachSubjectsToSessions([updated]);
@@ -389,7 +418,7 @@ export async function completeSession(
         status: SessionStatus.COMPLETED,
         completedAt: new Date(),
       },
-      tx
+      tx,
     );
 
     const existing = await tx.revenue.findUnique({ where: { sessionId: id } });
@@ -397,7 +426,9 @@ export async function completeSession(
       const setting =
         (await tx.platformSetting.findFirst()) ??
         (await tx.platformSetting.create({ data: { commissionPct: 0.2 } }));
-      const commission = Number((done.price * setting.commissionPct).toFixed(2));
+      const commission = Number(
+        (done.price * setting.commissionPct).toFixed(2),
+      );
       const net = Number((done.price - commission).toFixed(2));
       await tx.revenue.create({
         data: {
@@ -421,7 +452,7 @@ export async function completeSession(
   await notificationService.createNotification(
     session.parent.userId,
     NotificationType.SESSION_COMPLETED,
-    { sessionId: updated.id }
+    { sessionId: updated.id },
   );
 
   const [enriched] = await attachSubjectsToSessions([updated]);

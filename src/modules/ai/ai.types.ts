@@ -7,11 +7,13 @@ export const AIChatMessageSchema = z.object({
   timestamp: z.string(),
 });
 
-export const AIContextSchema = z.object({
-  childId: z.string().optional(),
-  childData: z.record(z.unknown()).optional(), // full child object from mobile store
-  subjectId: z.string().optional(),
-}).optional();
+export const AIContextSchema = z
+  .object({
+    childId: z.string().optional(),
+    childData: z.record(z.unknown()).optional(), // full child object from mobile store
+    subjectId: z.string().optional(),
+  })
+  .optional();
 
 export const AIChatSchema = z.object({
   messages: z.array(AIChatMessageSchema).min(1),

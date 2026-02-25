@@ -12,4 +12,3 @@ Directory: `src/types`
 
 - Path: `src/types/nodemailer.d.ts`
 - Exported functions/constants: none parsed
-

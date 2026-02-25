@@ -113,4 +113,3 @@ Directory: `src/modules/parents`
 - `RequestDeletionSchema`: reason
 - `UpdateChildSchema`: name, dateOfBirth, grade
 - `UpdateParentProfileSchema`: firstName, lastName, phone, location, avatarUrl, preferredLanguage, timezone, notificationPreferences, privacySettings
-

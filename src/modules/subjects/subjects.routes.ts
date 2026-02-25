@@ -19,7 +19,7 @@ router.post(
   authenticate,
   requireRole(UserRole.ADMIN),
   validate(CreateSubjectSchema),
-  asyncHandler(controller.createSubject)
+  asyncHandler(controller.createSubject),
 );
 
 router.put(
@@ -27,14 +27,14 @@ router.put(
   authenticate,
   requireRole(UserRole.ADMIN),
   validate(UpdateSubjectSchema),
-  asyncHandler(controller.updateSubject)
+  asyncHandler(controller.updateSubject),
 );
 
 router.delete(
   "/:id",
   authenticate,
   requireRole(UserRole.ADMIN),
-  asyncHandler(controller.deleteSubject)
+  asyncHandler(controller.deleteSubject),
 );
 
 export default router;

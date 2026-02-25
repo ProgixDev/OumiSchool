@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260221235649_add_reviews`
 - Path: `prisma/migrations/20260221235649_add_reviews/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 7
-

@@ -87,7 +87,8 @@ export function isMimeAllowedForResourceType(
   mimeType: string,
 ): boolean {
   if (!mimeType) return false;
-  if (resourceType === ResourceType.OTHER) return ALLOWED_MIME_TYPES.has(mimeType);
+  if (resourceType === ResourceType.OTHER)
+    return ALLOWED_MIME_TYPES.has(mimeType);
   return RESOURCE_TYPE_MIME_RULES[resourceType]?.includes(mimeType) ?? false;
 }
 

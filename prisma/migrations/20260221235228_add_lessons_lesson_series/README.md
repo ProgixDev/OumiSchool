@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260221235228_add_lessons_lesson_series`
 - Path: `prisma/migrations/20260221235228_add_lessons_lesson_series/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 12
-

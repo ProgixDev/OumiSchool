@@ -25,7 +25,7 @@ import {
 import { assertWithinAvailabilityForTimezone } from "../../shared/utils/timezone";
 
 async function getOrCreateStripeCustomer(
-  parent: NonNullable<Awaited<ReturnType<typeof repo.getParentByUserId>>>
+  parent: NonNullable<Awaited<ReturnType<typeof repo.getParentByUserId>>>,
 ): Promise<string> {
   if (parent.stripeCustomerId) {
     return parent.stripeCustomerId;
@@ -49,7 +49,7 @@ export async function getCustomer(user: AuthPayload) {
 
   const ephemeralKey = await stripe.ephemeralKeys.create(
     { customer: customerId },
-    { apiVersion: "2026-01-28.clover" }
+    { apiVersion: "2026-01-28.clover" },
   );
 
   return {
@@ -61,7 +61,7 @@ export async function getCustomer(user: AuthPayload) {
 
 export async function createSessionIntent(
   user: AuthPayload,
-  data: CreateSessionIntentInput
+  data: CreateSessionIntentInput,
 ) {
   if (user.role !== UserRole.PARENT) {
     throw new ForbiddenError("Only parents can request sessions");
@@ -87,18 +87,18 @@ export async function createSessionIntent(
   }
   const primaryChild = await repo.getChildByIdAndParent(
     primaryChildId,
-    parent.id
+    parent.id,
   );
   if (!primaryChild) {
     throw new ForbiddenError("Child does not belong to parent");
   }
 
   const allChildIds = Array.from(
-    new Set([primaryChildId, ...(data.childrenIds ?? [])])
+    new Set([primaryChildId, ...(data.childrenIds ?? [])]),
   );
   if (data.type === "group" && allChildIds.length < 2) {
     throw new ValidationError(
-      "Group sessions require at least two children in childrenIds"
+      "Group sessions require at least two children in childrenIds",
     );
   }
 
@@ -116,14 +116,14 @@ export async function createSessionIntent(
     (tutor as any).availability ?? [],
     startTime,
     endTime,
-    bookingTimeZone
+    bookingTimeZone,
   );
 
   // Check overlap
   const overlaps = await repo2.findOverlappingSessions(
     tutor.id,
     startTime,
-    endTime
+    endTime,
   );
   if (overlaps.length > 0) {
     throw new ConflictError("Session overlaps an existing booking");
@@ -131,7 +131,8 @@ export async function createSessionIntent(
 
   const hours = (endTime.getTime() - startTime.getTime()) / 3_600_000;
   const price = Number((hours * tutor.hourlyRate).toFixed(2));
-  if (price <= 0) throw new ValidationError("Calculated session price must be positive");
+  if (price <= 0)
+    throw new ValidationError("Calculated session price must be positive");
 
   const amountCents = Math.round(price * 100);
   const customerId = await getOrCreateStripeCustomer(parent as any);
@@ -180,7 +181,7 @@ export async function createSessionIntent(
 
 export async function createResourceIntent(
   user: AuthPayload,
-  data: CreateResourceIntentInput
+  data: CreateResourceIntentInput,
 ) {
   if (user.role !== UserRole.PARENT) {
     throw new ForbiddenError("Only parents can purchase resources");
@@ -233,7 +234,7 @@ export async function createResourceIntent(
 
 export async function createSubscriptionIntent(
   user: AuthPayload,
-  data: CreateSubscriptionIntentInput
+  data: CreateSubscriptionIntentInput,
 ) {
   if (user.role !== UserRole.PARENT) {
     throw new ForbiddenError("Only parents can subscribe");
@@ -317,7 +318,11 @@ export async function issueRefund(user: AuthPayload, orderId: string) {
   return { success: true };
 }
 
-async function notifyParentFromOrder(orderId: string, type: string, extra?: Record<string, unknown>) {
+async function notifyParentFromOrder(
+  orderId: string,
+  type: string,
+  extra?: Record<string, unknown>,
+) {
   try {
     const order = await prisma.order.findUnique({
       where: { id: orderId },
@@ -338,14 +343,14 @@ async function notifyParentFromOrder(orderId: string, type: string, extra?: Reco
 
 export async function handleStripeWebhook(
   rawBody: Buffer,
-  signature: string
+  signature: string,
 ): Promise<void> {
   let event;
   try {
     event = stripe.webhooks.constructEvent(
       rawBody,
       signature,
-      process.env.STRIPE_WEBHOOK_SECRET!
+      process.env.STRIPE_WEBHOOK_SECRET!,
     );
   } catch {
     throw new ValidationError("Invalid Stripe webhook signature");
@@ -361,7 +366,10 @@ export async function handleStripeWebhook(
 
   try {
     if (event.type === "payment_intent.succeeded") {
-      const pi = event.data.object as { id: string; metadata: Record<string, string> };
+      const pi = event.data.object as {
+        id: string;
+        metadata: Record<string, string>;
+      };
       const orderId = pi.metadata?.orderId;
       const orderType = pi.metadata?.orderType;
       if (orderId && orderType) {
@@ -379,7 +387,7 @@ export async function handleStripeWebhook(
       const charge = event.data.object as { payment_intent: string };
       if (charge.payment_intent) {
         const order = await repo.findOrderByPaymentIntentId(
-          charge.payment_intent as string
+          charge.payment_intent as string,
         );
         if (order) {
           await repo.handleRefund(order.id);

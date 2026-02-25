@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260222140000_add_email_otp`
 - Path: `prisma/migrations/20260222140000_add_email_otp/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 2
-

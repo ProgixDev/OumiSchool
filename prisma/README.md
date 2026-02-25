@@ -14,4 +14,3 @@ Directory: `prisma`
 
 - Path: `prisma/seed.ts`
 - Exported functions/constants: none parsed
-

@@ -56,4 +56,3 @@ Directory: `src/modules/subjects`
 ## Validation Schemas
 
 - `CreateSubjectSchema`: name, color, icon
-

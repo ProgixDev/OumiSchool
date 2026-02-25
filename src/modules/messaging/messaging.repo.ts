@@ -23,7 +23,10 @@ const conversationInclude = {
   },
 } satisfies Prisma.ConversationInclude;
 
-export function findConversationsByUserId(userId: string, db: DbClient = prisma) {
+export function findConversationsByUserId(
+  userId: string,
+  db: DbClient = prisma,
+) {
   return db.conversation.findMany({
     where: { participants: { some: { userId } } },
     include: conversationInclude,
@@ -32,10 +35,16 @@ export function findConversationsByUserId(userId: string, db: DbClient = prisma)
 }
 
 export function findConversationById(id: string, db: DbClient = prisma) {
-  return db.conversation.findUnique({ where: { id }, include: conversationInclude });
+  return db.conversation.findUnique({
+    where: { id },
+    include: conversationInclude,
+  });
 }
 
-export function createConversation(participantIds: string[], db: DbClient = prisma) {
+export function createConversation(
+  participantIds: string[],
+  db: DbClient = prisma,
+) {
   return db.conversation.create({
     data: {
       participants: {
@@ -48,7 +57,10 @@ export function createConversation(participantIds: string[], db: DbClient = pris
   });
 }
 
-export function findMessagesByConversationId(conversationId: string, db: DbClient = prisma) {
+export function findMessagesByConversationId(
+  conversationId: string,
+  db: DbClient = prisma,
+) {
   return db.message.findMany({
     where: { conversationId, deletedAt: null },
     include: {
@@ -61,7 +73,7 @@ export function findMessagesByConversationId(conversationId: string, db: DbClien
 
 export function createMessage(
   data: Prisma.MessageUncheckedCreateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.message.create({
     data,
@@ -72,7 +84,11 @@ export function createMessage(
   });
 }
 
-export function markMessageRead(messageId: string, userId: string, db: DbClient = prisma) {
+export function markMessageRead(
+  messageId: string,
+  userId: string,
+  db: DbClient = prisma,
+) {
   return db.messageRead.upsert({
     where: {
       messageId_userId: {
@@ -108,7 +124,11 @@ export async function countUnreadByUser(userId: string, db: DbClient = prisma) {
   });
 }
 
-export async function markConversationRead(conversationId: string, userId: string, db: DbClient = prisma) {
+export async function markConversationRead(
+  conversationId: string,
+  userId: string,
+  db: DbClient = prisma,
+) {
   const messages = await db.message.findMany({
     where: { conversationId, deletedAt: null, senderId: { not: userId } },
     select: { id: true },

@@ -22,16 +22,23 @@ const payoutInclude = {
 
 export function createRevenue(
   data: Prisma.RevenueUncheckedCreateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.revenue.create({ data, include: revenueInclude });
 }
 
 export function findRevenueByTutorId(tutorId: string, db: DbClient = prisma) {
-  return db.revenue.findMany({ where: { tutorId }, include: revenueInclude, orderBy: { createdAt: "desc" } });
+  return db.revenue.findMany({
+    where: { tutorId },
+    include: revenueInclude,
+    orderBy: { createdAt: "desc" },
+  });
 }
 
-export function findRevenueByTutorUserId(userId: string, db: DbClient = prisma) {
+export function findRevenueByTutorUserId(
+  userId: string,
+  db: DbClient = prisma,
+) {
   return db.revenue.findMany({
     where: {
       tutor: {
@@ -43,8 +50,14 @@ export function findRevenueByTutorUserId(userId: string, db: DbClient = prisma) 
   });
 }
 
-export function findRevenueBySessionId(sessionId: string, db: DbClient = prisma) {
-  return db.revenue.findUnique({ where: { sessionId }, include: revenueInclude });
+export function findRevenueBySessionId(
+  sessionId: string,
+  db: DbClient = prisma,
+) {
+  return db.revenue.findUnique({
+    where: { sessionId },
+    include: revenueInclude,
+  });
 }
 
 export function aggregatePlatformRevenue(db: DbClient = prisma) {
@@ -70,7 +83,7 @@ export function listPayoutsByTutorId(tutorId: string, db: DbClient = prisma) {
 
 export function createPayout(
   data: Prisma.PayoutUncheckedCreateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.payout.create({
     data,

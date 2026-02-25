@@ -16,18 +16,30 @@ const subscriptionInclude = {
 } satisfies Prisma.SubscriptionInclude;
 
 export function listActivePlans(db: DbClient = prisma) {
-  return db.plan.findMany({ where: { isActive: true }, orderBy: { price: "asc" } });
+  return db.plan.findMany({
+    where: { isActive: true },
+    orderBy: { price: "asc" },
+  });
 }
 
 export function findPlanById(id: string, db: DbClient = prisma) {
   return db.plan.findUnique({ where: { id } });
 }
 
-export function findSubscriptionByParentId(parentId: string, db: DbClient = prisma) {
-  return db.subscription.findUnique({ where: { parentId }, include: subscriptionInclude });
+export function findSubscriptionByParentId(
+  parentId: string,
+  db: DbClient = prisma,
+) {
+  return db.subscription.findUnique({
+    where: { parentId },
+    include: subscriptionInclude,
+  });
 }
 
-export function findActiveSubscriptionByParentId(parentId: string, db: DbClient = prisma) {
+export function findActiveSubscriptionByParentId(
+  parentId: string,
+  db: DbClient = prisma,
+) {
   return db.subscription.findFirst({
     where: { parentId, status: "ACTIVE", expiresAt: { gt: new Date() } },
     include: subscriptionInclude,
@@ -42,7 +54,7 @@ export function upsertSubscriptionForParent(
     startedAt: Date;
     expiresAt: Date;
   },
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.subscription.upsert({
     where: { parentId },
@@ -65,7 +77,7 @@ export function upsertSubscriptionForParent(
 
 export function createInvoice(
   data: Prisma.InvoiceUncheckedCreateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.invoice.create({
     data,
@@ -80,7 +92,10 @@ export function createInvoice(
   });
 }
 
-export function listInvoicesByParentId(parentId: string, db: DbClient = prisma) {
+export function listInvoicesByParentId(
+  parentId: string,
+  db: DbClient = prisma,
+) {
   return db.invoice.findMany({
     where: { subscription: { parentId } },
     include: {
@@ -96,13 +111,21 @@ export function listInvoicesByParentId(parentId: string, db: DbClient = prisma) 
 }
 
 export function markSubscriptionExpired(id: string, db: DbClient = prisma) {
-  return db.subscription.update({ where: { id }, data: { status: "EXPIRED" }, include: subscriptionInclude });
+  return db.subscription.update({
+    where: { id },
+    data: { status: "EXPIRED" },
+    include: subscriptionInclude,
+  });
 }
 
 export function updateSubscriptionById(
   id: string,
   data: Prisma.SubscriptionUpdateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
-  return db.subscription.update({ where: { id }, data, include: subscriptionInclude });
+  return db.subscription.update({
+    where: { id },
+    data,
+    include: subscriptionInclude,
+  });
 }

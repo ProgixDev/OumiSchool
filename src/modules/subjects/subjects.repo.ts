@@ -15,11 +15,18 @@ export function findByName(name: string, db: DbClient = prisma) {
   return db.subject.findUnique({ where: { name } });
 }
 
-export function createSubject(data: Prisma.SubjectCreateInput, db: DbClient = prisma) {
+export function createSubject(
+  data: Prisma.SubjectCreateInput,
+  db: DbClient = prisma,
+) {
   return db.subject.create({ data });
 }
 
-export function updateSubject(id: string, data: Prisma.SubjectUpdateInput, db: DbClient = prisma) {
+export function updateSubject(
+  id: string,
+  data: Prisma.SubjectUpdateInput,
+  db: DbClient = prisma,
+) {
   return db.subject.update({ where: { id }, data });
 }
 

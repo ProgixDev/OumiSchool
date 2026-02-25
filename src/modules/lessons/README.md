@@ -94,4 +94,3 @@ Directory: `src/modules/lessons`
 - `CreateLessonSeriesSchema`: subjectId, title, description
 - `ListLessonsQuerySchema`: tutorId, seriesId, subjectId
 - `ListSeriesQuerySchema`: tutorId, subjectId
-

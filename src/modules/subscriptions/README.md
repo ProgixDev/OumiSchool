@@ -60,4 +60,3 @@ Directory: `src/modules/subscriptions`
 ## Validation Schemas
 
 - `CreateSubscriptionSchema`: planId
-

@@ -134,4 +134,3 @@ Directory: `src/modules/tutors`
 - `MonthlyAvailabilityQuerySchema`: month
 - `UpdateTutorProfileSchema`: bio, hourlyRate, sessionPricing, subjects, languages, location, experience, qualifications
 - `WeeklyAvailabilityQuerySchema`: weekStart
-

@@ -39,4 +39,3 @@ Directory: `src/modules/ai`
 - `AIChatMessageSchema`: id, type, content, timestamp
 - `AIChatSchema`: messages, role, context
 - `AIContextSchema`: childId, childData, subjectId
-

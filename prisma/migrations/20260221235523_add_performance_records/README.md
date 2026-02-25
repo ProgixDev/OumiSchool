@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260221235523_add_performance_records`
 - Path: `prisma/migrations/20260221235523_add_performance_records/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 5
-

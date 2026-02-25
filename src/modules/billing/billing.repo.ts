@@ -36,12 +36,15 @@ export function markInvoicePaid(invoiceId: string, db: DbClient = prisma) {
 
 export function createPayment(
   data: Prisma.PaymentUncheckedCreateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.payment.create({ data, include: paymentInclude });
 }
 
-export function listPaymentsByParentUserId(userId: string, db: DbClient = prisma) {
+export function listPaymentsByParentUserId(
+  userId: string,
+  db: DbClient = prisma,
+) {
   return db.payment.findMany({
     where: {
       invoice: {

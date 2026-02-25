@@ -236,7 +236,9 @@ async function seedUsers() {
     },
   });
 
-  const starterPlan = await prisma.plan.findUnique({ where: { name: "Starter" } });
+  const starterPlan = await prisma.plan.findUnique({
+    where: { name: "Starter" },
+  });
   if (starterPlan) {
     const expiresAt = new Date();
     expiresAt.setMonth(expiresAt.getMonth() + 1);
@@ -305,10 +307,26 @@ async function main() {
   console.log("Seed completed successfully.");
   console.log("Seeded auth accounts:");
   console.table([
-    { role: "SUPER_ADMIN", email: CREDENTIALS.superAdmin.email, password: CREDENTIALS.superAdmin.password },
-    { role: "TUTOR", email: CREDENTIALS.tutor.email, password: CREDENTIALS.tutor.password },
-    { role: "PARENT", email: CREDENTIALS.parent.email, password: CREDENTIALS.parent.password },
-    { role: "CHILD", email: CREDENTIALS.student.email, password: CREDENTIALS.student.password },
+    {
+      role: "SUPER_ADMIN",
+      email: CREDENTIALS.superAdmin.email,
+      password: CREDENTIALS.superAdmin.password,
+    },
+    {
+      role: "TUTOR",
+      email: CREDENTIALS.tutor.email,
+      password: CREDENTIALS.tutor.password,
+    },
+    {
+      role: "PARENT",
+      email: CREDENTIALS.parent.email,
+      password: CREDENTIALS.parent.password,
+    },
+    {
+      role: "CHILD",
+      email: CREDENTIALS.student.email,
+      password: CREDENTIALS.student.password,
+    },
   ]);
   console.log("User IDs:", {
     superAdminId: users.superAdmin.id,

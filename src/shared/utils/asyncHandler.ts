@@ -3,7 +3,7 @@ import { NextFunction, Request, Response, RequestHandler } from "express";
 type AsyncRequestHandler = (
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) => Promise<void>;
 
 export function asyncHandler(fn: AsyncRequestHandler): RequestHandler {

@@ -15,7 +15,7 @@ router.get("/activities", asyncHandler(controller.listActivities));
 router.post(
   "/activities",
   validate(RecordActivitySchema),
-  asyncHandler(controller.recordActivity)
+  asyncHandler(controller.recordActivity),
 );
 
 export default router;

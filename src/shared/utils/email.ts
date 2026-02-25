@@ -13,23 +13,30 @@ interface ResendResponse {
   message?: string;
 }
 
-let smtpTransporter: ReturnType<typeof nodemailer.createTransport> | null = null;
+let smtpTransporter: ReturnType<typeof nodemailer.createTransport> | null =
+  null;
 
 function httpsJsonRequest<T>(
   requestUrl: string,
   options: https.RequestOptions,
-  body?: string
+  body?: string,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const req = https.request(requestUrl, options, (res) => {
       const chunks: Buffer[] = [];
-      res.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+      res.on("data", (chunk) =>
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)),
+      );
       res.on("end", () => {
         const raw = Buffer.concat(chunks).toString("utf8");
         const statusCode = res.statusCode ?? 500;
 
         if (statusCode < 200 || statusCode >= 300) {
-          reject(new Error(`Email provider request failed with status ${statusCode}: ${raw || "empty response"}`));
+          reject(
+            new Error(
+              `Email provider request failed with status ${statusCode}: ${raw || "empty response"}`,
+            ),
+          );
           return;
         }
 
@@ -128,11 +135,13 @@ async function sendViaResend(input: SendEmailInput): Promise<void> {
         "Content-Length": Buffer.byteLength(payload),
       },
     },
-    payload
+    payload,
   );
 
   if (!response.id) {
-    throw new Error(`Email provider did not return a message id${response.message ? `: ${response.message}` : ""}`);
+    throw new Error(
+      `Email provider did not return a message id${response.message ? `: ${response.message}` : ""}`,
+    );
   }
 }
 
@@ -170,7 +179,10 @@ export async function sendOtpEmail(email: string, code: string): Promise<void> {
   });
 }
 
-export async function sendPasswordResetEmail(email: string, codeOrToken: string): Promise<void> {
+export async function sendPasswordResetEmail(
+  email: string,
+  codeOrToken: string,
+): Promise<void> {
   const isOtpCode = /^\d{6}$/.test(codeOrToken);
   const resetUrl = isOtpCode ? null : buildResetUrl(codeOrToken);
   await sendEmail({
@@ -189,7 +201,10 @@ export async function sendPasswordResetEmail(email: string, codeOrToken: string)
   });
 }
 
-export async function sendVerificationEmail(email: string, token: string): Promise<void> {
+export async function sendVerificationEmail(
+  email: string,
+  token: string,
+): Promise<void> {
   const verifyUrl = buildVerifyUrl(token);
   await sendEmail({
     to: email,

@@ -6,7 +6,9 @@ export function countUsers() {
 }
 
 export function countTutors() {
-  return prisma.tutor.count({ where: { approvalStatus: TutorApprovalStatus.APPROVED } });
+  return prisma.tutor.count({
+    where: { approvalStatus: TutorApprovalStatus.APPROVED },
+  });
 }
 
 export function countAllTutors() {
@@ -14,7 +16,9 @@ export function countAllTutors() {
 }
 
 export function countPendingTutors() {
-  return prisma.tutor.count({ where: { approvalStatus: TutorApprovalStatus.PENDING } });
+  return prisma.tutor.count({
+    where: { approvalStatus: TutorApprovalStatus.PENDING },
+  });
 }
 
 export function countActiveParents() {
@@ -26,7 +30,9 @@ export function countActiveParents() {
 }
 
 export function countActiveSubscriptions() {
-  return prisma.subscription.count({ where: { status: "ACTIVE", expiresAt: { gt: new Date() } } });
+  return prisma.subscription.count({
+    where: { status: "ACTIVE", expiresAt: { gt: new Date() } },
+  });
 }
 
 export function countSessions() {
@@ -47,7 +53,10 @@ export function countSessionsToday() {
   const end = new Date();
   end.setUTCHours(23, 59, 59, 999);
   return prisma.session.count({
-    where: { startTime: { gte: start, lte: end }, status: { in: ["ACCEPTED", "SCHEDULED", "COMPLETED"] } },
+    where: {
+      startTime: { gte: start, lte: end },
+      status: { in: ["ACCEPTED", "SCHEDULED", "COMPLETED"] },
+    },
   });
 }
 
@@ -79,7 +88,10 @@ export async function getClassesScheduledPerDay(days = 7) {
     }
   }
 
-  return Array.from(buckets.entries()).map(([date, count]) => ({ date, count }));
+  return Array.from(buckets.entries()).map(([date, count]) => ({
+    date,
+    count,
+  }));
 }
 
 export async function aggregateRevenueSummary() {
@@ -100,7 +112,9 @@ export function countActiveSessions() {
   return prisma.session.count({ where: { status: "ACCEPTED" } });
 }
 
-export async function computePlatformSatisfactionRate(): Promise<number | null> {
+export async function computePlatformSatisfactionRate(): Promise<
+  number | null
+> {
   const result = await prisma.tutor.aggregate({
     where: { reviewsCount: { gt: 0 } },
     _avg: { rating: true },
@@ -112,7 +126,9 @@ export async function computePlatformSatisfactionRate(): Promise<number | null> 
 
 export function findRecentActivity(limit = 8) {
   return prisma.session.findMany({
-    where: { status: { in: ["REQUESTED", "ACCEPTED", "COMPLETED", "CANCELLED"] } },
+    where: {
+      status: { in: ["REQUESTED", "ACCEPTED", "COMPLETED", "CANCELLED"] },
+    },
     include: {
       tutor: { include: { user: true } },
       parent: { include: { user: true } },
@@ -126,7 +142,10 @@ export function findRecentActivity(limit = 8) {
 export function findUpcomingClasses(limit = 5) {
   const now = new Date();
   return prisma.session.findMany({
-    where: { startTime: { gt: now }, status: { in: ["ACCEPTED", "SCHEDULED"] } },
+    where: {
+      startTime: { gt: now },
+      status: { in: ["ACCEPTED", "SCHEDULED"] },
+    },
     include: {
       tutor: { include: { user: true } },
       child: true,
@@ -164,7 +183,13 @@ export async function findAllTutorsEnriched() {
 
   const tutorIds = tutors.map((t) => t.id);
 
-  const [monthSessions, completedSessions, acceptedSessions, tutorStudentPairs, revenueByTutor] = await Promise.all([
+  const [
+    monthSessions,
+    completedSessions,
+    acceptedSessions,
+    tutorStudentPairs,
+    revenueByTutor,
+  ] = await Promise.all([
     prisma.session.groupBy({
       by: ["tutorId"],
       where: { tutorId: { in: tutorIds }, startTime: { gte: startOfMonth } },
@@ -172,7 +197,10 @@ export async function findAllTutorsEnriched() {
     }),
     prisma.session.groupBy({
       by: ["tutorId", "status"],
-      where: { tutorId: { in: tutorIds }, status: { in: ["COMPLETED", "CANCELLED", "ACCEPTED", "SCHEDULED"] } },
+      where: {
+        tutorId: { in: tutorIds },
+        status: { in: ["COMPLETED", "CANCELLED", "ACCEPTED", "SCHEDULED"] },
+      },
       _count: { _all: true },
     }),
     // Fetch ACCEPTED sessions to approximate response time (updatedAt ≈ time of acceptance)
@@ -195,7 +223,9 @@ export async function findAllTutorsEnriched() {
     }),
   ]);
 
-  const monthMap = new Map(monthSessions.map((r) => [r.tutorId, r._count._all]));
+  const monthMap = new Map(
+    monthSessions.map((r) => [r.tutorId, r._count._all]),
+  );
 
   const completionMap = new Map<string, { completed: number; total: number }>();
   for (const r of completedSessions) {
@@ -207,7 +237,10 @@ export async function findAllTutorsEnriched() {
 
   const studentsCountMap = new Map<string, number>();
   for (const pair of tutorStudentPairs) {
-    studentsCountMap.set(pair.tutorId, (studentsCountMap.get(pair.tutorId) ?? 0) + 1);
+    studentsCountMap.set(
+      pair.tutorId,
+      (studentsCountMap.get(pair.tutorId) ?? 0) + 1,
+    );
   }
 
   const revenueMap = new Map(
@@ -218,11 +251,14 @@ export async function findAllTutorsEnriched() {
         commission: r._sum.commission ?? 0,
         net: r._sum.net ?? 0,
       },
-    ])
+    ]),
   );
 
   // responseTime: avg hours from session creation to acceptance (updatedAt proxy)
-  const responseTimeAccum = new Map<string, { totalMs: number; count: number }>();
+  const responseTimeAccum = new Map<
+    string,
+    { totalMs: number; count: number }
+  >();
   for (const s of acceptedSessions) {
     const ms = s.updatedAt.getTime() - s.createdAt.getTime();
     if (ms >= 0) {
@@ -235,12 +271,15 @@ export async function findAllTutorsEnriched() {
 
   return tutors.map((t) => {
     const cc = completionMap.get(t.id);
-    const completionRate = cc && cc.total > 0 ? Math.round((cc.completed / cc.total) * 100) : 0;
-    const satisfactionRate = t.reviewsCount > 0 ? Math.round((t.rating / 5) * 100) : null;
+    const completionRate =
+      cc && cc.total > 0 ? Math.round((cc.completed / cc.total) * 100) : 0;
+    const satisfactionRate =
+      t.reviewsCount > 0 ? Math.round((t.rating / 5) * 100) : null;
     const rt = responseTimeAccum.get(t.id);
-    const responseTimeHours = rt && rt.count > 0
-      ? Math.round((rt.totalMs / rt.count / 3_600_000) * 10) / 10
-      : null;
+    const responseTimeHours =
+      rt && rt.count > 0
+        ? Math.round((rt.totalMs / rt.count / 3_600_000) * 10) / 10
+        : null;
     return {
       ...t,
       students: studentsCountMap.get(t.id) ?? 0,
@@ -262,7 +301,11 @@ export function findPendingTutors() {
 }
 
 export function updateTutorApproval(id: string, approvalStatus: string) {
-  return prisma.tutor.update({ where: { id }, data: { approvalStatus }, include: { user: true } });
+  return prisma.tutor.update({
+    where: { id },
+    data: { approvalStatus },
+    include: { user: true },
+  });
 }
 
 export async function findTutorByIdForAdmin(id: string) {
@@ -282,16 +325,26 @@ export async function findTutorByIdForAdmin(id: string) {
           where: { status: { in: ["ACCEPTED", "SCHEDULED"] } },
           take: 10,
         },
-        lessonSeries: { include: { lessons: { include: { materials: true } } } },
+        lessonSeries: {
+          include: { lessons: { include: { materials: true } } },
+        },
         reviews: {
-          include: { parent: { select: { firstName: true, lastName: true } }, child: { select: { name: true } } },
+          include: {
+            parent: { select: { firstName: true, lastName: true } },
+            child: { select: { name: true } },
+          },
           orderBy: { createdAt: "desc" },
           take: 10,
         },
       },
     }),
-    prisma.session.count({ where: { tutorId: id, startTime: { gte: startOfMonth } } }),
-    prisma.revenue.aggregate({ where: { tutorId: id }, _sum: { gross: true, commission: true, net: true } }),
+    prisma.session.count({
+      where: { tutorId: id, startTime: { gte: startOfMonth } },
+    }),
+    prisma.revenue.aggregate({
+      where: { tutorId: id },
+      _sum: { gross: true, commission: true, net: true },
+    }),
     prisma.resource.findMany({ where: { uploaderId: undefined }, take: 0 }), // placeholder
   ]);
 
@@ -306,7 +359,8 @@ export async function findTutorByIdForAdmin(id: string) {
   return {
     ...tutor,
     classesThisMonth,
-    satisfactionRate: tutor.reviewsCount > 0 ? Math.round((tutor.rating / 5) * 100) : null,
+    satisfactionRate:
+      tutor.reviewsCount > 0 ? Math.round((tutor.rating / 5) * 100) : null,
     revenue: {
       totalGross: revenue._sum.gross ?? 0,
       totalCommission: revenue._sum.commission ?? 0,
@@ -342,7 +396,15 @@ export function findParentByIdForAdmin(id: string) {
     include: {
       user: true,
       children: { where: { deletedAt: null } },
-      subscription: { include: { plan: true, invoices: { include: { payment: true }, orderBy: { createdAt: "desc" } } } },
+      subscription: {
+        include: {
+          plan: true,
+          invoices: {
+            include: { payment: true },
+            orderBy: { createdAt: "desc" },
+          },
+        },
+      },
     },
   });
 }
@@ -373,20 +435,28 @@ export function findStudentById(id: string) {
 }
 
 export function deactivateStudent(id: string) {
-  return prisma.child.update({ where: { id }, data: { deletedAt: new Date() } });
+  return prisma.child.update({
+    where: { id },
+    data: { deletedAt: new Date() },
+  });
 }
 
 export function reactivateStudent(id: string) {
   return prisma.child.update({ where: { id }, data: { deletedAt: null } });
 }
 
-
 export function findAllResources() {
-  return prisma.resource.findMany({ include: { uploader: true }, orderBy: { createdAt: "desc" } });
+  return prisma.resource.findMany({
+    include: { uploader: true },
+    orderBy: { createdAt: "desc" },
+  });
 }
 
 export function findResourceById(id: string) {
-  return prisma.resource.findUnique({ where: { id }, include: { uploader: true } });
+  return prisma.resource.findUnique({
+    where: { id },
+    include: { uploader: true },
+  });
 }
 
 export function updateResourceStatus(id: string, status: string) {
@@ -413,13 +483,18 @@ export function archiveResource(id: string) {
 
 export async function getOrCreatePlatformSetting() {
   const setting = await prisma.platformSetting.findFirst();
-  return setting ?? prisma.platformSetting.create({ data: { commissionPct: 0.2 } });
+  return (
+    setting ?? prisma.platformSetting.create({ data: { commissionPct: 0.2 } })
+  );
 }
 
 export async function updateCommissionPct(pct: number) {
   const setting = await prisma.platformSetting.findFirst();
   if (setting) {
-    return prisma.platformSetting.update({ where: { id: setting.id }, data: { commissionPct: pct } });
+    return prisma.platformSetting.update({
+      where: { id: setting.id },
+      data: { commissionPct: pct },
+    });
   }
   return prisma.platformSetting.create({ data: { commissionPct: pct } });
 }

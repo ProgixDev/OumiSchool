@@ -14,7 +14,9 @@ export const CreateSessionIntentSchema = z.object({
   type: z.enum(["individual", "group"]).default("individual"),
   recurring: z.boolean().default(false),
 });
-export type CreateSessionIntentInput = z.infer<typeof CreateSessionIntentSchema>;
+export type CreateSessionIntentInput = z.infer<
+  typeof CreateSessionIntentSchema
+>;
 
 export const CreateResourceIntentSchema = z.object({
   resourceId: z.string().uuid(),

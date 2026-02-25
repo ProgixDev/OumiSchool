@@ -54,4 +54,3 @@ Directory: `src/shared/utils`
 
 - Path: `src/shared/utils/upload.ts`
 - Exported functions/constants: isMimeAllowedForResourceType
-

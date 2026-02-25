@@ -9,25 +9,37 @@ import {
 
 // ─── Authorization ────────────────────────────────────────────────────────────
 
-async function assertCanAccessChild(userId: string, role: string, childId: string): Promise<void> {
+async function assertCanAccessChild(
+  userId: string,
+  role: string,
+  childId: string,
+): Promise<void> {
   if (role === UserRole.ADMIN) return;
 
   if (role === UserRole.PARENT) {
     const child = await prisma.child.findFirst({
       where: { id: childId, parent: { userId }, deletedAt: null },
     });
-    if (!child) throw new ForbiddenError("Child not found or not owned by parent");
+    if (!child)
+      throw new ForbiddenError("Child not found or not owned by parent");
     return;
   }
 
   if (role === UserRole.TUTOR) {
-    const session = await prisma.session.findFirst({ where: { childId, tutor: { userId } } });
-    if (!session) throw new ForbiddenError("No sessions found for this child with this tutor");
+    const session = await prisma.session.findFirst({
+      where: { childId, tutor: { userId } },
+    });
+    if (!session)
+      throw new ForbiddenError(
+        "No sessions found for this child with this tutor",
+      );
     return;
   }
 
   if (role === UserRole.CHILD) {
-    const child = await prisma.child.findFirst({ where: { id: childId, userId } });
+    const child = await prisma.child.findFirst({
+      where: { id: childId, userId },
+    });
     if (!child) throw new ForbiddenError("Access denied");
     return;
   }
@@ -37,7 +49,11 @@ async function assertCanAccessChild(userId: string, role: string, childId: strin
 
 // ─── Service ─────────────────────────────────────────────────────────────────
 
-export async function getCalendarEvents(userId: string, role: string, query: CalendarEventsQuery) {
+export async function getCalendarEvents(
+  userId: string,
+  role: string,
+  query: CalendarEventsQuery,
+) {
   if (query.childId) {
     await assertCanAccessChild(userId, role, query.childId);
   }
@@ -46,14 +62,15 @@ export async function getCalendarEvents(userId: string, role: string, query: Cal
   const toDate = query.to ? new Date(query.to) : undefined;
 
   // Build time filter
-  const timeFilter = fromDate || toDate
-    ? {
-        startTime: {
-          ...(fromDate ? { gte: fromDate } : {}),
-          ...(toDate ? { lte: toDate } : {}),
-        },
-      }
-    : {};
+  const timeFilter =
+    fromDate || toDate
+      ? {
+          startTime: {
+            ...(fromDate ? { gte: fromDate } : {}),
+            ...(toDate ? { lte: toDate } : {}),
+          },
+        }
+      : {};
 
   // Fetch sessions as calendar events
   const sessions = await prisma.session.findMany({
@@ -70,7 +87,14 @@ export async function getCalendarEvents(userId: string, role: string, query: Cal
   const events = await prisma.calendarEvent.findMany({
     where: {
       ...(query.childId ? { childId: query.childId } : {}),
-      ...(fromDate || toDate ? { startTime: { ...(fromDate ? { gte: fromDate } : {}), ...(toDate ? { lte: toDate } : {}) } } : {}),
+      ...(fromDate || toDate
+        ? {
+            startTime: {
+              ...(fromDate ? { gte: fromDate } : {}),
+              ...(toDate ? { lte: toDate } : {}),
+            },
+          }
+        : {}),
     },
     orderBy: { startTime: "asc" },
   });
@@ -107,14 +131,14 @@ export async function getCalendarEvents(userId: string, role: string, query: Cal
   }));
 
   return [...sessionEvents, ...manualEvents].sort(
-    (a, b) => a.startTime.getTime() - b.startTime.getTime()
+    (a, b) => a.startTime.getTime() - b.startTime.getTime(),
   );
 }
 
 export async function createCalendarEvent(
   userId: string,
   role: string,
-  data: CreateCalendarEventInput
+  data: CreateCalendarEventInput,
 ) {
   await assertCanAccessChild(userId, role, data.childId);
 
@@ -135,7 +159,7 @@ export async function updateCalendarEvent(
   userId: string,
   role: string,
   id: string,
-  data: UpdateCalendarEventInput
+  data: UpdateCalendarEventInput,
 ) {
   const event = await prisma.calendarEvent.findUnique({ where: { id } });
   if (!event) throw new NotFoundError("Calendar event not found");
@@ -156,7 +180,11 @@ export async function updateCalendarEvent(
   });
 }
 
-export async function deleteCalendarEvent(userId: string, role: string, id: string) {
+export async function deleteCalendarEvent(
+  userId: string,
+  role: string,
+  id: string,
+) {
   const event = await prisma.calendarEvent.findUnique({ where: { id } });
   if (!event) throw new NotFoundError("Calendar event not found");
 

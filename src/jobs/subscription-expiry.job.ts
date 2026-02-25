@@ -1,5 +1,8 @@
 import { prisma } from "../shared/db/prisma";
-import { NotificationType, SubscriptionStatus } from "../shared/constants/enums";
+import {
+  NotificationType,
+  SubscriptionStatus,
+} from "../shared/constants/enums";
 
 const WARN_DAYS = 7; // notify when expiry is within this many days
 
@@ -31,7 +34,9 @@ async function notifyExpiringSubscriptions(): Promise<void> {
       where: {
         userId,
         type: NotificationType.SUBSCRIPTION_EXPIRING,
-        createdAt: { gte: new Date(now.getTime() - WARN_DAYS * 24 * 60 * 60 * 1000) },
+        createdAt: {
+          gte: new Date(now.getTime() - WARN_DAYS * 24 * 60 * 60 * 1000),
+        },
       },
     });
 
@@ -44,12 +49,16 @@ async function notifyExpiringSubscriptions(): Promise<void> {
         payload: {
           subscriptionId: sub.id,
           expiresAt: sub.expiresAt.toISOString(),
-          daysRemaining: Math.ceil((sub.expiresAt.getTime() - now.getTime()) / 86_400_000),
+          daysRemaining: Math.ceil(
+            (sub.expiresAt.getTime() - now.getTime()) / 86_400_000,
+          ),
         },
       },
     });
 
-    console.log(`[scheduler] SUBSCRIPTION_EXPIRING sent to user ${userId} (sub ${sub.id})`);
+    console.log(
+      `[scheduler] SUBSCRIPTION_EXPIRING sent to user ${userId} (sub ${sub.id})`,
+    );
   }
 }
 
@@ -58,12 +67,12 @@ const INTERVAL_MS = 24 * 60 * 60 * 1000; // run once a day
 export function startSubscriptionExpiryJob(): void {
   // Run immediately on startup, then on a daily interval
   notifyExpiringSubscriptions().catch((err) =>
-    console.error("[scheduler] subscription-expiry job failed:", err)
+    console.error("[scheduler] subscription-expiry job failed:", err),
   );
 
   setInterval(() => {
     notifyExpiringSubscriptions().catch((err) =>
-      console.error("[scheduler] subscription-expiry job failed:", err)
+      console.error("[scheduler] subscription-expiry job failed:", err),
     );
   }, INTERVAL_MS);
 

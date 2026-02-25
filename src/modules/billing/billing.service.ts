@@ -1,5 +1,12 @@
-import { ConflictError, ForbiddenError, NotFoundError } from "../../shared/errors/AppError";
-import { NotificationType, SubscriptionStatus } from "../../shared/constants/enums";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../shared/errors/AppError";
+import {
+  NotificationType,
+  SubscriptionStatus,
+} from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./billing.repo";
 import * as notificationService from "../notifications/notifications.service";
@@ -7,7 +14,7 @@ import { CheckoutInput, PaymentRecord } from "./billing.types";
 
 export async function processCheckout(
   userId: string,
-  data: CheckoutInput
+  data: CheckoutInput,
 ): Promise<PaymentRecord> {
   const invoice = await repo.findInvoiceById(data.invoiceId);
   if (!invoice) {
@@ -34,7 +41,7 @@ export async function processCheckout(
         method: data.method,
         reference: data.reference,
       },
-      tx
+      tx,
     );
 
     await repo.markInvoicePaid(invoice.id, tx);
@@ -49,11 +56,15 @@ export async function processCheckout(
     return created;
   });
 
-  await notificationService.createNotification(userId, NotificationType.PAYMENT_RECEIVED, {
-    invoiceId: invoice.id,
-    paymentId: payment.id,
-    amount: payment.amount,
-  });
+  await notificationService.createNotification(
+    userId,
+    NotificationType.PAYMENT_RECEIVED,
+    {
+      invoiceId: invoice.id,
+      paymentId: payment.id,
+      amount: payment.amount,
+    },
+  );
 
   return payment;
 }

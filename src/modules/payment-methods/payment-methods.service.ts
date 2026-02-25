@@ -10,19 +10,34 @@ async function requireParentId(userId: string): Promise<string> {
 
 export async function listPaymentMethods(userId: string) {
   const parentId = await requireParentId(userId);
-  return prisma.paymentMethod.findMany({ where: { parentId }, orderBy: { createdAt: "desc" } });
+  return prisma.paymentMethod.findMany({
+    where: { parentId },
+    orderBy: { createdAt: "desc" },
+  });
 }
 
-export async function createPaymentMethod(userId: string, data: CreatePaymentMethodInput) {
+export async function createPaymentMethod(
+  userId: string,
+  data: CreatePaymentMethodInput,
+) {
   const parentId = await requireParentId(userId);
 
   return prisma.$transaction(async (tx) => {
     // If isDefault, unset existing defaults first
     if (data.isDefault) {
-      await tx.paymentMethod.updateMany({ where: { parentId }, data: { isDefault: false } });
+      await tx.paymentMethod.updateMany({
+        where: { parentId },
+        data: { isDefault: false },
+      });
     }
     return tx.paymentMethod.create({
-      data: { parentId, type: data.type, last4: data.last4, expiryDate: data.expiryDate, isDefault: data.isDefault },
+      data: {
+        parentId,
+        type: data.type,
+        last4: data.last4,
+        expiryDate: data.expiryDate,
+        isDefault: data.isDefault,
+      },
     });
   });
 }
@@ -30,7 +45,8 @@ export async function createPaymentMethod(userId: string, data: CreatePaymentMet
 export async function deletePaymentMethod(userId: string, id: string) {
   const parentId = await requireParentId(userId);
   const method = await prisma.paymentMethod.findUnique({ where: { id } });
-  if (!method || method.parentId !== parentId) throw new NotFoundError("Payment method not found");
+  if (!method || method.parentId !== parentId)
+    throw new NotFoundError("Payment method not found");
 
   await prisma.paymentMethod.delete({ where: { id } });
 }

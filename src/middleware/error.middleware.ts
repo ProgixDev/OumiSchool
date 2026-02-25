@@ -7,7 +7,7 @@ export function errorMiddleware(
   err: unknown,
   _req: Request,
   res: Response,
-  _next: NextFunction
+  _next: NextFunction,
 ): void {
   // Zod validation error
   if (err instanceof ZodError) {

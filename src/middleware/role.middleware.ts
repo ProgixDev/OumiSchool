@@ -9,7 +9,7 @@ export function requireRole(...roles: UserRole[]) {
     }
     if (!roles.includes(req.user.role)) {
       throw new ForbiddenError(
-        `Requires one of: ${roles.join(", ")}. Got: ${req.user.role}`
+        `Requires one of: ${roles.join(", ")}. Got: ${req.user.role}`,
       );
     }
     next();

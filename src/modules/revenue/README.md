@@ -81,4 +81,3 @@ Directory: `src/modules/revenue`
 ## Validation Schemas
 
 - `CreatePayoutSchema`: amount, method, reference, periodStart, periodEnd, paidAt, status
-

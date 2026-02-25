@@ -11,7 +11,11 @@ const router = Router();
 router.use(authenticate, requireRole(UserRole.PARENT));
 
 router.get("/", asyncHandler(controller.list));
-router.post("/", validate(CreatePaymentMethodSchema), asyncHandler(controller.create));
+router.post(
+  "/",
+  validate(CreatePaymentMethodSchema),
+  asyncHandler(controller.create),
+);
 router.delete("/:id", asyncHandler(controller.remove));
 
 export default router;

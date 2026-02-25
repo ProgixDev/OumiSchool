@@ -22,11 +22,13 @@ async function requireTutorId(userId: string): Promise<string> {
 function assertOwnerOrAdmin(
   resourceTutorId: string,
   requestingTutorId: string | null,
-  role: string
+  role: string,
 ): void {
   if (role === UserRole.ADMIN) return;
   if (resourceTutorId !== requestingTutorId) {
-    throw new ForbiddenError("Only the owning tutor or an admin can modify this resource");
+    throw new ForbiddenError(
+      "Only the owning tutor or an admin can modify this resource",
+    );
   }
 }
 
@@ -42,12 +44,20 @@ export async function getSeriesById(id: string) {
   return series;
 }
 
-export async function createSeries(userId: string, data: CreateLessonSeriesInput) {
+export async function createSeries(
+  userId: string,
+  data: CreateLessonSeriesInput,
+) {
   const tutorId = await requireTutorId(userId);
   return repo.createSeries({ tutorId, ...data });
 }
 
-export async function updateSeries(userId: string, role: string, id: string, data: UpdateLessonSeriesInput) {
+export async function updateSeries(
+  userId: string,
+  role: string,
+  id: string,
+  data: UpdateLessonSeriesInput,
+) {
   const series = await repo.findSeriesById(id);
   if (!series) throw new NotFoundError("Lesson series not found");
 
@@ -89,7 +99,9 @@ export async function createLesson(userId: string, data: CreateLessonInput) {
   if (data.seriesId) {
     const series = await repo.findSeriesById(data.seriesId);
     if (!series || series.tutorId !== tutorId) {
-      throw new ForbiddenError("Series not found or does not belong to this tutor");
+      throw new ForbiddenError(
+        "Series not found or does not belong to this tutor",
+      );
     }
   }
 
@@ -97,7 +109,12 @@ export async function createLesson(userId: string, data: CreateLessonInput) {
   return repo.createLesson({ tutorId, ...lessonData }, materials);
 }
 
-export async function updateLesson(userId: string, role: string, id: string, data: UpdateLessonInput) {
+export async function updateLesson(
+  userId: string,
+  role: string,
+  id: string,
+  data: UpdateLessonInput,
+) {
   const lesson = await repo.findLessonById(id);
   if (!lesson) throw new NotFoundError("Lesson not found");
 

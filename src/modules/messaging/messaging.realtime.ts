@@ -22,9 +22,10 @@ function conversationRoom(conversationId: string): string {
 }
 
 function resolveToken(socket: Socket): string | null {
-  const authToken = typeof socket.handshake.auth?.token === "string"
-    ? socket.handshake.auth.token
-    : null;
+  const authToken =
+    typeof socket.handshake.auth?.token === "string"
+      ? socket.handshake.auth.token
+      : null;
   if (authToken) return authToken.replace(/^Bearer\s+/i, "");
 
   const authHeader = socket.handshake.headers.authorization;
@@ -53,7 +54,10 @@ export function initMessagingRealtime(server: HttpServer): Server {
     }
 
     try {
-      const payload = jwt.verify(token, process.env.JWT_SECRET as string) as AuthPayload;
+      const payload = jwt.verify(
+        token,
+        process.env.JWT_SECRET as string,
+      ) as AuthPayload;
       socket.data.user = payload;
       next();
     } catch {
@@ -85,7 +89,7 @@ function getIO(): Server | null {
 
 export function emitMessageCreated(
   conversationId: string,
-  message: MessageDTO
+  message: MessageDTO,
 ): void {
   const socket = getIO();
   if (!socket) return;
@@ -97,7 +101,7 @@ export function emitMessageCreated(
 
 export function emitConversationUpdated(
   participantUserIds: string[],
-  conversation: ConversationDTO
+  conversation: ConversationDTO,
 ): void {
   const socket = getIO();
   if (!socket) return;
@@ -117,7 +121,7 @@ export function emitUnreadUpdated(userId: string, unreadCount: number): void {
 export function emitConversationRead(
   conversationId: string,
   readByUserId: string,
-  readAt: string
+  readAt: string,
 ): void {
   const socket = getIO();
   if (!socket) return;
@@ -132,7 +136,7 @@ export function emitMessageRead(
   conversationId: string,
   messageId: string,
   readByUserId: string,
-  readAt: string
+  readAt: string,
 ): void {
   const socket = getIO();
   if (!socket) return;

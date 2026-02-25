@@ -24,12 +24,15 @@ export function findParentByUserId(userId: string, db: DbClient = prisma) {
 export function updateParentByUserId(
   userId: string,
   data: Prisma.ParentUpdateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.parent.update({ where: { userId }, data, include: parentInclude });
 }
 
-export function findChildrenByParentId(parentId: string, db: DbClient = prisma) {
+export function findChildrenByParentId(
+  parentId: string,
+  db: DbClient = prisma,
+) {
   return db.child.findMany({
     where: { parentId, deletedAt: null },
     include: childInclude,
@@ -39,7 +42,7 @@ export function findChildrenByParentId(parentId: string, db: DbClient = prisma) 
 
 export function createChild(
   data: Prisma.ChildUncheckedCreateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.child.create({ data, include: childInclude });
 }
@@ -51,7 +54,7 @@ export function findChildById(id: string, db: DbClient = prisma) {
 export function updateChildById(
   id: string,
   data: Prisma.ChildUpdateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.child.update({ where: { id }, data, include: childInclude });
 }
@@ -60,7 +63,10 @@ export function softDeleteChild(id: string, db: DbClient = prisma) {
   return db.child.update({ where: { id }, data: { deletedAt: new Date() } });
 }
 
-export function countUpcomingSessionsForChild(childId: string, db: DbClient = prisma) {
+export function countUpcomingSessionsForChild(
+  childId: string,
+  db: DbClient = prisma,
+) {
   return db.session.count({
     where: {
       childId,
@@ -70,7 +76,10 @@ export function countUpcomingSessionsForChild(childId: string, db: DbClient = pr
   });
 }
 
-export function countUnpaidInvoicesForParent(parentId: string, db: DbClient = prisma) {
+export function countUnpaidInvoicesForParent(
+  parentId: string,
+  db: DbClient = prisma,
+) {
   return db.invoice.count({
     where: {
       subscription: {
@@ -84,7 +93,7 @@ export function countUnpaidInvoicesForParent(parentId: string, db: DbClient = pr
 export function requestParentDeletion(
   userId: string,
   reason?: string,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.parent.update({
     where: { userId },
@@ -103,7 +112,7 @@ export function findLessonById(id: string, db: DbClient = prisma) {
 export function assignLessonToChild(
   childId: string,
   lessonId: string,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.childLessonAssignment.upsert({
     where: { childId_lessonId: { childId, lessonId } },
@@ -117,7 +126,10 @@ export function assignLessonToChild(
   });
 }
 
-export function listChildAssignedLessons(childId: string, db: DbClient = prisma) {
+export function listChildAssignedLessons(
+  childId: string,
+  db: DbClient = prisma,
+) {
   return db.childLessonAssignment.findMany({
     where: { childId },
     include: {
@@ -132,7 +144,7 @@ export function listChildAssignedLessons(childId: string, db: DbClient = prisma)
 export function removeChildLessonAssignment(
   childId: string,
   lessonId: string,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.childLessonAssignment.delete({
     where: { childId_lessonId: { childId, lessonId } },

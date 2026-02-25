@@ -12,4 +12,3 @@ Directory: `src/shared/db`
 
 - Path: `src/shared/db/prisma.ts`
 - Exported functions/constants: none parsed
-

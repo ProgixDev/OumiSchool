@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260223172513_add_expo_push_token`
 - Path: `prisma/migrations/20260223172513_add_expo_push_token/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 1
-

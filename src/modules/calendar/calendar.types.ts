@@ -10,9 +10,10 @@ export const CreateCalendarEventSchema = z.object({
   color: z.string().optional(),
 });
 
-export const UpdateCalendarEventSchema = CreateCalendarEventSchema.partial().extend({
-  completed: z.boolean().optional(),
-});
+export const UpdateCalendarEventSchema =
+  CreateCalendarEventSchema.partial().extend({
+    completed: z.boolean().optional(),
+  });
 
 export const CalendarEventsQuerySchema = z.object({
   childId: z.string().uuid().optional(),
@@ -20,6 +21,10 @@ export const CalendarEventsQuerySchema = z.object({
   to: z.string().datetime().optional(),
 });
 
-export type CreateCalendarEventInput = z.infer<typeof CreateCalendarEventSchema>;
-export type UpdateCalendarEventInput = z.infer<typeof UpdateCalendarEventSchema>;
+export type CreateCalendarEventInput = z.infer<
+  typeof CreateCalendarEventSchema
+>;
+export type UpdateCalendarEventInput = z.infer<
+  typeof UpdateCalendarEventSchema
+>;
 export type CalendarEventsQuery = z.infer<typeof CalendarEventsQuerySchema>;

@@ -46,10 +46,7 @@ export const SESSION_TRANSITIONS: Record<SessionStatus, SessionStatus[]> = {
     SessionStatus.CANCELLED,
     SessionStatus.COMPLETED,
   ],
-  [SessionStatus.SCHEDULED]: [
-    SessionStatus.CANCELLED,
-    SessionStatus.COMPLETED,
-  ],
+  [SessionStatus.SCHEDULED]: [SessionStatus.CANCELLED, SessionStatus.COMPLETED],
   [SessionStatus.REJECTED]: [],
   [SessionStatus.COMPLETED]: [],
   [SessionStatus.CANCELLED]: [],
@@ -102,26 +99,26 @@ export type SessionType = (typeof SessionType)[keyof typeof SessionType];
 
 export const NotificationType = {
   // Sessions
-  SESSION_REQUESTED: "SESSION_REQUESTED",   // → tutor: parent booked a session
-  SESSION_ACCEPTED: "SESSION_ACCEPTED",     // → parent: tutor accepted
-  SESSION_REJECTED: "SESSION_REJECTED",     // → parent: tutor rejected
-  SESSION_CANCELLED: "SESSION_CANCELLED",   // → parent: session cancelled
-  SESSION_COMPLETED: "SESSION_COMPLETED",   // → parent: session completed
-  SESSION_REMINDER: "SESSION_REMINDER",     // → parent + tutor: starts soon (scheduled job)
+  SESSION_REQUESTED: "SESSION_REQUESTED", // → tutor: parent booked a session
+  SESSION_ACCEPTED: "SESSION_ACCEPTED", // → parent: tutor accepted
+  SESSION_REJECTED: "SESSION_REJECTED", // → parent: tutor rejected
+  SESSION_CANCELLED: "SESSION_CANCELLED", // → parent: session cancelled
+  SESSION_COMPLETED: "SESSION_COMPLETED", // → parent: session completed
+  SESSION_REMINDER: "SESSION_REMINDER", // → parent + tutor: starts soon (scheduled job)
   // Payments
-  PAYMENT_RECEIVED: "PAYMENT_RECEIVED",     // → parent: payment confirmed
-  PAYMENT_FAILED: "PAYMENT_FAILED",         // → parent: payment failed
-  ORDER_REFUNDED: "ORDER_REFUNDED",         // → parent: refund processed
+  PAYMENT_RECEIVED: "PAYMENT_RECEIVED", // → parent: payment confirmed
+  PAYMENT_FAILED: "PAYMENT_FAILED", // → parent: payment failed
+  ORDER_REFUNDED: "ORDER_REFUNDED", // → parent: refund processed
   // Subscriptions
   SUBSCRIPTION_EXPIRING: "SUBSCRIPTION_EXPIRING", // → parent: expiring soon
-  SUBSCRIPTION_EXPIRED: "SUBSCRIPTION_EXPIRED",   // → parent: expired
+  SUBSCRIPTION_EXPIRED: "SUBSCRIPTION_EXPIRED", // → parent: expired
   // Messaging
-  NEW_MESSAGE: "NEW_MESSAGE",               // → recipient: new message
+  NEW_MESSAGE: "NEW_MESSAGE", // → recipient: new message
   // Reviews
-  REVIEW_RECEIVED: "REVIEW_RECEIVED",       // → tutor: parent left a review
+  REVIEW_RECEIVED: "REVIEW_RECEIVED", // → tutor: parent left a review
   // Tutor account
-  TUTOR_APPROVED: "TUTOR_APPROVED",         // → tutor: application approved
-  TUTOR_REJECTED: "TUTOR_REJECTED",         // → tutor: application rejected
+  TUTOR_APPROVED: "TUTOR_APPROVED", // → tutor: application approved
+  TUTOR_REJECTED: "TUTOR_REJECTED", // → tutor: application rejected
 } as const;
 export type NotificationType =
   (typeof NotificationType)[keyof typeof NotificationType];

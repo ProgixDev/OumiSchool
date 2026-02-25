@@ -35,4 +35,3 @@ Directory: `src/modules/reviews`
 ## Validation Schemas
 
 - `CreateReviewSchema`: tutorId, childId, sessionId, rating, comment
-

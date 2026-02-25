@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260221234903_add_subject_model`
 - Path: `prisma/migrations/20260221234903_add_subject_model/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 2
-

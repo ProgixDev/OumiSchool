@@ -1,4 +1,8 @@
-import { ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors/AppError";
+import {
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../../shared/errors/AppError";
 import { NotificationType } from "../../shared/constants/enums";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/db/prisma";
@@ -16,13 +20,18 @@ import {
   SendMessageInput,
 } from "./messaging.types";
 
-async function ensureConversationMember(userId: string, conversationId: string): Promise<ConversationRecord> {
+async function ensureConversationMember(
+  userId: string,
+  conversationId: string,
+): Promise<ConversationRecord> {
   const conversation = await repo.findConversationById(conversationId);
   if (!conversation) {
     throw new NotFoundError("Conversation not found");
   }
 
-  const isMember = conversation.participants.some((participant) => participant.userId === userId);
+  const isMember = conversation.participants.some(
+    (participant) => participant.userId === userId,
+  );
   if (!isMember) {
     throw new ForbiddenError("Only participants can access conversation");
   }
@@ -49,7 +58,9 @@ function userDisplayName(user: {
   return null;
 }
 
-function toParticipantDTO(participant: ConversationRecord["participants"][number]): ConversationParticipantDTO {
+function toParticipantDTO(
+  participant: ConversationRecord["participants"][number],
+): ConversationParticipantDTO {
   return {
     id: participant.user.id,
     email: participant.user.email,
@@ -65,23 +76,32 @@ function toMessageDTO(message: MessageRecord, userId: string): MessageDTO {
     senderId: message.senderId,
     content: message.content,
     sentAt: message.createdAt.toISOString(),
-    readAt: message.reads.find((read) => read.userId === userId)?.readAt.toISOString() ?? null,
+    readAt:
+      message.reads
+        .find((read) => read.userId === userId)
+        ?.readAt.toISOString() ?? null,
   };
 }
 
-function toConversationDTO(conversation: ConversationRecord, userId: string): ConversationDTO {
-  const participantIds = conversation.participants.map((participant) => participant.userId);
+function toConversationDTO(
+  conversation: ConversationRecord,
+  userId: string,
+): ConversationDTO {
+  const participantIds = conversation.participants.map(
+    (participant) => participant.userId,
+  );
   const participants = conversation.participants
     .filter((participant) => participant.userId !== userId)
     .map(toParticipantDTO);
-  const visibleParticipants = participants.length > 0
-    ? participants
-    : conversation.participants.map(toParticipantDTO);
+  const visibleParticipants =
+    participants.length > 0
+      ? participants
+      : conversation.participants.map(toParticipantDTO);
   const latest = conversation.messages[0];
   const unreadCount = conversation.messages.filter(
     (message) =>
       message.senderId !== userId &&
-      !message.reads.some((read) => read.userId === userId)
+      !message.reads.some((read) => read.userId === userId),
   ).length;
 
   return {
@@ -99,16 +119,21 @@ async function emitUnreadForUsers(userIds: string[]): Promise<void> {
     userIds.map(async (id) => {
       const { unreadCount } = await getUnreadCount(id);
       realtime.emitUnreadUpdated(id, unreadCount);
-    })
+    }),
   );
 }
 
-export async function listConversations(userId: string): Promise<ConversationDTO[]> {
+export async function listConversations(
+  userId: string,
+): Promise<ConversationDTO[]> {
   const rows = await repo.findConversationsByUserId(userId);
   return rows.map((row) => toConversationDTO(row, userId));
 }
 
-export async function listContacts(userId: string, query?: string): Promise<MessagingContactDTO[]> {
+export async function listContacts(
+  userId: string,
+  query?: string,
+): Promise<MessagingContactDTO[]> {
   const currentUser = await prisma.user.findUnique({
     where: { id: userId },
     include: {
@@ -224,14 +249,18 @@ export async function listContacts(userId: string, query?: string): Promise<Mess
 
 export async function createConversation(
   userId: string,
-  data: CreateConversationInput
+  data: CreateConversationInput,
 ): Promise<ConversationDTO> {
   const participants = Array.from(new Set([userId, ...data.participantIds]));
   if (participants.length < 2) {
-    throw new ValidationError("Conversation requires at least two participants");
+    throw new ValidationError(
+      "Conversation requires at least two participants",
+    );
   }
 
-  const users = await prisma.user.findMany({ where: { id: { in: participants } } });
+  const users = await prisma.user.findMany({
+    where: { id: { in: participants } },
+  });
   if (users.length !== participants.length) {
     throw new ValidationError("One or more participants do not exist");
   }
@@ -241,30 +270,43 @@ export async function createConversation(
   const existing = existingRows.find((conversation) => {
     if (conversation.participants.length !== targetSet.size) return false;
     return conversation.participants.every((participant) =>
-      targetSet.has(participant.userId)
+      targetSet.has(participant.userId),
     );
   });
 
-  const conversation = existing ?? await repo.createConversation(participants);
+  const conversation =
+    existing ?? (await repo.createConversation(participants));
   const dto = toConversationDTO(conversation, userId);
   realtime.emitConversationUpdated(participants, dto);
   await emitUnreadForUsers(participants);
   return dto;
 }
 
-export async function getConversation(userId: string, id: string): Promise<ConversationDTO> {
+export async function getConversation(
+  userId: string,
+  id: string,
+): Promise<ConversationDTO> {
   const conversation = await ensureConversationMember(userId, id);
   return toConversationDTO(conversation, userId);
 }
 
-export async function listMessages(userId: string, conversationId: string): Promise<MessageDTO[]> {
+export async function listMessages(
+  userId: string,
+  conversationId: string,
+): Promise<MessageDTO[]> {
   await ensureConversationMember(userId, conversationId);
   const rows = await repo.findMessagesByConversationId(conversationId);
   return rows.map((row) => toMessageDTO(row, userId));
 }
 
-export async function sendMessage(userId: string, data: SendMessageInput): Promise<MessageDTO> {
-  const conversation = await ensureConversationMember(userId, data.conversationId);
+export async function sendMessage(
+  userId: string,
+  data: SendMessageInput,
+): Promise<MessageDTO> {
+  const conversation = await ensureConversationMember(
+    userId,
+    data.conversationId,
+  );
 
   const message = await repo.createMessage({
     conversationId: data.conversationId,
@@ -276,70 +318,103 @@ export async function sendMessage(userId: string, data: SendMessageInput): Promi
     conversation.participants
       .filter((participant) => participant.userId !== userId)
       .map((participant) =>
-        notificationService.createNotification(participant.userId, NotificationType.NEW_MESSAGE, {
-          conversationId: data.conversationId,
-          messageId: message.id,
-        })
-      )
+        notificationService.createNotification(
+          participant.userId,
+          NotificationType.NEW_MESSAGE,
+          {
+            conversationId: data.conversationId,
+            messageId: message.id,
+          },
+        ),
+      ),
   );
 
   const dto = toMessageDTO(message, userId);
   realtime.emitMessageCreated(data.conversationId, dto);
-  const refreshedConversation = await repo.findConversationById(data.conversationId);
+  const refreshedConversation = await repo.findConversationById(
+    data.conversationId,
+  );
   if (refreshedConversation) {
     conversation.participants.forEach((participant) => {
       realtime.emitConversationUpdated(
         [participant.userId],
-        toConversationDTO(refreshedConversation, participant.userId)
+        toConversationDTO(refreshedConversation, participant.userId),
       );
     });
   }
-  await emitUnreadForUsers(conversation.participants.map((participant) => participant.userId));
+  await emitUnreadForUsers(
+    conversation.participants.map((participant) => participant.userId),
+  );
   return dto;
 }
 
-export async function getUnreadCount(userId: string): Promise<{ unreadCount: number }> {
+export async function getUnreadCount(
+  userId: string,
+): Promise<{ unreadCount: number }> {
   const unreadCount = await repo.countUnreadByUser(userId);
   return { unreadCount };
 }
 
-export async function markConversationRead(userId: string, conversationId: string): Promise<void> {
+export async function markConversationRead(
+  userId: string,
+  conversationId: string,
+): Promise<void> {
   const conversation = await ensureConversationMember(userId, conversationId);
   await repo.markConversationRead(conversationId, userId);
-  realtime.emitConversationRead(conversationId, userId, new Date().toISOString());
-  const participantIds = conversation.participants.map((participant) => participant.userId);
+  realtime.emitConversationRead(
+    conversationId,
+    userId,
+    new Date().toISOString(),
+  );
+  const participantIds = conversation.participants.map(
+    (participant) => participant.userId,
+  );
   const refreshedConversation = await repo.findConversationById(conversationId);
   if (refreshedConversation) {
     participantIds.forEach((participantId) => {
       realtime.emitConversationUpdated(
         [participantId],
-        toConversationDTO(refreshedConversation, participantId)
+        toConversationDTO(refreshedConversation, participantId),
       );
     });
   }
   await emitUnreadForUsers(participantIds);
 }
 
-export async function markMessageRead(userId: string, messageId: string): Promise<MessageDTO> {
+export async function markMessageRead(
+  userId: string,
+  messageId: string,
+): Promise<MessageDTO> {
   const message = await repo.findMessageById(messageId);
   if (!message || message.deletedAt) {
     throw new NotFoundError("Message not found");
   }
 
-  const isMember = message.conversation.participants.some((participant) => participant.userId === userId);
+  const isMember = message.conversation.participants.some(
+    (participant) => participant.userId === userId,
+  );
   if (!isMember) {
     throw new ForbiddenError("Only conversation participants can mark reads");
   }
 
   const read = await repo.markMessageRead(messageId, userId);
-  realtime.emitMessageRead(message.conversationId, messageId, userId, read.readAt.toISOString());
-  const participantIds = message.conversation.participants.map((participant) => participant.userId);
-  const refreshedConversation = await repo.findConversationById(message.conversationId);
+  realtime.emitMessageRead(
+    message.conversationId,
+    messageId,
+    userId,
+    read.readAt.toISOString(),
+  );
+  const participantIds = message.conversation.participants.map(
+    (participant) => participant.userId,
+  );
+  const refreshedConversation = await repo.findConversationById(
+    message.conversationId,
+  );
   if (refreshedConversation) {
     participantIds.forEach((participantId) => {
       realtime.emitConversationUpdated(
         [participantId],
-        toConversationDTO(refreshedConversation, participantId)
+        toConversationDTO(refreshedConversation, participantId),
       );
     });
   }

@@ -20,12 +20,16 @@ export function findByEmail(email: string, db: DbClient = prisma) {
 export function updateById(
   id: string,
   data: Prisma.UserUpdateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.user.update({ where: { id }, data, include: userProfileInclude });
 }
 
-export function savePushToken(userId: string, token: string | null, db: DbClient = prisma) {
+export function savePushToken(
+  userId: string,
+  token: string | null,
+  db: DbClient = prisma,
+) {
   return db.user.update({
     where: { id: userId },
     data: { expoPushToken: token },
@@ -36,7 +40,7 @@ export function savePushToken(userId: string, token: string | null, db: DbClient
 export function updateParentProfileByUserId(
   userId: string,
   data: Prisma.ParentUpdateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.parent.update({ where: { userId }, data, include: { user: true } });
 }

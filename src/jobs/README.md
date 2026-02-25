@@ -12,4 +12,3 @@ Directory: `src/jobs`
 
 - Path: `src/jobs/subscription-expiry.job.ts`
 - Exported functions/constants: startSubscriptionExpiryJob
-

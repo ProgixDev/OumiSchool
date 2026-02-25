@@ -27,4 +27,3 @@ Directory: `prisma/migrations`
 ## Implementation Summary
 
 - No direct TypeScript/SQL implementation files in this directory.
-

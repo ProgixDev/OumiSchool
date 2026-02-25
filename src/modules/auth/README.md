@@ -97,4 +97,3 @@ Directory: `src/modules/auth`
 - `ResetPasswordSchema`: token, email, code, password
 - `SendOtpSchema`: email
 - `VerifyOtpSchema`: email, code
-

@@ -6,7 +6,10 @@
 import { prisma } from "../src/shared/db/prisma";
 
 // Customize per tutor
-const TUTOR_SCHEDULES: Record<string, Array<{ dayOfWeek: number; startTime: string; endTime: string }>> = {
+const TUTOR_SCHEDULES: Record<
+  string,
+  Array<{ dayOfWeek: number; startTime: string; endTime: string }>
+> = {
   // Tutor 1: Morning & Afternoon (Mon-Fri)
   "2be8c076-6cf4-40c7-9302-502cca0b3fde": [
     { dayOfWeek: 1, startTime: "08:00", endTime: "11:00" }, // Monday morning
@@ -41,7 +44,9 @@ async function seedCustomAvailability() {
 
     for (const tutor of tutors) {
       // Delete existing slots
-      await prisma.availabilitySlot.deleteMany({ where: { tutorId: tutor.id } });
+      await prisma.availabilitySlot.deleteMany({
+        where: { tutorId: tutor.id },
+      });
 
       const schedule = TUTOR_SCHEDULES[tutor.id];
       if (!schedule) {

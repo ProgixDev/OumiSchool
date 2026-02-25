@@ -2,7 +2,14 @@ import { ValidationError } from "../errors/AppError";
 
 function parseMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
-  if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+  if (
+    !Number.isFinite(h) ||
+    !Number.isFinite(m) ||
+    h < 0 ||
+    h > 23 ||
+    m < 0 ||
+    m > 59
+  ) {
     throw new ValidationError(`Invalid HH:MM value: ${hhmm}`);
   }
   return h * 60 + m;
@@ -18,7 +25,7 @@ export function assertValidTimeZone(timeZone: string): void {
 
 export function getZonedDayAndMinutes(
   date: Date,
-  timeZone: string
+  timeZone: string,
 ): { dayOfWeek: number; minutes: number } {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
@@ -56,10 +63,14 @@ export function getZonedDayAndMinutes(
 }
 
 export function assertWithinAvailabilityForTimezone(
-  availability: Array<{ dayOfWeek: number; startTime: string; endTime: string }>,
+  availability: Array<{
+    dayOfWeek: number;
+    startTime: string;
+    endTime: string;
+  }>,
   start: Date,
   end: Date,
-  timeZone: string
+  timeZone: string,
 ): void {
   assertValidTimeZone(timeZone);
   const startLocal = getZonedDayAndMinutes(start, timeZone);
@@ -67,7 +78,9 @@ export function assertWithinAvailabilityForTimezone(
 
   // Current availability model is single-day HH:MM ranges, so cross-day local windows are invalid.
   if (startLocal.dayOfWeek !== endLocal.dayOfWeek) {
-    throw new ValidationError("Requested time crosses local-day boundary in tutor timezone");
+    throw new ValidationError(
+      "Requested time crosses local-day boundary in tutor timezone",
+    );
   }
 
   const ok = availability.some((slot) => {

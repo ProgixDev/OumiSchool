@@ -25,17 +25,20 @@ export function findSessionById(id: string, db: DbClient = prisma) {
   return db.session.findUnique({ where: { id }, include: sessionInclude });
 }
 
-export function listSessionsByRole(input: { role: string; userId: string }, db: DbClient = prisma) {
+export function listSessionsByRole(
+  input: { role: string; userId: string },
+  db: DbClient = prisma,
+) {
   const where: Prisma.SessionWhereInput =
     input.role === "ADMIN"
       ? {}
       : input.role === "PARENT"
-      ? { parent: { userId: input.userId } }
-      : input.role === "TUTOR"
-      ? { tutor: { userId: input.userId } }
-      : input.role === "CHILD"
-      ? { child: { userId: input.userId } }
-      : { id: "__none__" };
+        ? { parent: { userId: input.userId } }
+        : input.role === "TUTOR"
+          ? { tutor: { userId: input.userId } }
+          : input.role === "CHILD"
+            ? { child: { userId: input.userId } }
+            : { id: "__none__" };
 
   return db.session.findMany({
     where,
@@ -49,7 +52,7 @@ export function findOverlappingSessions(
   startTime: Date,
   endTime: Date,
   excludeId?: string,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.session.findMany({
     where: {
@@ -64,7 +67,7 @@ export function findOverlappingSessions(
 
 export function createSession(
   data: Prisma.SessionUncheckedCreateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.session.create({ data, include: sessionInclude });
 }
@@ -72,7 +75,7 @@ export function createSession(
 export function updateSessionById(
   id: string,
   data: Prisma.SessionUpdateInput,
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.session.update({ where: { id }, data, include: sessionInclude });
 }

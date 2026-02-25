@@ -13,7 +13,7 @@ export function createNotification(
     type: string;
     payload: Prisma.InputJsonObject;
   },
-  db: DbClient = prisma
+  db: DbClient = prisma,
 ) {
   return db.notification.create({ data, include: notificationInclude });
 }
@@ -27,13 +27,23 @@ export function findByUserId(userId: string, db: DbClient = prisma) {
 }
 
 export function findById(id: string, db: DbClient = prisma) {
-  return db.notification.findUnique({ where: { id }, include: notificationInclude });
+  return db.notification.findUnique({
+    where: { id },
+    include: notificationInclude,
+  });
 }
 
 export function markAsRead(id: string, db: DbClient = prisma) {
-  return db.notification.update({ where: { id }, data: { read: true }, include: notificationInclude });
+  return db.notification.update({
+    where: { id },
+    data: { read: true },
+    include: notificationInclude,
+  });
 }
 
 export function markAllAsReadForUser(userId: string, db: DbClient = prisma) {
-  return db.notification.updateMany({ where: { userId, read: false }, data: { read: true } });
+  return db.notification.updateMany({
+    where: { userId, read: false },
+    data: { read: true },
+  });
 }

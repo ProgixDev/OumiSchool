@@ -1,26 +1,35 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
-const ResourceTypeSchema = z.enum(["document", "video", "audio", "image", "other"]);
+const ResourceTypeSchema = z.enum([
+  "document",
+  "video",
+  "audio",
+  "image",
+  "other",
+]);
 const ResourceStatusSchema = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]);
 
-const TagsSchema = z.preprocess((value) => {
-  if (Array.isArray(value)) return value;
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    if (!trimmed) return [];
-    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-      try {
-        const parsed = JSON.parse(trimmed);
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
+const TagsSchema = z.preprocess(
+  (value) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (!trimmed) return [];
+      if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
       }
+      return trimmed.split(",").map((tag) => tag.trim());
     }
-    return trimmed.split(",").map((tag) => tag.trim());
-  }
-  return [];
-}, z.array(z.string().trim().min(1).max(32)).max(15).default([]));
+    return [];
+  },
+  z.array(z.string().trim().min(1).max(32)).max(15).default([]),
+);
 
 const FileUrlSchema = z
   .string()
@@ -28,7 +37,8 @@ const FileUrlSchema = z
   .min(1)
   .refine(
     (value) =>
-      value.startsWith("/uploads/") || z.string().url().safeParse(value).success,
+      value.startsWith("/uploads/") ||
+      z.string().url().safeParse(value).success,
     "fileUrl must be an absolute URL or an /uploads path",
   );
 
@@ -66,7 +76,9 @@ export const UploadResourceMultipartSchema = z.object({
 
 export type UploadResourceInput = z.infer<typeof UploadResourceSchema>;
 export type UpdateResourceInput = z.infer<typeof UpdateResourceSchema>;
-export type UploadResourceMultipartInput = z.infer<typeof UploadResourceMultipartSchema>;
+export type UploadResourceMultipartInput = z.infer<
+  typeof UploadResourceMultipartSchema
+>;
 
 export type ResourceRecord = Prisma.ResourceGetPayload<{
   include: {

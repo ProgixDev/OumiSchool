@@ -1,6 +1,16 @@
 import bcrypt from "bcryptjs";
-import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors/AppError";
-import { AccountStatus, NotificationType, ResourceStatus, TutorApprovalStatus, UserRole } from "../../shared/constants/enums";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "../../shared/errors/AppError";
+import {
+  AccountStatus,
+  NotificationType,
+  ResourceStatus,
+  TutorApprovalStatus,
+  UserRole,
+} from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./admin.repo";
 import * as notificationService from "../notifications/notifications.service";
@@ -8,7 +18,7 @@ import * as notificationService from "../notifications/notifications.service";
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function derivePaymentStatus(
-  invoices: Array<{ paid: boolean; createdAt: Date }>
+  invoices: Array<{ paid: boolean; createdAt: Date }>,
 ): "paid" | "pending" | "overdue" | "unpaid" {
   if (invoices.length === 0) return "unpaid";
   const latest = invoices[0];
@@ -37,25 +47,24 @@ export async function getOverviewMetrics() {
     recentActivity,
     upcomingClasses,
     satisfactionRate,
-  ] =
-    await Promise.all([
-      repo.countUsers(),
-      repo.countAllTutors(),
-      repo.countTutors(),
-      repo.countPendingTutors(),
-      repo.countActiveParents(),
-      repo.countStudents(),
-      repo.countResources(),
-      repo.countActiveSubscriptions(),
-      repo.countSessions(),
-      repo.countSessionsToday(),
-      repo.getClassesScheduledPerDay(7),
-      repo.countActiveSessions(),
-      repo.aggregateRevenueSummary(),
-      repo.findRecentActivity(8),
-      repo.findUpcomingClasses(5),
-      repo.computePlatformSatisfactionRate(),
-    ]);
+  ] = await Promise.all([
+    repo.countUsers(),
+    repo.countAllTutors(),
+    repo.countTutors(),
+    repo.countPendingTutors(),
+    repo.countActiveParents(),
+    repo.countStudents(),
+    repo.countResources(),
+    repo.countActiveSubscriptions(),
+    repo.countSessions(),
+    repo.countSessionsToday(),
+    repo.getClassesScheduledPerDay(7),
+    repo.countActiveSessions(),
+    repo.aggregateRevenueSummary(),
+    repo.findRecentActivity(8),
+    repo.findUpcomingClasses(5),
+    repo.computePlatformSatisfactionRate(),
+  ]);
 
   return {
     users,
@@ -112,26 +121,32 @@ export async function updateTutorStatus(id: string, status: string) {
 }
 
 export async function approveTutor(id: string) {
-  const tutor = await repo.updateTutorApproval(id, TutorApprovalStatus.APPROVED);
+  const tutor = await repo.updateTutorApproval(
+    id,
+    TutorApprovalStatus.APPROVED,
+  );
   if (!tutor) throw new NotFoundError("Tutor not found");
 
   void notificationService.createNotification(
     tutor.userId,
     NotificationType.TUTOR_APPROVED,
-    { tutorId: id }
+    { tutorId: id },
   );
 
   return tutor;
 }
 
 export async function rejectTutor(id: string) {
-  const tutor = await repo.updateTutorApproval(id, TutorApprovalStatus.REJECTED);
+  const tutor = await repo.updateTutorApproval(
+    id,
+    TutorApprovalStatus.REJECTED,
+  );
   if (!tutor) throw new NotFoundError("Tutor not found");
 
   void notificationService.createNotification(
     tutor.userId,
     NotificationType.TUTOR_REJECTED,
-    { tutorId: id }
+    { tutorId: id },
   );
 
   return tutor;
@@ -143,7 +158,9 @@ export async function deactivateTutor(id: string) {
 
 // ─── Parents ──────────────────────────────────────────────────────────────────
 
-function computeTotalPayments(invoices: Array<{ paid: boolean; payment?: { amount: number } | null }>): number {
+function computeTotalPayments(
+  invoices: Array<{ paid: boolean; payment?: { amount: number } | null }>,
+): number {
   return invoices
     .filter((inv) => inv.paid && inv.payment)
     .reduce((sum, inv) => sum + (inv.payment?.amount ?? 0), 0);
@@ -213,7 +230,8 @@ export async function getStudentDetail(id: string) {
 export async function deactivateStudent(id: string) {
   const student = await repo.findStudentById(id);
   if (!student) throw new NotFoundError("Student not found");
-  if (student.deletedAt) throw new ValidationError("Student is already deactivated");
+  if (student.deletedAt)
+    throw new ValidationError("Student is already deactivated");
   return repo.deactivateStudent(id);
 }
 
@@ -223,8 +241,15 @@ export async function reactivateStudent(id: string) {
   return repo.reactivateStudent(id);
 }
 
-export async function createAdminStudent(data: { parentId: string; name: string; grade: string; dateOfBirth?: string }) {
-  const parent = await prisma.parent.findUnique({ where: { id: data.parentId } });
+export async function createAdminStudent(data: {
+  parentId: string;
+  name: string;
+  grade: string;
+  dateOfBirth?: string;
+}) {
+  const parent = await prisma.parent.findUnique({
+    where: { id: data.parentId },
+  });
   if (!parent) throw new NotFoundError("Parent not found");
   const dateOfBirth = data.dateOfBirth
     ? new Date(data.dateOfBirth)
@@ -248,15 +273,26 @@ export async function createAdminTutor(data: {
   experience?: string;
   password?: string;
 }) {
-  const existing = await prisma.user.findUnique({ where: { email: data.email } });
+  const existing = await prisma.user.findUnique({
+    where: { email: data.email },
+  });
   if (existing) throw new ConflictError("Email is already registered");
 
   const rawPassword = data.password ?? "ChangeMe123!";
-  const passwordHash = await bcrypt.hash(rawPassword, Number(process.env.BCRYPT_ROUNDS ?? 12));
+  const passwordHash = await bcrypt.hash(
+    rawPassword,
+    Number(process.env.BCRYPT_ROUNDS ?? 12),
+  );
 
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.create({
-      data: { email: data.email, passwordHash, role: UserRole.TUTOR, status: AccountStatus.ACTIVE, emailVerified: true },
+      data: {
+        email: data.email,
+        passwordHash,
+        role: UserRole.TUTOR,
+        status: AccountStatus.ACTIVE,
+        emailVerified: true,
+      },
     });
     const tutor = await tx.tutor.create({
       data: {
@@ -278,18 +314,34 @@ export async function createAdminParent(data: {
   phone?: string;
   password?: string;
 }) {
-  const existing = await prisma.user.findUnique({ where: { email: data.email } });
+  const existing = await prisma.user.findUnique({
+    where: { email: data.email },
+  });
   if (existing) throw new ConflictError("Email is already registered");
 
   const rawPassword = data.password ?? "ChangeMe123!";
-  const passwordHash = await bcrypt.hash(rawPassword, Number(process.env.BCRYPT_ROUNDS ?? 12));
+  const passwordHash = await bcrypt.hash(
+    rawPassword,
+    Number(process.env.BCRYPT_ROUNDS ?? 12),
+  );
 
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.create({
-      data: { email: data.email, passwordHash, role: UserRole.PARENT, status: AccountStatus.ACTIVE, emailVerified: true },
+      data: {
+        email: data.email,
+        passwordHash,
+        role: UserRole.PARENT,
+        status: AccountStatus.ACTIVE,
+        emailVerified: true,
+      },
     });
     const parent = await tx.parent.create({
-      data: { userId: user.id, firstName: data.firstName, lastName: data.lastName, notes: null },
+      data: {
+        userId: user.id,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        notes: null,
+      },
       include: { user: true },
     });
     return parent;

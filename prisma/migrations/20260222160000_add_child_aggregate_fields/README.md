@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260222160000_add_child_aggregate_fields`
 - Path: `prisma/migrations/20260222160000_add_child_aggregate_fields/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 1
-

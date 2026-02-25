@@ -16,22 +16,81 @@ import {
 
 const router = Router();
 
-router.get("/", validate(ListTutorsQuerySchema, "query"), asyncHandler(controller.listTutors));
-router.get("/:id([0-9a-fA-F-]{36})/availability", asyncHandler(controller.getTutorAvailability));
-router.get("/:id([0-9a-fA-F-]{36})/availability/weekly", validate(WeeklyAvailabilityQuerySchema, "query"), asyncHandler(controller.getTutorAvailabilityWeekly));
-router.get("/:id([0-9a-fA-F-]{36})/availability/monthly", validate(MonthlyAvailabilityQuerySchema, "query"), asyncHandler(controller.getTutorAvailabilityMonthly));
-router.get("/:id([0-9a-fA-F-]{36})/lessons", asyncHandler(lessonsController.getTutorLessonsGrouped));
+router.get(
+  "/",
+  validate(ListTutorsQuerySchema, "query"),
+  asyncHandler(controller.listTutors),
+);
+router.get(
+  "/:id([0-9a-fA-F-]{36})/availability",
+  asyncHandler(controller.getTutorAvailability),
+);
+router.get(
+  "/:id([0-9a-fA-F-]{36})/availability/weekly",
+  validate(WeeklyAvailabilityQuerySchema, "query"),
+  asyncHandler(controller.getTutorAvailabilityWeekly),
+);
+router.get(
+  "/:id([0-9a-fA-F-]{36})/availability/monthly",
+  validate(MonthlyAvailabilityQuerySchema, "query"),
+  asyncHandler(controller.getTutorAvailabilityMonthly),
+);
+router.get(
+  "/:id([0-9a-fA-F-]{36})/lessons",
+  asyncHandler(lessonsController.getTutorLessonsGrouped),
+);
 router.get("/:id([0-9a-fA-F-]{36})", asyncHandler(controller.getTutor));
 
 router.use(authenticate);
-router.get("/me/students", requireRole(UserRole.TUTOR), asyncHandler(controller.listMyStudents));
-router.get("/me/sessions", requireRole(UserRole.TUTOR), asyncHandler(controller.listMySessions));
-router.get("/me/earnings", requireRole(UserRole.TUTOR), asyncHandler(controller.getEarnings));
-router.put("/me", requireRole(UserRole.TUTOR), validate(UpdateTutorProfileSchema), asyncHandler(controller.updateMe));
-router.post("/me/availability", requireRole(UserRole.TUTOR), validate(AvailabilitySlotSchema), asyncHandler(controller.addAvailability));
-router.put("/me/availability/:id", requireRole(UserRole.TUTOR), validate(AvailabilitySlotSchema), asyncHandler(controller.updateAvailability));
-router.delete("/me/availability/:id", requireRole(UserRole.TUTOR), asyncHandler(controller.removeAvailability));
-router.get("/me/availability/weekly", requireRole(UserRole.TUTOR), validate(WeeklyAvailabilityQuerySchema, "query"), asyncHandler(controller.getMyAvailabilityWeekly));
-router.get("/me/availability/monthly", requireRole(UserRole.TUTOR), validate(MonthlyAvailabilityQuerySchema, "query"), asyncHandler(controller.getMyAvailabilityMonthly));
+router.get(
+  "/me/students",
+  requireRole(UserRole.TUTOR),
+  asyncHandler(controller.listMyStudents),
+);
+router.get(
+  "/me/sessions",
+  requireRole(UserRole.TUTOR),
+  asyncHandler(controller.listMySessions),
+);
+router.get(
+  "/me/earnings",
+  requireRole(UserRole.TUTOR),
+  asyncHandler(controller.getEarnings),
+);
+router.put(
+  "/me",
+  requireRole(UserRole.TUTOR),
+  validate(UpdateTutorProfileSchema),
+  asyncHandler(controller.updateMe),
+);
+router.post(
+  "/me/availability",
+  requireRole(UserRole.TUTOR),
+  validate(AvailabilitySlotSchema),
+  asyncHandler(controller.addAvailability),
+);
+router.put(
+  "/me/availability/:id",
+  requireRole(UserRole.TUTOR),
+  validate(AvailabilitySlotSchema),
+  asyncHandler(controller.updateAvailability),
+);
+router.delete(
+  "/me/availability/:id",
+  requireRole(UserRole.TUTOR),
+  asyncHandler(controller.removeAvailability),
+);
+router.get(
+  "/me/availability/weekly",
+  requireRole(UserRole.TUTOR),
+  validate(WeeklyAvailabilityQuerySchema, "query"),
+  asyncHandler(controller.getMyAvailabilityWeekly),
+);
+router.get(
+  "/me/availability/monthly",
+  requireRole(UserRole.TUTOR),
+  validate(MonthlyAvailabilityQuerySchema, "query"),
+  asyncHandler(controller.getMyAvailabilityMonthly),
+);
 
 export default router;

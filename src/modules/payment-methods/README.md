@@ -44,4 +44,3 @@ Directory: `src/modules/payment-methods`
 ## Validation Schemas
 
 - `CreatePaymentMethodSchema`: type, last4, expiryDate, isDefault
-

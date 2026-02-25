@@ -89,4 +89,3 @@ Directory: `src/modules/resources`
 
 - `UploadResourceMultipartSchema`: title, subject, type, description, tags, status
 - `UploadResourceSchema`: title, subject, type, fileUrl, fileSize, description, tags, status, isPaid, price
-

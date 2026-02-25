@@ -29,4 +29,3 @@ Directory: `src/modules`
 ## Implementation Summary
 
 - No direct TypeScript/SQL implementation files in this directory.
-

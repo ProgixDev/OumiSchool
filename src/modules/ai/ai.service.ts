@@ -11,7 +11,11 @@ const ROLE_CONFIGS: Record<string, AIRoleConfig> = {
       "Tu es un assistant pédagogique bienveillant et encourageant pour des élèves. Tu expliques les concepts de manière claire et adaptée à l'âge. Tu réponds toujours en français. Tu aides avec les devoirs, expliques les leçons et réponds aux questions sur toutes les matières scolaires. Tu es patient, positif et motivant.",
     quickPrompts: [
       { id: "fractions", text: "Explique les fractions", icon: "calculator" },
-      { id: "conjugation", text: "Aide avec la conjugaison", icon: "file-text" },
+      {
+        id: "conjugation",
+        text: "Aide avec la conjugaison",
+        icon: "file-text",
+      },
       { id: "science", text: "Question de sciences", icon: "flask" },
       { id: "homework", text: "Aide aux devoirs", icon: "book-open" },
     ],
@@ -31,10 +35,34 @@ const ROLE_CONFIGS: Record<string, AIRoleConfig> = {
     systemPrompt:
       "Tu es un assistant pour parents sur une plateforme éducative. Tu aides les parents à comprendre les performances de leurs enfants, à identifier les forces et faiblesses, et à formuler des recommandations d'amélioration. Tu réponds toujours en français. Tu es professionnel, rassurant et constructif. Quand un contexte enfant est fourni, base tes réponses sur ces données concrètes.",
     quickPrompts: [
-      { id: "performance", text: "Voir les performances", icon: "chart-line", requiresContext: true, contextType: "child" },
-      { id: "weaknesses", text: "Identifier les difficultés", icon: "alert-circle", requiresContext: true, contextType: "child" },
-      { id: "recommendations", text: "Recommandations personnalisées", icon: "lightbulb", requiresContext: true, contextType: "child" },
-      { id: "progress", text: "Évolution mensuelle", icon: "trending-up", requiresContext: true, contextType: "child" },
+      {
+        id: "performance",
+        text: "Voir les performances",
+        icon: "chart-line",
+        requiresContext: true,
+        contextType: "child",
+      },
+      {
+        id: "weaknesses",
+        text: "Identifier les difficultés",
+        icon: "alert-circle",
+        requiresContext: true,
+        contextType: "child",
+      },
+      {
+        id: "recommendations",
+        text: "Recommandations personnalisées",
+        icon: "lightbulb",
+        requiresContext: true,
+        contextType: "child",
+      },
+      {
+        id: "progress",
+        text: "Évolution mensuelle",
+        icon: "trending-up",
+        requiresContext: true,
+        contextType: "child",
+      },
     ],
     capabilities: {
       canAccessChildData: true,
@@ -79,7 +107,7 @@ export function getRoleConfig(role: string): AIRoleConfig {
 async function callLLM(
   systemPrompt: string,
   conversationHistory: Array<{ role: "user" | "assistant"; content: string }>,
-  _context?: AIChatInput["context"]
+  _context?: AIChatInput["context"],
 ): Promise<string> {
   // TODO: swap this stub for a real API call, e.g.:
   //   const Anthropic = require("@anthropic-ai/sdk");
@@ -93,7 +121,9 @@ async function callLLM(
   //   return response.content[0].type === "text" ? response.content[0].text : "";
 
   void systemPrompt;
-  const lastUserMessage = [...conversationHistory].reverse().find((m) => m.role === "user");
+  const lastUserMessage = [...conversationHistory]
+    .reverse()
+    .find((m) => m.role === "user");
   const userText = lastUserMessage?.content ?? "";
 
   // Simple keyword-based stub responses in French
@@ -125,8 +155,10 @@ export async function chat(input: AIChatInput): Promise<string> {
   if (input.context?.childData) {
     const c = input.context.childData as Record<string, unknown>;
     systemPrompt += `\n\nContexte enfant actuel: nom=${c["name"]}, niveau=${c["grade"]}, progression=${c["progress"]}%.`;
-    if (c["strengths"]) systemPrompt += ` Points forts: ${JSON.stringify(c["strengths"])}.`;
-    if (c["weaknesses"]) systemPrompt += ` Difficultés: ${JSON.stringify(c["weaknesses"])}.`;
+    if (c["strengths"])
+      systemPrompt += ` Points forts: ${JSON.stringify(c["strengths"])}.`;
+    if (c["weaknesses"])
+      systemPrompt += ` Difficultés: ${JSON.stringify(c["weaknesses"])}.`;
   }
 
   // Map message history to LLM format (user/assistant alternation)

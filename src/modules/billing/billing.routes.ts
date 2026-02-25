@@ -9,7 +9,11 @@ import { CheckoutSchema } from "./billing.types";
 
 const router = Router();
 router.use(authenticate, requireRole(UserRole.PARENT));
-router.post("/checkout", validate(CheckoutSchema), asyncHandler(controller.checkout));
+router.post(
+  "/checkout",
+  validate(CheckoutSchema),
+  asyncHandler(controller.checkout),
+);
 router.get("/me", asyncHandler(controller.listPayments));
 
 export default router;

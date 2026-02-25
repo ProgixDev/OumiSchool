@@ -13,4 +13,3 @@ Directory: `prisma/migrations/20260222232258_add_change_password_support`
 - Path: `prisma/migrations/20260222232258_add_change_password_support/migration.sql`
 - Exported functions/constants: none parsed
 - SQL DDL statement count (approx): 5
-

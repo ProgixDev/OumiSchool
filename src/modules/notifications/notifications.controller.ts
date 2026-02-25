@@ -2,7 +2,10 @@ import { Request, Response } from "express";
 import * as service from "./notifications.service";
 import { sendSuccess } from "../../shared/utils/response";
 
-export async function listNotifications(req: Request, res: Response): Promise<void> {
+export async function listNotifications(
+  req: Request,
+  res: Response,
+): Promise<void> {
   sendSuccess(res, await service.listNotifications(req.user!.userId));
 }
 export async function markRead(req: Request, res: Response): Promise<void> {

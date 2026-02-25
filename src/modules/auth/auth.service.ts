@@ -22,11 +22,17 @@ import {
 // Token reuse tracked in DB (PasswordResetToken table) instead of in-memory Sets
 // so it survives server restarts and works across multiple instances.
 async function isTokenUsed(token: string): Promise<boolean> {
-  const record = await prisma.passwordResetToken.findUnique({ where: { token } });
+  const record = await prisma.passwordResetToken.findUnique({
+    where: { token },
+  });
   return record?.usedAt !== null && record?.usedAt !== undefined;
 }
 
-async function markTokenUsed(userId: string, token: string, expiresAt: Date): Promise<void> {
+async function markTokenUsed(
+  userId: string,
+  token: string,
+  expiresAt: Date,
+): Promise<void> {
   await prisma.passwordResetToken.upsert({
     where: { token },
     create: { userId, token, expiresAt, usedAt: new Date() },
@@ -35,18 +41,28 @@ async function markTokenUsed(userId: string, token: string, expiresAt: Date): Pr
 }
 
 function signAccessToken(payload: { userId: string; role: string }): string {
-  return jwt.sign(payload, process.env.JWT_SECRET as string, {
-    expiresIn: process.env.JWT_EXPIRES_IN ?? "15m",
-  } as jwt.SignOptions);
+  return jwt.sign(
+    payload,
+    process.env.JWT_SECRET as string,
+    {
+      expiresIn: process.env.JWT_EXPIRES_IN ?? "15m",
+    } as jwt.SignOptions,
+  );
 }
 
 function signRefreshToken(payload: { userId: string; role: string }): string {
-  return jwt.sign(payload, process.env.JWT_REFRESH_SECRET as string, {
-    expiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? "7d",
-  } as jwt.SignOptions);
+  return jwt.sign(
+    payload,
+    process.env.JWT_REFRESH_SECRET as string,
+    {
+      expiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? "7d",
+    } as jwt.SignOptions,
+  );
 }
 
-function sanitizeUser<T extends { passwordHash: string }>(user: T): Omit<T, "passwordHash"> {
+function sanitizeUser<T extends { passwordHash: string }>(
+  user: T,
+): Omit<T, "passwordHash"> {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { passwordHash, ...safe } = user;
   return safe;
@@ -58,7 +74,11 @@ function ensureAccountActive(status: string): void {
   }
 }
 
-function buildAuthResult(user: Awaited<ReturnType<typeof repo.findUserById>> extends infer U ? NonNullable<U> : never): AuthResult {
+function buildAuthResult(
+  user: Awaited<ReturnType<typeof repo.findUserById>> extends infer U
+    ? NonNullable<U>
+    : never,
+): AuthResult {
   const payload = { userId: user.id, role: user.role };
 
   return {
@@ -98,7 +118,7 @@ function getGoogleConfig() {
 
   if (!clientId || !clientSecret || !callbackUrl) {
     throw new ValidationError(
-      "Google OAuth is not configured. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_OAUTH_CALLBACK_URL"
+      "Google OAuth is not configured. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_OAUTH_CALLBACK_URL",
     );
   }
 
@@ -127,22 +147,33 @@ function isRedirectUriAllowed(redirectUri: string): boolean {
 }
 
 function signGoogleState(payload: GoogleStatePayload): string {
-  return jwt.sign(payload, process.env.JWT_SECRET as string, {
-    expiresIn: "10m",
-  } as jwt.SignOptions);
+  return jwt.sign(
+    payload,
+    process.env.JWT_SECRET as string,
+    {
+      expiresIn: "10m",
+    } as jwt.SignOptions,
+  );
 }
 
 function verifyGoogleState(state: string): GoogleStatePayload {
   try {
-    const payload = jwt.verify(state, process.env.JWT_SECRET as string) as GoogleStatePayload;
-    if (!payload.redirectUri) throw new ValidationError("Invalid Google OAuth state");
+    const payload = jwt.verify(
+      state,
+      process.env.JWT_SECRET as string,
+    ) as GoogleStatePayload;
+    if (!payload.redirectUri)
+      throw new ValidationError("Invalid Google OAuth state");
     return payload;
   } catch {
     throw new UnauthorizedError("Invalid or expired Google OAuth state");
   }
 }
 
-function redirectWithHash(baseUrl: string, params: Record<string, string>): string {
+function redirectWithHash(
+  baseUrl: string,
+  params: Record<string, string>,
+): string {
   const url = new URL(baseUrl);
   url.hash = new URLSearchParams(params).toString();
   return url.toString();
@@ -156,13 +187,19 @@ function httpsJsonRequest<T>(
   return new Promise((resolve, reject) => {
     const req = https.request(requestUrl, options, (res) => {
       const chunks: Buffer[] = [];
-      res.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+      res.on("data", (chunk) =>
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)),
+      );
       res.on("end", () => {
         const raw = Buffer.concat(chunks).toString("utf8");
         const statusCode = res.statusCode ?? 500;
 
         if (!raw) {
-          reject(new UnauthorizedError(`Unexpected empty response (status ${statusCode})`));
+          reject(
+            new UnauthorizedError(
+              `Unexpected empty response (status ${statusCode})`,
+            ),
+          );
           return;
         }
 
@@ -170,7 +207,11 @@ function httpsJsonRequest<T>(
         try {
           json = JSON.parse(raw);
         } catch {
-          reject(new UnauthorizedError(`Invalid JSON response (status ${statusCode})`));
+          reject(
+            new UnauthorizedError(
+              `Invalid JSON response (status ${statusCode})`,
+            ),
+          );
           return;
         }
 
@@ -183,14 +224,18 @@ function httpsJsonRequest<T>(
       });
     });
 
-    req.on("error", () => reject(new UnauthorizedError("Failed to reach Google OAuth services")));
+    req.on("error", () =>
+      reject(new UnauthorizedError("Failed to reach Google OAuth services")),
+    );
 
     if (body) req.write(body);
     req.end();
   });
 }
 
-async function exchangeGoogleCodeForToken(code: string): Promise<GoogleTokenResponse> {
+async function exchangeGoogleCodeForToken(
+  code: string,
+): Promise<GoogleTokenResponse> {
   const { clientId, clientSecret, callbackUrl } = getGoogleConfig();
 
   const body = new URLSearchParams({
@@ -220,7 +265,9 @@ async function exchangeGoogleCodeForToken(code: string): Promise<GoogleTokenResp
   return token;
 }
 
-async function fetchGoogleUserInfo(accessToken: string): Promise<GoogleUserInfo> {
+async function fetchGoogleUserInfo(
+  accessToken: string,
+): Promise<GoogleUserInfo> {
   const profile = await httpsJsonRequest<GoogleUserInfo>(
     "https://openidconnect.googleapis.com/v1/userinfo",
     {
@@ -238,14 +285,19 @@ async function fetchGoogleUserInfo(accessToken: string): Promise<GoogleUserInfo>
   return profile;
 }
 
-async function loginGoogleUserByEmail(email: string, googleEmailVerified: boolean): Promise<AuthResult> {
+async function loginGoogleUserByEmail(
+  email: string,
+  googleEmailVerified: boolean,
+): Promise<AuthResult> {
   if (!googleEmailVerified) {
     throw new ForbiddenError("Google email is not verified");
   }
 
   const user = await repo.findUserByEmailInsensitive(email);
   if (!user) {
-    throw new UnauthorizedError("No account is provisioned for this Google email");
+    throw new UnauthorizedError(
+      "No account is provisioned for this Google email",
+    );
   }
 
   ensureAccountActive(user.status);
@@ -263,7 +315,7 @@ export function getGoogleOAuthStartUrl(redirectUri?: string): string {
 
   if (!resolvedRedirectUri) {
     throw new ValidationError(
-      "Missing redirect URI. Pass redirectUri query param or set GOOGLE_OAUTH_DEFAULT_REDIRECT_URL"
+      "Missing redirect URI. Pass redirectUri query param or set GOOGLE_OAUTH_DEFAULT_REDIRECT_URL",
     );
   }
 
@@ -285,7 +337,10 @@ export function getGoogleOAuthStartUrl(redirectUri?: string): string {
   return authUrl.toString();
 }
 
-export function buildGoogleFailureRedirect(state: string | undefined, message: string): string {
+export function buildGoogleFailureRedirect(
+  state: string | undefined,
+  message: string,
+): string {
   const { defaultRedirectUrl } = getGoogleConfig();
   let redirectUri = defaultRedirectUrl;
 
@@ -316,12 +371,18 @@ export async function loginWithGoogleOAuthCode(
 
   const token = await exchangeGoogleCodeForToken(code);
   const profile = await fetchGoogleUserInfo(token.access_token);
-  const auth = await loginGoogleUserByEmail(profile.email, profile.email_verified);
+  const auth = await loginGoogleUserByEmail(
+    profile.email,
+    profile.email_verified,
+  );
 
   return { redirectUri, auth };
 }
 
-export function buildGoogleSuccessRedirect(redirectUri: string, auth: AuthResult): string {
+export function buildGoogleSuccessRedirect(
+  redirectUri: string,
+  auth: AuthResult,
+): string {
   return redirectWithHash(redirectUri, {
     accessToken: auth.tokens.accessToken,
     refreshToken: auth.tokens.refreshToken,
@@ -338,7 +399,7 @@ export async function registerUser(input: RegisterInput): Promise<AuthResult> {
 
   const passwordHash = await bcrypt.hash(
     input.password,
-    Number(process.env.BCRYPT_ROUNDS ?? 12)
+    Number(process.env.BCRYPT_ROUNDS ?? 12),
   );
 
   const user = await prisma.$transaction(async (tx) => {
@@ -348,11 +409,16 @@ export async function registerUser(input: RegisterInput): Promise<AuthResult> {
         passwordHash,
         role: input.role,
       },
-      tx
+      tx,
     );
 
     if (input.role === UserRole.PARENT) {
-      await repo.createParentProfile(created.id, input.firstName, input.lastName, tx);
+      await repo.createParentProfile(
+        created.id,
+        input.firstName,
+        input.lastName,
+        tx,
+      );
     } else if (input.role === UserRole.TUTOR) {
       await repo.createTutorProfile(created.id, { hourlyRate: 0 }, tx);
     }
@@ -368,7 +434,7 @@ export async function registerUser(input: RegisterInput): Promise<AuthResult> {
   const verificationToken = jwt.sign(
     { userId: user.id, action: "verify-email" },
     process.env.JWT_SECRET as string,
-    { expiresIn: "24h" } as jwt.SignOptions
+    { expiresIn: "24h" } as jwt.SignOptions,
   );
   await sendVerificationEmail(user.email, verificationToken);
 
@@ -452,7 +518,10 @@ export async function requestPasswordReset(email: string): Promise<void> {
   await sendPasswordResetEmail(user.email, code);
 }
 
-async function resetPasswordWithJwtToken(token: string, password: string): Promise<void> {
+async function resetPasswordWithJwtToken(
+  token: string,
+  password: string,
+): Promise<void> {
   if (await isTokenUsed(token)) {
     throw new UnauthorizedError("Reset token has already been used");
   }
@@ -477,12 +546,19 @@ async function resetPasswordWithJwtToken(token: string, password: string): Promi
     throw new NotFoundError("User not found for reset token");
   }
 
-  const passwordHash = await bcrypt.hash(password, Number(process.env.BCRYPT_ROUNDS ?? 12));
+  const passwordHash = await bcrypt.hash(
+    password,
+    Number(process.env.BCRYPT_ROUNDS ?? 12),
+  );
   await repo.updateUserPassword(user.id, passwordHash);
   await markTokenUsed(user.id, token, new Date(payload.exp * 1000));
 }
 
-async function resetPasswordWithOtp(email: string, code: string, password: string): Promise<void> {
+async function resetPasswordWithOtp(
+  email: string,
+  code: string,
+  password: string,
+): Promise<void> {
   const user = await repo.findUserByEmail(email);
   if (!user) {
     throw new NotFoundError("User not found");
@@ -502,7 +578,10 @@ async function resetPasswordWithOtp(email: string, code: string, password: strin
     throw new UnauthorizedError("Invalid or expired reset code");
   }
 
-  const passwordHash = await bcrypt.hash(password, Number(process.env.BCRYPT_ROUNDS ?? 12));
+  const passwordHash = await bcrypt.hash(
+    password,
+    Number(process.env.BCRYPT_ROUNDS ?? 12),
+  );
   await repo.updateUserPassword(user.id, passwordHash);
   await prisma.passwordResetToken.update({
     where: { id: otpRow.id },
@@ -514,7 +593,7 @@ export async function resetPassword(
   password: string,
   token?: string,
   email?: string,
-  code?: string
+  code?: string,
 ): Promise<void> {
   if (token) {
     await resetPasswordWithJwtToken(token, password);
@@ -559,13 +638,21 @@ export async function verifyOtp(email: string, code: string): Promise<void> {
   if (!user) throw new NotFoundError("User not found");
 
   const otp = await prisma.emailOtp.findFirst({
-    where: { userId: user.id, code, usedAt: null, expiresAt: { gt: new Date() } },
+    where: {
+      userId: user.id,
+      code,
+      usedAt: null,
+      expiresAt: { gt: new Date() },
+    },
     orderBy: { createdAt: "desc" },
   });
 
   if (!otp) throw new UnauthorizedError("Invalid or expired OTP code");
 
-  await prisma.emailOtp.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
+  await prisma.emailOtp.update({
+    where: { id: otp.id },
+    data: { usedAt: new Date() },
+  });
   await repo.markUserEmailVerified(user.id);
 }
 

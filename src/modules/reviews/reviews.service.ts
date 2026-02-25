@@ -1,4 +1,9 @@
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors/AppError";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../../shared/errors/AppError";
 import { NotificationType, SessionStatus } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./reviews.repo";
@@ -20,7 +25,8 @@ export async function createReview(userId: string, data: CreateReviewInput) {
   const child = await prisma.child.findFirst({
     where: { id: data.childId, parentId: parent.id, deletedAt: null },
   });
-  if (!child) throw new ForbiddenError("Child not found or not owned by parent");
+  if (!child)
+    throw new ForbiddenError("Child not found or not owned by parent");
 
   // Validate tutor exists and is approved
   const tutor = await prisma.tutor.findUnique({ where: { id: data.tutorId } });
@@ -30,7 +36,9 @@ export async function createReview(userId: string, data: CreateReviewInput) {
 
   // If sessionId provided, validate the session is completed and links this tutor/child
   if (data.sessionId) {
-    const session = await prisma.session.findUnique({ where: { id: data.sessionId } });
+    const session = await prisma.session.findUnique({
+      where: { id: data.sessionId },
+    });
     if (!session) throw new NotFoundError("Session not found");
     if (session.status !== SessionStatus.COMPLETED) {
       throw new ValidationError("Can only review a completed session");
@@ -40,7 +48,8 @@ export async function createReview(userId: string, data: CreateReviewInput) {
     }
     // Prevent duplicate review for same session
     const existing = await repo.findBySession(data.sessionId);
-    if (existing) throw new ConflictError("This session has already been reviewed");
+    if (existing)
+      throw new ConflictError("This session has already been reviewed");
   }
 
   const review = await prisma.$transaction(async (tx) => {
@@ -53,7 +62,7 @@ export async function createReview(userId: string, data: CreateReviewInput) {
         rating: data.rating,
         comment: data.comment,
       },
-      tx
+      tx,
     );
 
     // Recompute tutor rating
@@ -68,7 +77,7 @@ export async function createReview(userId: string, data: CreateReviewInput) {
   void notificationService.createNotification(
     tutor.userId,
     NotificationType.REVIEW_RECEIVED,
-    { reviewId: review.id, tutorId: tutor.id, rating: data.rating }
+    { reviewId: review.id, tutorId: tutor.id, rating: data.rating },
   );
 
   return review;

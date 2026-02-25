@@ -14,7 +14,8 @@ export async function getSubject(id: string) {
 
 export async function createSubject(data: CreateSubjectInput) {
   const existing = await repo.findByName(data.name);
-  if (existing) throw new ConflictError(`Subject "${data.name}" already exists`);
+  if (existing)
+    throw new ConflictError(`Subject "${data.name}" already exists`);
   return repo.createSubject(data);
 }
 
@@ -24,7 +25,8 @@ export async function updateSubject(id: string, data: UpdateSubjectInput) {
 
   if (data.name && data.name !== subject.name) {
     const conflict = await repo.findByName(data.name);
-    if (conflict) throw new ConflictError(`Subject "${data.name}" already exists`);
+    if (conflict)
+      throw new ConflictError(`Subject "${data.name}" already exists`);
   }
 
   return repo.updateSubject(id, data);

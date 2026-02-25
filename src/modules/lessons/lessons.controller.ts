@@ -1,11 +1,18 @@
 import { Request, Response } from "express";
 import * as service from "./lessons.service";
-import { sendSuccess, sendCreated, sendNoContent } from "../../shared/utils/response";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNoContent,
+} from "../../shared/utils/response";
 
 // ─── Series ──────────────────────────────────────────────────────────────────
 
 export async function listSeries(req: Request, res: Response): Promise<void> {
-  sendSuccess(res, await service.listSeries(req.query as Record<string, string>));
+  sendSuccess(
+    res,
+    await service.listSeries(req.query as Record<string, string>),
+  );
 }
 
 export async function getSeries(req: Request, res: Response): Promise<void> {
@@ -17,7 +24,15 @@ export async function createSeries(req: Request, res: Response): Promise<void> {
 }
 
 export async function updateSeries(req: Request, res: Response): Promise<void> {
-  sendSuccess(res, await service.updateSeries(req.user!.userId, req.user!.role, req.params.id, req.body));
+  sendSuccess(
+    res,
+    await service.updateSeries(
+      req.user!.userId,
+      req.user!.role,
+      req.params.id,
+      req.body,
+    ),
+  );
 }
 
 export async function deleteSeries(req: Request, res: Response): Promise<void> {
@@ -28,7 +43,10 @@ export async function deleteSeries(req: Request, res: Response): Promise<void> {
 // ─── Lessons ─────────────────────────────────────────────────────────────────
 
 export async function listLessons(req: Request, res: Response): Promise<void> {
-  sendSuccess(res, await service.listLessons(req.query as Record<string, string>));
+  sendSuccess(
+    res,
+    await service.listLessons(req.query as Record<string, string>),
+  );
 }
 
 export async function getLesson(req: Request, res: Response): Promise<void> {
@@ -40,7 +58,15 @@ export async function createLesson(req: Request, res: Response): Promise<void> {
 }
 
 export async function updateLesson(req: Request, res: Response): Promise<void> {
-  sendSuccess(res, await service.updateLesson(req.user!.userId, req.user!.role, req.params.id, req.body));
+  sendSuccess(
+    res,
+    await service.updateLesson(
+      req.user!.userId,
+      req.user!.role,
+      req.params.id,
+      req.body,
+    ),
+  );
 }
 
 export async function deleteLesson(req: Request, res: Response): Promise<void> {
@@ -50,6 +76,9 @@ export async function deleteLesson(req: Request, res: Response): Promise<void> {
 
 // ─── Tutor grouped view ───────────────────────────────────────────────────────
 
-export async function getTutorLessonsGrouped(req: Request, res: Response): Promise<void> {
+export async function getTutorLessonsGrouped(
+  req: Request,
+  res: Response,
+): Promise<void> {
   sendSuccess(res, await service.getTutorLessonsGrouped(req.params.tutorId));
 }

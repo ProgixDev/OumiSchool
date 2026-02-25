@@ -12,4 +12,3 @@ Directory: `src/shared/errors`
 
 - Path: `src/shared/errors/AppError.ts`
 - Exported functions/constants: none parsed
-

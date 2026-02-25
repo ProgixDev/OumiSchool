@@ -12,7 +12,11 @@ const router = Router();
 router.get("/plans", asyncHandler(controller.listPlans));
 
 router.use(authenticate, requireRole(UserRole.PARENT));
-router.post("/", validate(CreateSubscriptionSchema), asyncHandler(controller.createSubscription));
+router.post(
+  "/",
+  validate(CreateSubscriptionSchema),
+  asyncHandler(controller.createSubscription),
+);
 router.get("/me", asyncHandler(controller.getMySubscription));
 router.post("/cancel", asyncHandler(controller.cancelSubscription));
 router.get("/invoices/me", asyncHandler(controller.listInvoices));

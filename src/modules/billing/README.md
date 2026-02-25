@@ -39,4 +39,3 @@ Directory: `src/modules/billing`
 ## Validation Schemas
 
 - `CheckoutSchema`: invoiceId, method, reference
-

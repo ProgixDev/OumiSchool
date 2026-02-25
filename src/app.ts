@@ -15,7 +15,10 @@ import sessionsRouter from "./modules/sessions/sessions.routes";
 import subscriptionsRouter from "./modules/subscriptions/subscriptions.routes";
 import billingRouter from "./modules/billing/billing.routes";
 import revenueRouter from "./modules/revenue/revenue.routes";
-import { conversationsRouter, messagesRouter } from "./modules/messaging/messaging.routes";
+import {
+  conversationsRouter,
+  messagesRouter,
+} from "./modules/messaging/messaging.routes";
 import resourcesRouter from "./modules/resources/resources.routes";
 import notificationsRouter from "./modules/notifications/notifications.routes";
 import adminRouter from "./modules/admin/admin.routes";
@@ -26,7 +29,10 @@ import reviewsRouter from "./modules/reviews/reviews.routes";
 import calendarRouter from "./modules/calendar/calendar.routes";
 import paymentMethodsRouter from "./modules/payment-methods/payment-methods.routes";
 import aiRouter from "./modules/ai/ai.routes";
-import { paymentsRouter, webhookRouter } from "./modules/payments/payments.routes";
+import {
+  paymentsRouter,
+  webhookRouter,
+} from "./modules/payments/payments.routes";
 import { authenticate } from "./middleware/auth.middleware";
 
 const app = express();
@@ -35,9 +41,12 @@ const app = express();
 app.use(helmet());
 app.use(
   cors({
-    origin: process.env.ALLOWED_ORIGINS?.split(",") ?? "*",
+    origin:
+      process.env.NODE_ENV === "development"
+        ? (process.env.ALLOWED_ORIGINS?.split(",") ?? "*")
+        : "*",
     credentials: true,
-  })
+  }),
 );
 app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 
@@ -45,7 +54,7 @@ app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 app.use(
   "/payments/webhook/stripe",
   express.raw({ type: "application/json" }),
-  webhookRouter
+  webhookRouter,
 );
 
 app.use(express.json());
@@ -55,28 +64,33 @@ app.use(express.urlencoded({ extended: true }));
 // Paid resources are blocked from direct /uploads access; use /resources/:id/download-secure instead
 import { prisma as _prisma } from "./shared/db/prisma";
 
-app.use("/uploads", async (req, res, next) => {
-  const filename = req.path.replace(/^\//, "");
-  if (!filename) return next();
+app.use(
+  "/uploads",
+  async (req, res, next) => {
+    const filename = req.path.replace(/^\//, "");
+    if (!filename) return next();
 
-  const fileUrl = `/uploads/${filename}`;
-  const resource = await _prisma.resource
-    .findFirst({ where: { fileUrl, deletedAt: null } })
-    .catch(() => null);
+    const fileUrl = `/uploads/${filename}`;
+    const resource = await _prisma.resource
+      .findFirst({ where: { fileUrl, deletedAt: null } })
+      .catch(() => null);
 
-  if (resource?.isPaid) {
-    res.status(403).json({
-      success: false,
-      error: {
-        code: "FORBIDDEN",
-        message: "This resource requires purchase. Use /resources/:id/download-secure",
-      },
-    });
-    return;
-  }
+    if (resource?.isPaid) {
+      res.status(403).json({
+        success: false,
+        error: {
+          code: "FORBIDDEN",
+          message:
+            "This resource requires purchase. Use /resources/:id/download-secure",
+        },
+      });
+      return;
+    }
 
-  next();
-}, express.static(path.resolve(process.cwd(), "uploads")));
+    next();
+  },
+  express.static(path.resolve(process.cwd(), "uploads")),
+);
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get("/health", (_req, res) => {

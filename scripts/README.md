@@ -18,4 +18,3 @@ Directory: `scripts`
 
 - Path: `scripts/seed-tutor-availability.ts`
 - Exported functions/constants: none parsed
-
