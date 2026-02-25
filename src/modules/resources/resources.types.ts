@@ -72,6 +72,14 @@ export const UploadResourceMultipartSchema = z.object({
       ResourceStatusSchema,
     )
     .optional(),
+  isPaid: z.preprocess((value) => value === "true", z.boolean()).optional(),
+  price: z.preprocess((value) => {
+    if (typeof value === "string" && value) {
+      const parsed = parseInt(value, 10);
+      return isNaN(parsed) ? undefined : parsed;
+    }
+    return undefined;
+  }, z.number().int().positive().optional()),
 });
 
 export type UploadResourceInput = z.infer<typeof UploadResourceSchema>;
