@@ -90,3 +90,41 @@ export function createPayout(
     include: payoutInclude,
   });
 }
+
+export async function listTutorsWithPendingPayouts(db: DbClient = prisma) {
+  const tutors = await db.tutor.findMany({
+    include: {
+      user: true,
+    },
+  });
+
+  const tutorData = await Promise.all(
+    tutors.map(async (tutor) => {
+      const revenues = await db.revenue.findMany({
+        where: { tutorId: tutor.id },
+        select: { net: true },
+      });
+      const payouts = await db.payout.findMany({
+        where: { tutorId: tutor.id },
+        select: { amount: true, status: true },
+      });
+
+      const totalEarnings = revenues.reduce((sum, r) => sum + r.net, 0);
+      const totalPaid = payouts
+        .filter((p) => p.status === "PAID")
+        .reduce((sum, p) => sum + p.amount, 0);
+      const pendingAmount = totalEarnings - totalPaid;
+
+      return {
+        tutorId: tutor.id,
+        tutorName: tutor.user.email.split("@")[0],
+        email: tutor.user.email,
+        totalEarnings,
+        totalPaid,
+        pendingAmount: Math.max(0, pendingAmount),
+      };
+    }),
+  );
+
+  return tutorData;
+}

@@ -202,3 +202,7 @@ export async function createTutorPayout(
     status: data.status ?? "RECORDED",
   });
 }
+
+export async function listTutorsWithPendingPayouts() {
+  return repo.listTutorsWithPendingPayouts();
+}

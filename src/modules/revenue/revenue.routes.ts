@@ -50,5 +50,10 @@ router.post(
   validate(CreatePayoutSchema),
   asyncHandler(controller.createTutorPayout),
 );
+router.get(
+  "/admin/tutors/pending-payouts",
+  requireRole(UserRole.ADMIN),
+  asyncHandler(controller.listTutorsWithPendingPayouts),
+);
 
 export default router;

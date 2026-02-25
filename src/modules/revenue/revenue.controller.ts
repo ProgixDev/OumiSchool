@@ -46,3 +46,10 @@ export async function createTutorPayout(
 ): Promise<void> {
   sendSuccess(res, await service.createTutorPayout(req.params.id, req.body));
 }
+
+export async function listTutorsWithPendingPayouts(
+  _req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(res, await service.listTutorsWithPendingPayouts());
+}
