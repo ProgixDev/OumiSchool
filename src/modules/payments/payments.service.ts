@@ -213,7 +213,7 @@ export async function createResourceIntent(
 
   if (isPlatformResource) {
     const subscription = await prisma.subscription.findFirst({
-      where: { 
+      where: {
         parentId: parent.id,
         status: SubscriptionStatus.ACTIVE,
         expiresAt: { gt: new Date() },
@@ -222,7 +222,7 @@ export async function createResourceIntent(
     });
     if (subscription?.plan.includesPaidResources) {
       throw new ConflictError(
-        "Votre abonnement inclut déjà l'accès à cette ressource payante"
+        "Votre abonnement inclut déjà l'accès à cette ressource payante",
       );
     }
   }

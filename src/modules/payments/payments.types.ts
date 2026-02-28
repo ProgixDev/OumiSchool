@@ -26,7 +26,7 @@ export type CreateResourceIntentInput = z.infer<
 >;
 
 export const CreateSubscriptionIntentSchema = z.object({
-  planId: z.string().uuid(),
+  planId: z.string(),
 });
 export type CreateSubscriptionIntentInput = z.infer<
   typeof CreateSubscriptionIntentSchema
