@@ -679,8 +679,8 @@ model ResourceEntitlement {
   parent     Parent    @relation(fields: [parentId], references: [id])
   resourceId String
   resource   Resource  @relation(fields: [resourceId], references: [id])
-  orderId    String
-  order      Order     @relation(fields: [orderId], references: [id])
+  orderId    String?
+  order      Order?    @relation(fields: [orderId], references: [id])
   expiresAt  DateTime?
   createdAt  DateTime  @default(now())
 

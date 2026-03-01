@@ -4,7 +4,14 @@ import { prisma } from "../../shared/db/prisma";
 export type DbClient = PrismaClient | Prisma.TransactionClient;
 
 const resourceInclude = {
-  uploader: true,
+  uploader: {
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      status: true,
+    },
+  },
 } satisfies Prisma.ResourceInclude;
 
 export function findPublished(

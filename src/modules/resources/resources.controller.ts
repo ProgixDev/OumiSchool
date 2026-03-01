@@ -19,8 +19,13 @@ export async function listResources(
     string,
     string | undefined
   >;
-  sendSuccess(res, await service.listResources({ uploaderId, subject }));
+  const userId = req.user?.userId;
+  sendSuccess(
+    res,
+    await service.listResources({ uploaderId, subject }, userId),
+  );
 }
+
 export async function getResource(req: Request, res: Response): Promise<void> {
   const userId = req.user?.userId;
   const result = await service.getResourceWithEntitlement(
@@ -29,12 +34,14 @@ export async function getResource(req: Request, res: Response): Promise<void> {
   );
   sendSuccess(res, result);
 }
+
 export async function uploadResource(
   req: Request,
   res: Response,
 ): Promise<void> {
   sendCreated(res, await service.uploadResource(req.user!.userId, req.body));
 }
+
 export async function updateResource(
   req: Request,
   res: Response,
@@ -44,6 +51,7 @@ export async function updateResource(
     await service.updateResource(req.user!.userId, req.params.id, req.body),
   );
 }
+
 export async function deleteResource(
   req: Request,
   res: Response,
@@ -51,17 +59,24 @@ export async function deleteResource(
   await service.archiveResource(req.user!.userId, req.params.id);
   sendNoContent(res);
 }
+
 export async function incrementView(
   req: Request,
   res: Response,
 ): Promise<void> {
   sendSuccess(res, await service.incrementView(req.params.id));
 }
+
 export async function incrementDownload(
   req: Request,
   res: Response,
 ): Promise<void> {
   sendSuccess(res, await service.incrementDownload(req.params.id));
+}
+
+export async function addToLibrary(req: Request, res: Response): Promise<void> {
+  await service.addToLibrary(req.user!.userId, req.params.id);
+  sendSuccess(res, { message: "Ressource ajoutée à votre bibliothèque." });
 }
 
 export async function downloadSecure(
@@ -73,7 +88,6 @@ export async function downloadSecure(
     req.params.id,
   );
 
-  // If filePath is an external URL, redirect instead of streaming
   if (filePath.startsWith("http://") || filePath.startsWith("https://")) {
     res.redirect(filePath);
     return;
@@ -110,7 +124,6 @@ export async function uploadResourceFile(
       throw new ValidationError("Uploaded file is empty");
     }
 
-    // Build a URL callers can fetch: /uploads/<filename>
     const fileUrl = `/uploads/${path.basename(req.file.path)}`;
     const fileSize = String(req.file.size);
 

@@ -90,6 +90,13 @@ export type UploadResourceMultipartInput = z.infer<
 
 export type ResourceRecord = Prisma.ResourceGetPayload<{
   include: {
-    uploader: true;
+    uploader: {
+      select: {
+        id: true;
+        email: true;
+        role: true;
+        status: true;
+      };
+    };
   };
 }>;

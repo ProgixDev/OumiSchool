@@ -1,14 +1,12 @@
-import Expo, { ExpoPushMessage } from "expo-server-sdk";
+import Expo, { ExpoPushMessage, ExpoPushTicket } from "expo-server-sdk";
+import { prisma } from "../db/prisma";
 
-// Singleton Expo client — access token is optional but removes rate-limit on free tier
 const expo = new Expo({
   accessToken: process.env.EXPO_ACCESS_TOKEN ?? undefined,
 });
 
 // ---------------------------------------------------------------------------
-// Content templates
-// Map every NotificationType to a human-readable title + body.
-// Payload fields are used where available for richer messages.
+// Content templates — French
 // ---------------------------------------------------------------------------
 
 export interface PushContent {
@@ -21,107 +19,103 @@ export function getPushContent(
   payload: Record<string, unknown>,
 ): PushContent {
   switch (type) {
-    // Sessions
     case "SESSION_REQUESTED":
       return {
-        title: "New Booking Request",
-        body: "A parent has requested a session with you",
+        title: "Nouvelle demande de séance",
+        body: "Un parent a demandé une séance avec vous",
       };
     case "SESSION_ACCEPTED":
       return {
-        title: "Session Accepted ✓",
-        body: "Your session request has been accepted by the tutor",
+        title: "Séance confirmée ✓",
+        body: "Votre demande de séance a été acceptée par le tuteur",
       };
     case "SESSION_REJECTED":
       return {
-        title: "Session Not Accepted",
-        body: "Your session request was declined by the tutor",
+        title: "Séance non acceptée",
+        body: "Votre demande de séance a été refusée par le tuteur",
       };
     case "SESSION_CANCELLED":
       return {
-        title: "Session Cancelled",
-        body: "A session has been cancelled",
+        title: "Séance annulée",
+        body: "Une séance a été annulée",
       };
     case "SESSION_COMPLETED":
       return {
-        title: "Session Completed",
-        body: "Your session has been marked as complete",
+        title: "Séance terminée",
+        body: "Votre séance a été marquée comme terminée",
       };
     case "SESSION_REMINDER": {
       const minutes =
         typeof payload.minutesBefore === "number" ? payload.minutesBefore : 30;
       return {
-        title: "Session Reminder",
-        body: `Your session starts in ${minutes} minutes`,
+        title: "Rappel de séance",
+        body: `Votre séance commence dans ${minutes} minutes`,
       };
     }
-    // Payments
     case "PAYMENT_RECEIVED":
       return {
-        title: "Payment Confirmed",
-        body: "Your payment was received successfully",
+        title: "Paiement confirmé",
+        body: "Votre paiement a bien été reçu",
       };
     case "PAYMENT_FAILED":
       return {
-        title: "Payment Failed",
-        body: "Your payment could not be processed. Please update your payment method.",
+        title: "Paiement échoué",
+        body: "Votre paiement n'a pas pu être traité. Veuillez mettre à jour votre moyen de paiement.",
       };
     case "ORDER_REFUNDED":
       return {
-        title: "Refund Processed",
-        body: "Your refund has been issued and should appear within 5–10 business days",
+        title: "Remboursement effectué",
+        body: "Votre remboursement a été émis et devrait apparaître sous 5 à 10 jours ouvrés",
       };
-    // Subscriptions
     case "SUBSCRIPTION_EXPIRING":
       return {
-        title: "Subscription Expiring Soon",
-        body: "Your OumiSchool subscription is about to expire. Renew to keep booking sessions.",
+        title: "Abonnement bientôt expiré",
+        body: "Votre abonnement OumiSchool est sur le point d'expirer. Renouvelez-le pour continuer à réserver des séances.",
       };
     case "SUBSCRIPTION_EXPIRED":
       return {
-        title: "Subscription Expired",
-        body: "Your subscription has expired. Renew now to continue booking sessions.",
+        title: "Abonnement expiré",
+        body: "Votre abonnement a expiré. Renouvelez-le pour reprendre vos réservations.",
       };
-    // Messaging
     case "NEW_MESSAGE": {
       const sender =
         typeof payload.senderName === "string" ? payload.senderName : null;
       return {
-        title: sender ? `Message from ${sender}` : "New Message",
+        title: sender ? `Message de ${sender}` : "Nouveau message",
         body:
           typeof payload.preview === "string"
             ? payload.preview
-            : "You have a new message",
+            : "Vous avez reçu un nouveau message",
       };
     }
-    // Reviews
     case "REVIEW_RECEIVED":
       return {
-        title: "New Review",
-        body: "A parent has left you a review",
+        title: "Nouvel avis",
+        body: "Un parent vous a laissé un avis",
       };
-    // Tutor account
     case "TUTOR_APPROVED":
       return {
-        title: "Application Approved 🎉",
-        body: "Congratulations! Your tutor application has been approved. You can now receive bookings.",
+        title: "Candidature approuvée 🎉",
+        body: "Félicitations ! Votre candidature en tant que tuteur a été approuvée. Vous pouvez désormais recevoir des réservations.",
       };
     case "TUTOR_REJECTED":
       return {
-        title: "Application Update",
-        body: "Your tutor application was not approved at this time. Please contact support for details.",
+        title: "Mise à jour de candidature",
+        body: "Votre candidature n'a pas été retenue pour le moment. Contactez le support pour plus d'informations.",
       };
     default:
       return {
         title: "OumiSchool",
-        body: "You have a new notification",
+        body: "Vous avez une nouvelle notification",
       };
   }
 }
 
 // ---------------------------------------------------------------------------
 // Delivery
-// Fire-and-forget — caller should NOT await this in the critical path.
+// Sends a push notification and checks the delivery receipt to handle
+// DeviceNotRegistered errors (invalid / stale tokens).
+// Fire-and-forget from the caller — this never throws.
 // ---------------------------------------------------------------------------
 
 export async function sendPushNotification(
@@ -142,23 +136,71 @@ export async function sendPushNotification(
     title,
     body,
     data: { type, ...payload },
+    priority: "high",
+    channelId: "default",
   };
 
   try {
+    // Step 1 — send and collect tickets
     const chunks = expo.chunkPushNotifications([message]);
+    const tickets: ExpoPushTicket[] = [];
+
     for (const chunk of chunks) {
-      const receipts = await expo.sendPushNotificationsAsync(chunk);
-      for (const receipt of receipts) {
+      const chunkTickets = await expo.sendPushNotificationsAsync(chunk);
+      tickets.push(...chunkTickets);
+    }
+
+    // Step 2 — collect receipt IDs from successful tickets
+    const receiptIds: string[] = [];
+    for (const ticket of tickets) {
+      if (ticket.status === "error") {
+        console.error(`[push] Ticket error: ${ticket.message}`, ticket.details);
+        if (ticket.details?.error === "DeviceNotRegistered") {
+          await clearStaleToken(token);
+        }
+        continue;
+      }
+      if (ticket.id) {
+        receiptIds.push(ticket.id);
+      }
+    }
+
+    if (receiptIds.length === 0) return;
+
+    // Step 3 — fetch delivery receipts (Expo recommends doing this after a
+    // short delay; here we do it in the same async chain since this is
+    // fire-and-forget from the caller)
+    const receiptChunks = expo.chunkPushNotificationReceiptIds(receiptIds);
+    for (const chunk of receiptChunks) {
+      const receipts = await expo.getPushNotificationReceiptsAsync(chunk);
+      for (const [receiptId, receipt] of Object.entries(receipts)) {
         if (receipt.status === "error") {
           console.error(
-            `[push] Delivery error: ${receipt.message}`,
+            `[push] Receipt error for ${receiptId}: ${receipt.message}`,
             receipt.details,
           );
+          if (receipt.details?.error === "DeviceNotRegistered") {
+            await clearStaleToken(token);
+          }
         }
       }
     }
   } catch (err) {
-    // Never throw — push failure must not affect the caller
     console.error("[push] Failed to send push notification:", err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Remove a stale / invalid push token so we don't keep sending to it
+// ---------------------------------------------------------------------------
+async function clearStaleToken(token: string): Promise<void> {
+  try {
+    await prisma.user.updateMany({
+      where: { expoPushToken: token },
+      data: { expoPushToken: null },
+    });
+    console.log(`[push] Cleared stale token: ${token}`);
+  } catch (err) {
+    console.error("[push] Failed to clear stale token:", err);
   }
 }
