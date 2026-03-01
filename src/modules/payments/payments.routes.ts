@@ -29,6 +29,13 @@ paymentsRouter.post(
   controller.createResourceIntent,
 );
 
+// Preview proration for a subscription plan change
+paymentsRouter.get(
+  "/subscriptions/change-preview",
+  requireRole(UserRole.PARENT),
+  controller.getSubscriptionChangePreview,
+);
+
 // Create PaymentIntent for a subscription plan
 paymentsRouter.post(
   "/subscriptions/create-intent",

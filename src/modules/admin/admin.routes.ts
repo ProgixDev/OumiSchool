@@ -64,6 +64,11 @@ router.put(
   asyncHandler(controller.updateCommission),
 );
 
+router.get("/orders", asyncHandler(controller.listOrders));
+
+router.get("/payouts", asyncHandler(controller.listPayouts));
+router.post("/tutors/:id/payouts", asyncHandler(controller.createTutorPayout));
+
 router.get("/settings/plans", asyncHandler(controller.listPlans));
 router.post(
   "/settings/plans",
@@ -77,6 +82,9 @@ router.put(
   asyncHandler(controller.updatePlan),
 );
 router.delete("/settings/plans/:id", asyncHandler(controller.deletePlan));
-router.post("/settings/plans/:id/reactivate", asyncHandler(controller.reactivatePlan));
+router.post(
+  "/settings/plans/:id/reactivate",
+  asyncHandler(controller.reactivatePlan),
+);
 
 export default router;

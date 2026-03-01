@@ -19,7 +19,19 @@ import * as notificationService from "../notifications/notifications.service";
 
 function derivePaymentStatus(
   invoices: Array<{ paid: boolean; createdAt: Date }>,
+  subscription?: { status: string; expiresAt: Date } | null,
 ): "paid" | "pending" | "overdue" | "unpaid" {
+  if (subscription) {
+    const isActive =
+      subscription.status === "ACTIVE" &&
+      new Date(subscription.expiresAt) > new Date();
+    if (isActive) return "paid";
+    if (subscription.status === "INACTIVE") {
+      const daysSinceCreation =
+        (Date.now() - new Date(subscription.expiresAt).getTime()) / 86_400_000;
+      return daysSinceCreation > 0 ? "overdue" : "pending";
+    }
+  }
   if (invoices.length === 0) return "unpaid";
   const latest = invoices[0];
   if (latest.paid) return "paid";
@@ -84,14 +96,18 @@ export async function getOverviewMetrics() {
     recentActivity: recentActivity.map((s) => ({
       sessionId: s.id,
       status: s.status,
-      tutorName: `${s.tutor.user.email}`,
+      tutorName:
+        `${s.tutor.firstName ?? ""} ${s.tutor.lastName ?? ""}`.trim() ||
+        s.tutor.user.email,
       childName: s.child.name,
       startTime: s.startTime,
       updatedAt: s.updatedAt,
     })),
     upcomingClasses: upcomingClasses.map((s) => ({
       sessionId: s.id,
-      tutorName: s.tutor.user.email,
+      tutorName:
+        `${s.tutor.firstName ?? ""} ${s.tutor.lastName ?? ""}`.trim() ||
+        s.tutor.user.email,
       childName: s.child.name,
       subjectId: s.subjectId,
       startTime: s.startTime,
@@ -172,7 +188,10 @@ export async function listAllParents() {
     ...p,
     planId: p.subscription?.planId ?? null,
     monthlyFee: p.subscription?.plan?.price ?? null,
-    paymentStatus: derivePaymentStatus(p.subscription?.invoices ?? []),
+    paymentStatus: derivePaymentStatus(
+      p.subscription?.invoices ?? [],
+      p.subscription,
+    ),
     totalPayments: computeTotalPayments(p.subscription?.invoices ?? []),
   }));
 }
@@ -184,7 +203,10 @@ export async function getParentDetail(id: string) {
     ...parent,
     planId: parent.subscription?.planId ?? null,
     monthlyFee: parent.subscription?.plan?.price ?? null,
-    paymentStatus: derivePaymentStatus(parent.subscription?.invoices ?? []),
+    paymentStatus: derivePaymentStatus(
+      parent.subscription?.invoices ?? [],
+      parent.subscription,
+    ),
     totalPayments: computeTotalPayments(parent.subscription?.invoices ?? []),
   };
 }
@@ -269,6 +291,8 @@ export async function createAdminStudent(data: {
 
 export async function createAdminTutor(data: {
   email: string;
+  firstName?: string;
+  lastName?: string;
   phone?: string;
   experience?: string;
   password?: string;
@@ -297,6 +321,8 @@ export async function createAdminTutor(data: {
     const tutor = await tx.tutor.create({
       data: {
         userId: user.id,
+        firstName: data.firstName ?? null,
+        lastName: data.lastName ?? null,
         experience: data.experience ?? null,
         hourlyRate: 0,
         approvalStatus: TutorApprovalStatus.PENDING,
@@ -400,6 +426,48 @@ export async function updateCommission(pct: number) {
   return repo.updateCommissionPct(pct);
 }
 
+// ─── Payouts ─────────────────────────────────────────────────────────────────
+
+export async function listPayouts() {
+  return repo.findAllPayouts();
+}
+
+export async function createTutorPayout(
+  tutorId: string,
+  data: {
+    amount: number;
+    method: string;
+    reference?: string;
+    periodStart?: string;
+    periodEnd?: string;
+    paidAt?: string;
+    status: string;
+  },
+) {
+  const tutor = await repo.findTutorByIdForAdmin(tutorId);
+  if (!tutor) throw new NotFoundError("Tutor not found");
+  return repo.createTutorPayout({
+    tutorId,
+    amount: data.amount,
+    method: data.method,
+    reference: data.reference,
+    periodStart: data.periodStart ? new Date(data.periodStart) : undefined,
+    periodEnd: data.periodEnd ? new Date(data.periodEnd) : undefined,
+    paidAt: data.paidAt ? new Date(data.paidAt) : undefined,
+    status: data.status ?? "RECORDED",
+  });
+}
+
+// ─── Orders ──────────────────────────────────────────────────────────────────
+
+export async function listOrders() {
+  return repo.findAllOrders();
+}
+
+export async function listOrdersByParent(parentId: string) {
+  return repo.findOrdersByParentId(parentId);
+}
+
 // ─── Plans ─────────────────────────────────────────────────────────────────
 
 export async function listPlans() {
@@ -431,9 +499,14 @@ export async function createPlan(data: {
     throw new ValidationError("Le prix doit être positif");
   }
   if (data.maxChildren !== null && data.maxChildren < 1) {
-    throw new ValidationError("Le nombre d'enfants doit être positif ou null (illimité)");
+    throw new ValidationError(
+      "Le nombre d'enfants doit être positif ou null (illimité)",
+    );
   }
-  if (data.maxResourceDownloads !== undefined && data.maxResourceDownloads < 0) {
+  if (
+    data.maxResourceDownloads !== undefined &&
+    data.maxResourceDownloads < 0
+  ) {
     throw new ValidationError("Le nombre de téléchargements doit être positif");
   }
   return repo.createPlan(data);
@@ -461,10 +534,19 @@ export async function updatePlan(
   if (data.price !== undefined && data.price < 0) {
     throw new ValidationError("Le prix doit être positif");
   }
-  if (data.maxChildren !== undefined && data.maxChildren !== null && data.maxChildren < 1) {
-    throw new ValidationError("Le nombre d'enfants doit être positif ou null (illimité)");
+  if (
+    data.maxChildren !== undefined &&
+    data.maxChildren !== null &&
+    data.maxChildren < 1
+  ) {
+    throw new ValidationError(
+      "Le nombre d'enfants doit être positif ou null (illimité)",
+    );
   }
-  if (data.maxResourceDownloads !== undefined && data.maxResourceDownloads < 0) {
+  if (
+    data.maxResourceDownloads !== undefined &&
+    data.maxResourceDownloads < 0
+  ) {
     throw new ValidationError("Le nombre de téléchargements doit être positif");
   }
 

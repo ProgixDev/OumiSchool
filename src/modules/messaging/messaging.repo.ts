@@ -6,7 +6,13 @@ export type DbClient = PrismaClient | Prisma.TransactionClient;
 const conversationInclude = {
   participants: {
     include: {
-      user: true,
+      user: {
+        include: {
+          parent: { select: { firstName: true, lastName: true } },
+          tutor: { select: { firstName: true, lastName: true } },
+          child: { select: { name: true } },
+        },
+      },
     },
   },
   messages: {

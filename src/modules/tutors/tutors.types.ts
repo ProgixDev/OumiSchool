@@ -30,6 +30,8 @@ const SessionPricingSchema = z.object({
 });
 
 export const UpdateTutorProfileSchema = z.object({
+  firstName: z.string().min(1).optional(),
+  lastName: z.string().min(1).optional(),
   bio: z.string().optional(),
   hourlyRate: z.number().positive().optional(),
   sessionPricing: SessionPricingSchema.optional(),

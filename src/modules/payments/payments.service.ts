@@ -8,11 +8,28 @@ import {
 import {
   AccountStatus,
   NotificationType,
+  OrderStatus,
   OrderType,
   SubscriptionStatus,
   TutorApprovalStatus,
   UserRole,
 } from "../../shared/constants/enums";
+
+export interface SubscriptionChangePreview {
+  isUpgrade: boolean;
+  isDowngrade: boolean;
+  currentPlanName: string;
+  targetPlanName: string;
+  currentPlanPrice: number;
+  targetPlanPrice: number;
+  daysRemaining: number;
+  totalDays: number;
+  creditCents: number;
+  amountDueCents: number;
+  newExpiresAt: string;
+  gainedFeatures: string[];
+  lostFeatures: string[];
+}
 import { prisma } from "../../shared/db/prisma";
 import { stripe } from "../../shared/utils/stripe";
 import { paymentsRepo as repo } from "./payments.repo";
@@ -256,6 +273,137 @@ export async function createResourceIntent(
   };
 }
 
+function computePlanFeatureLabels(plan: {
+  maxChildren: number | null;
+  includesFreeResources: boolean;
+  includesPaidResources: boolean;
+  maxResourceDownloads: number;
+  hasPrioritySupport: boolean;
+  hasAdvancedAnalytics: boolean;
+}): Set<string> {
+  const features = new Set<string>();
+  if (plan.maxChildren === null) features.add("Enfants illimités");
+  else if (plan.maxChildren === 1) features.add("1 enfant");
+  else features.add(`Jusqu'à ${plan.maxChildren} enfants`);
+  if (plan.includesFreeResources) features.add("Ressources gratuites");
+  if (plan.includesPaidResources) features.add("Ressources payantes incluses");
+  if (plan.maxResourceDownloads > 0)
+    features.add(`${plan.maxResourceDownloads} téléchargements/mois`);
+  if (plan.hasPrioritySupport) features.add("Support prioritaire");
+  if (plan.hasAdvancedAnalytics) features.add("Analytics avancés");
+  return features;
+}
+
+export async function getSubscriptionChangePreview(
+  user: AuthPayload,
+  targetPlanId: string,
+): Promise<SubscriptionChangePreview> {
+  if (user.role !== UserRole.PARENT) {
+    throw new ForbiddenError("Only parents can preview subscription changes");
+  }
+
+  const parent = await repo.getParentByUserId(user.userId);
+  if (!parent) throw new NotFoundError("Parent profile not found");
+
+  const targetPlan = await repo.getPlanById(targetPlanId);
+  if (!targetPlan || !targetPlan.isActive)
+    throw new NotFoundError("Plan not found");
+
+  const currentSub = await prisma.subscription.findFirst({
+    where: { parentId: parent.id },
+    include: { plan: true },
+  });
+
+  // No current subscription — first-time purchase
+  if (
+    !currentSub ||
+    currentSub.status !== SubscriptionStatus.ACTIVE ||
+    new Date(currentSub.expiresAt) < new Date()
+  ) {
+    const newExpiresAt = new Date();
+    newExpiresAt.setMonth(newExpiresAt.getMonth() + 1);
+    const currentFeatures = currentSub
+      ? computePlanFeatureLabels(currentSub.plan)
+      : new Set<string>();
+    const targetFeatures = computePlanFeatureLabels(targetPlan);
+    return {
+      isUpgrade: true,
+      isDowngrade: false,
+      currentPlanName: currentSub?.plan.name ?? "Aucun",
+      targetPlanName: targetPlan.name,
+      currentPlanPrice: currentSub?.plan.price ?? 0,
+      targetPlanPrice: targetPlan.price,
+      daysRemaining: 0,
+      totalDays: 30,
+      creditCents: 0,
+      amountDueCents: Math.round(targetPlan.price * 100),
+      newExpiresAt: newExpiresAt.toISOString(),
+      gainedFeatures: [...targetFeatures].filter(
+        (f) => !currentFeatures.has(f),
+      ),
+      lostFeatures: [],
+    };
+  }
+
+  const now = new Date();
+  const expiresAt = new Date(currentSub.expiresAt);
+  const startedAt = new Date(currentSub.startedAt);
+  const totalMs = expiresAt.getTime() - startedAt.getTime();
+  const totalDays = Math.round(totalMs / 86_400_000) || 30;
+  const remainingMs = Math.max(0, expiresAt.getTime() - now.getTime());
+  const daysRemaining = Math.ceil(remainingMs / 86_400_000);
+
+  const currentPlanPriceCents = Math.round(currentSub.plan.price * 100);
+  const targetPlanPriceCents = Math.round(targetPlan.price * 100);
+
+  // Credit = unused portion of current plan (price in cents)
+  const creditCents = Math.round(
+    (daysRemaining / totalDays) * currentPlanPriceCents,
+  );
+
+  const isUpgrade = targetPlan.price > currentSub.plan.price;
+  const isDowngrade = targetPlan.price < currentSub.plan.price;
+
+  let amountDueCents: number;
+  let newExpiresAt: Date;
+
+  if (isUpgrade) {
+    amountDueCents = Math.max(0, targetPlanPriceCents - creditCents);
+    newExpiresAt = new Date();
+    newExpiresAt.setMonth(newExpiresAt.getMonth() + 1);
+  } else if (isDowngrade) {
+    amountDueCents = 0;
+    // Credit buys extra days on the lower plan
+    const extraDays = Math.round((creditCents / targetPlanPriceCents) * 30);
+    newExpiresAt = new Date(expiresAt);
+    newExpiresAt.setDate(newExpiresAt.getDate() + extraDays);
+  } else {
+    // Same price — renew normally
+    amountDueCents = targetPlanPriceCents;
+    newExpiresAt = new Date();
+    newExpiresAt.setMonth(newExpiresAt.getMonth() + 1);
+  }
+
+  const currentFeatures = computePlanFeatureLabels(currentSub.plan);
+  const targetFeatures = computePlanFeatureLabels(targetPlan);
+
+  return {
+    isUpgrade,
+    isDowngrade,
+    currentPlanName: currentSub.plan.name,
+    targetPlanName: targetPlan.name,
+    currentPlanPrice: currentSub.plan.price,
+    targetPlanPrice: targetPlan.price,
+    daysRemaining,
+    totalDays,
+    creditCents,
+    amountDueCents,
+    newExpiresAt: newExpiresAt.toISOString(),
+    gainedFeatures: [...targetFeatures].filter((f) => !currentFeatures.has(f)),
+    lostFeatures: [...currentFeatures].filter((f) => !targetFeatures.has(f)),
+  };
+}
+
 export async function createSubscriptionIntent(
   user: AuthPayload,
   data: CreateSubscriptionIntentInput,
@@ -270,7 +418,49 @@ export async function createSubscriptionIntent(
   const plan = await repo.getPlanById(data.planId);
   if (!plan || !plan.isActive) throw new NotFoundError("Plan not found");
 
-  const amountCents = Math.round(plan.price * 100);
+  const preview = await getSubscriptionChangePreview(user, data.planId);
+
+  // Downgrade: no payment needed — just switch plan and extend expiry
+  if (preview.isDowngrade && preview.amountDueCents === 0) {
+    const newExpiresAt = new Date(preview.newExpiresAt);
+    await prisma.subscription.update({
+      where: { parentId: parent.id },
+      data: {
+        planId: plan.id,
+        status: SubscriptionStatus.ACTIVE,
+        expiresAt: newExpiresAt,
+      },
+    });
+    // Record it as a zero-amount order for audit trail
+    await prisma.order.create({
+      data: {
+        parentId: parent.id,
+        type: OrderType.SUBSCRIPTION,
+        status: OrderStatus.PAID,
+        amount: 0,
+        metadata: {
+          planId: plan.id,
+          changeType: "downgrade",
+          creditCents: preview.creditCents,
+        },
+        items: {
+          create: {
+            description: `Downgrade to ${plan.name} (credit applied)`,
+            unitAmount: 0,
+            quantity: 1,
+          },
+        },
+      },
+    });
+    return {
+      clientSecret: null,
+      orderId: null,
+      amount: 0,
+      immediate: true,
+    };
+  }
+
+  const amountCents = preview.amountDueCents;
   const customerId = await getOrCreateStripeCustomer(parent as any);
 
   const paymentIntent = await stripe.paymentIntents.create({
@@ -286,7 +476,8 @@ export async function createSubscriptionIntent(
     planId: plan.id,
     amount: amountCents,
     stripePaymentIntentId: paymentIntent.id,
-    description: `${plan.name} subscription`,
+    description: `${preview.isUpgrade ? "Upgrade" : "Switch"} to ${plan.name}`,
+    newExpiresAt: preview.newExpiresAt,
   });
 
   await stripe.paymentIntents.update(paymentIntent.id, {
@@ -297,6 +488,7 @@ export async function createSubscriptionIntent(
     clientSecret: paymentIntent.client_secret,
     orderId: order.id,
     amount: amountCents,
+    immediate: false,
   };
 }
 

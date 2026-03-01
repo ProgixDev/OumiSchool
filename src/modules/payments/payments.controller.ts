@@ -9,6 +9,18 @@ import {
 } from "./payments.types";
 import { ValidationError } from "../../shared/errors/AppError";
 
+export const getSubscriptionChangePreview = asyncHandler(
+  async (req: Request, res: Response) => {
+    const planId = req.query.planId as string | undefined;
+    if (!planId) throw new ValidationError("planId query param is required");
+    const result = await service.getSubscriptionChangePreview(
+      req.user!,
+      planId,
+    );
+    sendSuccess(res, result);
+  },
+);
+
 export const getCustomer = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.getCustomer(req.user!);
   sendSuccess(res, result);

@@ -5,6 +5,13 @@ export type DbClient = PrismaClient | Prisma.TransactionClient;
 
 const revenueInclude = {
   session: true,
+  resource: {
+    select: {
+      id: true,
+      title: true,
+      price: true,
+    },
+  },
   tutor: {
     include: {
       user: true,

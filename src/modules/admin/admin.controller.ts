@@ -155,38 +155,23 @@ export async function updateCommission(
 
 // ─── Plans ─────────────────────────────────────────────────────────────────
 
-export async function listPlans(
-  _req: Request,
-  res: Response,
-): Promise<void> {
+export async function listPlans(_req: Request, res: Response): Promise<void> {
   sendSuccess(res, await service.listPlans());
 }
 
-export async function getPlan(
-  req: Request,
-  res: Response,
-): Promise<void> {
+export async function getPlan(req: Request, res: Response): Promise<void> {
   sendSuccess(res, await service.getPlan(req.params.id));
 }
 
-export async function createPlan(
-  req: Request,
-  res: Response,
-): Promise<void> {
+export async function createPlan(req: Request, res: Response): Promise<void> {
   sendCreated(res, await service.createPlan(req.body));
 }
 
-export async function updatePlan(
-  req: Request,
-  res: Response,
-): Promise<void> {
+export async function updatePlan(req: Request, res: Response): Promise<void> {
   sendSuccess(res, await service.updatePlan(req.params.id, req.body));
 }
 
-export async function deletePlan(
-  req: Request,
-  res: Response,
-): Promise<void> {
+export async function deletePlan(req: Request, res: Response): Promise<void> {
   sendSuccess(res, await service.deletePlan(req.params.id));
 }
 
@@ -195,4 +180,28 @@ export async function reactivatePlan(
   res: Response,
 ): Promise<void> {
   sendSuccess(res, await service.reactivatePlan(req.params.id));
+}
+
+// ─── Orders ──────────────────────────────────────────────────────────────────
+
+export async function listOrders(req: Request, res: Response): Promise<void> {
+  const { parentId } = req.query;
+  if (parentId) {
+    sendSuccess(res, await service.listOrdersByParent(parentId as string));
+  } else {
+    sendSuccess(res, await service.listOrders());
+  }
+}
+
+// ─── Payouts ─────────────────────────────────────────────────────────────────
+
+export async function listPayouts(_req: Request, res: Response): Promise<void> {
+  sendSuccess(res, await service.listPayouts());
+}
+
+export async function createTutorPayout(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(res, await service.createTutorPayout(req.params.id, req.body));
 }

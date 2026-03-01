@@ -76,6 +76,8 @@ export function createParentProfile(
 export function createTutorProfile(
   userId: string,
   input: {
+    firstName?: string;
+    lastName?: string;
     bio?: string;
     hourlyRate?: number;
     subjects?: string[];
@@ -87,6 +89,8 @@ export function createTutorProfile(
   return db.tutor.create({
     data: {
       userId,
+      firstName: input.firstName,
+      lastName: input.lastName,
       hourlyRate: input.hourlyRate ?? 0,
       bio: input.bio,
       subjects: input.subjects ?? [],

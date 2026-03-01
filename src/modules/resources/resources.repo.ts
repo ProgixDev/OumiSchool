@@ -73,6 +73,17 @@ export function incrementDownloadCount(id: string, db: DbClient = prisma) {
   });
 }
 
+export function findByUploader(uploaderId: string, db: DbClient = prisma) {
+  return db.resource.findMany({
+    where: {
+      uploaderId,
+      deletedAt: null,
+    },
+    include: resourceInclude,
+    orderBy: { createdAt: "desc" },
+  });
+}
+
 export function findAllForAdmin(db: DbClient = prisma) {
   return db.resource.findMany({
     include: resourceInclude,

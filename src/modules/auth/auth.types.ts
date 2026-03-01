@@ -6,7 +6,7 @@ export const RegisterSchema = z.object({
   password: z.string().min(8),
   role: z.enum(["PARENT", "TUTOR"]),
   firstName: z.string().min(1),
-  lastName: z.string().min(1),
+  lastName: z.string().min(1).optional(),
 });
 
 export const LoginSchema = z.object({

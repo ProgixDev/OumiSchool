@@ -79,7 +79,16 @@ export async function getCalendarEvents(
       ...timeFilter,
       status: { in: ["ACCEPTED", "SCHEDULED", "COMPLETED"] },
     },
-    include: { tutor: { include: { user: true } }, child: true },
+    include: {
+      tutor: {
+        select: {
+          firstName: true,
+          lastName: true,
+          user: { select: { email: true } },
+        },
+      },
+      child: true,
+    },
     orderBy: { startTime: "asc" },
   });
 
@@ -108,7 +117,9 @@ export async function getCalendarEvents(
     startTime: s.startTime,
     endTime: s.endTime,
     status: s.status,
-    tutorName: s.tutor.user.email,
+    tutorName:
+      `${s.tutor.firstName ?? ""} ${s.tutor.lastName ?? ""}`.trim() ||
+      s.tutor.user.email,
     color: null,
     completed: s.status === "COMPLETED",
     allDay: false,

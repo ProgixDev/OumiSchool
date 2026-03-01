@@ -132,6 +132,8 @@ model Tutor {
   userId         String   @unique
   user           User     @relation(fields: [userId], references: [id])
   approvalStatus String   @default("PENDING") // TutorApprovalStatus: PENDING | APPROVED | REJECTED | DEACTIVATED
+  firstName      String?
+  lastName       String?
   bio            String?
   hourlyRate     Float
   rating         Float    @default(0)
@@ -399,15 +401,17 @@ model Payment {
 ///////////////////////////
 
 model Revenue {
-  id         String   @id @default(uuid())
+  id         String    @id @default(uuid())
   tutorId    String
-  tutor      Tutor    @relation(fields: [tutorId], references: [id])
-  sessionId  String   @unique
-  session    Session  @relation(fields: [sessionId], references: [id])
+  tutor      Tutor     @relation(fields: [tutorId], references: [id])
+  sessionId  String?   @unique
+  session    Session?  @relation(fields: [sessionId], references: [id])
+  resourceId String?
+  resource   Resource? @relation(fields: [resourceId], references: [id])
   gross      Float
   commission Float
   net        Float
-  createdAt  DateTime @default(now())
+  createdAt  DateTime  @default(now())
 
   @@index([tutorId])
 }
@@ -505,6 +509,7 @@ model Resource {
   updatedAt   DateTime  @updatedAt
 
   entitlements ResourceEntitlement[]
+  revenues     Revenue[]
 
   @@index([status])
   @@index([uploaderId])

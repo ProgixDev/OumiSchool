@@ -48,6 +48,7 @@ function userDisplayName(user: {
   email: string;
   role: string;
   parent: { firstName: string; lastName: string } | null;
+  tutor: { firstName: string | null; lastName: string | null } | null;
   child: { name: string } | null;
 }): string | null {
   if (user.child?.name) return normalizeName(user.child.name);
@@ -55,17 +56,33 @@ function userDisplayName(user: {
     const fullName = `${user.parent.firstName} ${user.parent.lastName}`;
     return normalizeName(fullName);
   }
+  if (user.tutor) {
+    const fullName =
+      `${user.tutor.firstName ?? ""} ${user.tutor.lastName ?? ""}`.trim();
+    if (fullName) return normalizeName(fullName);
+  }
   return null;
 }
 
 function toParticipantDTO(
   participant: ConversationRecord["participants"][number],
 ): ConversationParticipantDTO {
+  const u = participant.user as typeof participant.user & {
+    parent: { firstName: string; lastName: string } | null;
+    tutor: { firstName: string | null; lastName: string | null } | null;
+    child: { name: string } | null;
+  };
   return {
-    id: participant.user.id,
-    email: participant.user.email,
-    role: participant.user.role,
-    name: null,
+    id: u.id,
+    email: u.email,
+    role: u.role,
+    name: userDisplayName({
+      email: u.email,
+      role: u.role,
+      parent: u.parent ?? null,
+      tutor: u.tutor ?? null,
+      child: u.child ?? null,
+    }),
   };
 }
 
@@ -224,6 +241,12 @@ export async function listContacts(
     where,
     include: {
       parent: {
+        select: {
+          firstName: true,
+          lastName: true,
+        },
+      },
+      tutor: {
         select: {
           firstName: true,
           lastName: true,

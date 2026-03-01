@@ -415,12 +415,20 @@ export async function registerUser(input: RegisterInput): Promise<AuthResult> {
     if (input.role === UserRole.PARENT) {
       await repo.createParentProfile(
         created.id,
-        input.firstName,
-        input.lastName,
+        input.firstName!,
+        input.lastName!,
         tx,
       );
     } else if (input.role === UserRole.TUTOR) {
-      await repo.createTutorProfile(created.id, { hourlyRate: 0 }, tx);
+      await repo.createTutorProfile(
+        created.id,
+        {
+          hourlyRate: 0,
+          firstName: input.firstName!,
+          lastName: input.lastName!,
+        },
+        tx,
+      );
     }
 
     const hydrated = await repo.findUserById(created.id, tx);

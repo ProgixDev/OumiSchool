@@ -141,6 +141,7 @@ export const paymentsRepo = {
     amount: number;
     stripePaymentIntentId: string;
     description: string;
+    newExpiresAt?: string;
   }) {
     return prisma.order.create({
       data: {
@@ -149,7 +150,10 @@ export const paymentsRepo = {
         status: OrderStatus.PENDING,
         stripePaymentIntentId: data.stripePaymentIntentId,
         amount: data.amount,
-        metadata: { planId: data.planId },
+        metadata: {
+          planId: data.planId,
+          ...(data.newExpiresAt ? { newExpiresAt: data.newExpiresAt } : {}),
+        },
         items: {
           create: {
             description: data.description,
@@ -232,6 +236,42 @@ export const paymentsRepo = {
             },
             update: {},
           });
+
+          const resource = await tx.resource.findUnique({
+            where: { id: resourceId },
+          });
+
+          if (resource && resource.uploaderId && resource.price) {
+            const tutor = await tx.tutor.findFirst({
+              where: { userId: resource.uploaderId },
+            });
+
+            if (tutor) {
+              const setting =
+                (await tx.platformSetting.findFirst()) ??
+                (await tx.platformSetting.create({
+                  data: { commissionPct: 0.2 },
+                }));
+
+              const priceInDollars = resource.price / 100;
+              const commission = Number(
+                (priceInDollars * setting.commissionPct).toFixed(2),
+              );
+              const net = Number(
+                (priceInDollars - commission).toFixed(2),
+              );
+
+              await tx.revenue.create({
+                data: {
+                  tutorId: tutor.id,
+                  resourceId: resource.id,
+                  gross: priceInDollars,
+                  commission,
+                  net,
+                },
+              });
+            }
+          }
         }
       }
 
@@ -240,8 +280,16 @@ export const paymentsRepo = {
         if (planId) {
           const plan = await tx.plan.findUnique({ where: { id: planId } });
           if (plan) {
-            const expiresAt = new Date();
-            expiresAt.setMonth(expiresAt.getMonth() + 1);
+            const metaExpiresAt = (order.metadata as any)?.newExpiresAt as
+              | string
+              | undefined;
+            const expiresAt = metaExpiresAt
+              ? new Date(metaExpiresAt)
+              : (() => {
+                  const d = new Date();
+                  d.setMonth(d.getMonth() + 1);
+                  return d;
+                })();
             await tx.subscription.upsert({
               where: { parentId: order.parentId },
               create: {

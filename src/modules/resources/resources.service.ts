@@ -61,7 +61,10 @@ export async function listResources(
   filters: { uploaderId?: string; subject?: string } = {},
   userId?: string,
 ): Promise<(Omit<ResourceRecord, "fileUrl"> & { hasEntitlement: boolean })[]> {
-  const records = await repo.findPublished(filters);
+  const isOwner = !!filters.uploaderId && filters.uploaderId === userId;
+  const records = isOwner
+    ? await repo.findByUploader(filters.uploaderId!)
+    : await repo.findPublished(filters);
 
   let entitledIds = new Set<string>();
   let hasPaidAccess = false;

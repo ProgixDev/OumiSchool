@@ -1,4 +1,5 @@
 import { prisma } from "../../shared/db/prisma";
+import { Prisma } from "@prisma/client";
 import { TutorApprovalStatus } from "../../shared/constants/enums";
 
 export function countUsers() {
@@ -406,6 +407,60 @@ export function findParentByIdForAdmin(id: string) {
         },
       },
     },
+  });
+}
+
+export function findAllPayouts() {
+  return prisma.payout.findMany({
+    include: {
+      tutor: {
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          user: { select: { email: true } },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export function createTutorPayout(data: {
+  tutorId: string;
+  amount: number;
+  method: string;
+  reference?: string;
+  periodStart?: Date;
+  periodEnd?: Date;
+  paidAt?: Date;
+  status: string;
+}) {
+  return prisma.payout.create({
+    data,
+    include: { tutor: { include: { user: true } } },
+  });
+}
+
+export function findAllOrders() {
+  return prisma.order.findMany({
+    include: {
+      items: true,
+      parent: {
+        include: {
+          user: { select: { email: true } },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export function findOrdersByParentId(parentId: string) {
+  return prisma.order.findMany({
+    where: { parentId },
+    include: { items: true },
+    orderBy: { createdAt: "desc" },
   });
 }
 
