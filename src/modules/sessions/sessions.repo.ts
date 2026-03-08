@@ -58,7 +58,7 @@ export function findOverlappingSessions(
     where: {
       tutorId,
       id: excludeId ? { not: excludeId } : undefined,
-      status: { in: ["REQUESTED", "ACCEPTED", "SCHEDULED"] },
+      status: { in: ["PENDING_PAYMENT", "REQUESTED", "ACCEPTED", "SCHEDULED"] },
       startTime: { lt: endTime },
       endTime: { gt: startTime },
     },
