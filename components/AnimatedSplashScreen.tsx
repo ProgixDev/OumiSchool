@@ -13,7 +13,7 @@ import Animated, {
 import { Image } from "expo-image";
 import { ASSETS } from "@/config/assets";
 
-const { width, height } = Dimensions.get("window");
+const { height } = Dimensions.get("window");
 
 // Chemins vers tes SVG
 const PHOTO_1 = require("@/assets/images/1.svg");

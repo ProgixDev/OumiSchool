@@ -89,7 +89,7 @@ export default function TutorProfileScreen() {
       icon: <MessageSquare size={18} color="#64748B" />,
       title: "Messages",
       subtitle: "Conversations avec les parents",
-      onPress: () => router.push("/messaging"),
+      onPress: () => router.push("/features/messaging"),
     },
     {
       icon: <Settings size={18} color="#64748B" />,

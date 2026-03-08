@@ -19,11 +19,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowRight, Sparkles, Target, Users } from "lucide-react-native";
 import { Image } from "expo-image";
 
-import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { ASSETS } from "@/config/assets";
 
-const { width, height } = Dimensions.get("window");
+const { width } = Dimensions.get("window");
 
 const SLIDES = [
   {

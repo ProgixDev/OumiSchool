@@ -494,7 +494,7 @@ export default function TutorProfileScreen() {
         <View style={styles.bottomActions}>
           <TouchableOpacity
             style={styles.messageButton}
-            onPress={() => router.push("/messaging")}
+            onPress={() => router.push("/features/messaging")}
           >
             <MessageSquare size={18} color="#6366F1" />
           </TouchableOpacity>

@@ -86,7 +86,11 @@ export function usePayment() {
         clientSecret: string | null;
         orderId: string | null;
       }>,
-    ): Promise<{ success: boolean; orderId: string | null }> => {
+    ): Promise<{
+      success: boolean;
+      orderId: string | null;
+      error?: string;
+    }> => {
       dispatch(paymentStart());
 
       try {
@@ -99,7 +103,11 @@ export function usePayment() {
         const { clientSecret, orderId } = await createIntent();
         if (!clientSecret || !orderId) {
           dispatch(paymentFailure("Invalid payment intent"));
-          return { success: false, orderId: null };
+          return {
+            success: false,
+            orderId: null,
+            error: "Invalid payment intent",
+          };
         }
 
         // 3. Initialize PaymentSheet
@@ -114,7 +122,7 @@ export function usePayment() {
 
         if (initError) {
           dispatch(paymentFailure(initError.message));
-          return { success: false, orderId };
+          return { success: false, orderId, error: initError.message };
         }
 
         // 4. Present PaymentSheet to user
@@ -123,10 +131,11 @@ export function usePayment() {
         if (presentError) {
           if (presentError.code === "Canceled") {
             dispatch(paymentFailure("Payment cancelled"));
+            return { success: false, orderId, error: "Payment cancelled" };
           } else {
             dispatch(paymentFailure(presentError.message));
           }
-          return { success: false, orderId };
+          return { success: false, orderId, error: presentError.message };
         }
 
         // 5. Poll backend for webhook-confirmed status
@@ -138,7 +147,7 @@ export function usePayment() {
       } catch (err) {
         const message = err instanceof Error ? err.message : "Payment failed";
         dispatch(paymentFailure(message));
-        return { success: false, orderId: null };
+        return { success: false, orderId: null, error: message };
       }
     },
     [initPaymentSheet, presentPaymentSheet, dispatch],
@@ -159,7 +168,11 @@ export function usePayment() {
   const payForSubscription = useCallback(
     async (
       planId: string,
-    ): Promise<{ success: boolean; orderId: string | null }> => {
+    ): Promise<{
+      success: boolean;
+      orderId: string | null;
+      error?: string;
+    }> => {
       try {
         const intent = await paymentsApi.createSubscriptionIntent({ planId });
         if (intent.immediate) {
@@ -174,7 +187,7 @@ export function usePayment() {
       } catch (err) {
         const message = err instanceof Error ? err.message : "Payment failed";
         dispatch(paymentFailure(message));
-        return { success: false, orderId: null };
+        return { success: false, orderId: null, error: message };
       }
     },
     [runPaymentSheet, dispatch],

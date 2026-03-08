@@ -64,18 +64,14 @@ export default function RootLayout() {
   });
   const [isSplashFinished, setSplashFinished] = useState(false);
 
-  useEffect(() => {
-    if (loaded) {
-      // Hide native splash screen so our custom one is visible
-      SplashScreen.hideAsync();
-    }
-  }, [loaded]);
-
   if (!loaded) {
+    // Native splash screen remains visible while fonts load
     return null;
   }
 
   if (!isSplashFinished) {
+    // Hide native splash right as we show the animated one — no gap
+    SplashScreen.hideAsync();
     return <AnimatedSplashScreen onFinish={() => setSplashFinished(true)} />;
   }
 

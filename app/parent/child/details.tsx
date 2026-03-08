@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useMemo, useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -305,7 +305,7 @@ export default function ChildDetailsScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [editedGrade, setEditedGrade] = useState(child?.grade || "");
   const [editedColor, setEditedColor] = useState(child?.color);
-  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [manualLessons, setManualLessons] = useState<Lesson[]>([]);
   const [expandedLesson, setExpandedLesson] = useState<string | null>(null);
   const [assignModalVisible, setAssignModalVisible] = useState(false);
   const [selectedDay, setSelectedDay] = useState<StudyDay | null>(null);
@@ -315,20 +315,10 @@ export default function ChildDetailsScreen() {
     [recentActivities],
   );
 
-  useEffect(() => {
-    if (!child) return;
-    setEditedName(child.name);
-    setEditedDateOfBirth(child.dateOfBirth);
-    setEditedGrade(child.grade);
-    setEditedColor(child.color);
-  }, [child]);
-
-  useEffect(() => {
-    setLessons((prev) => {
-      const manual = prev.filter((lesson) => lesson.id.startsWith("manual-"));
-      return [...liveLessons, ...manual];
-    });
-  }, [liveLessons]);
+  const lessons = useMemo(
+    () => [...liveLessons, ...manualLessons],
+    [liveLessons, manualLessons],
+  );
 
   const assignedLessonIds = lessons.map((lesson) => lesson.id);
 
@@ -486,7 +476,7 @@ export default function ChildDetailsScreen() {
       progress: 0,
       duration: 30,
     }));
-    setLessons((prev) => [...prev, ...newLessons]);
+    setManualLessons((prev) => [...prev, ...newLessons]);
   };
 
   const getStatusColor = (status: Lesson["status"]) => {

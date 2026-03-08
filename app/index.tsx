@@ -23,6 +23,7 @@ export default function Index() {
           return;
         }
 
+        // getProfile() will transparently refresh the access token if expired
         const profile = await authApi.getProfile();
         const rawRole = profile.role.toUpperCase();
         let appRole: "parent" | "tutor" | "child";
@@ -39,6 +40,9 @@ export default function Index() {
           return;
         }
 
+        // Re-read token — it may have been refreshed by the API client
+        const currentToken = (await getToken()) ?? token;
+
         dispatch(
           loginSuccess({
             user: {
@@ -47,7 +51,7 @@ export default function Index() {
               name: profile.email,
               role: appRole,
             },
-            token,
+            token: currentToken,
           }),
         );
 
@@ -60,7 +64,12 @@ export default function Index() {
                 : "/(tabs)",
           );
         }
-      } catch {
+      } catch (err) {
+        // If we reach here, both the access token AND refresh token are invalid
+        console.warn(
+          "[bootstrap] Session expired, redirecting to sign-in:",
+          err,
+        );
         await clearTokens();
         dispatch(logout());
         if (mounted) setTarget("/sign-in");

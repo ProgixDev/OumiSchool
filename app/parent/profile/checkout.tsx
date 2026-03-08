@@ -81,7 +81,7 @@ export default function CheckoutScreen() {
     setIsProcessing(true);
     try {
       const childIds = bookingDetails.children.map((c: { id: string }) => c.id);
-      const { success } = await payForSession({
+      const { success, error } = await payForSession({
         tutorId: bookingDetails.tutorId,
         childId: childIds[0],
         childrenIds: childIds.length > 1 ? childIds : undefined,
@@ -100,7 +100,7 @@ export default function CheckoutScreen() {
       } else {
         Alert.alert(
           "Erreur de paiement",
-          "Le paiement n'a pas pu être effectué. Veuillez réessayer.",
+          error ?? "Le paiement n'a pas pu être effectué. Veuillez réessayer.",
           [{ text: "OK" }],
         );
       }

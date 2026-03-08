@@ -161,7 +161,7 @@ export default function MessagingScreen() {
         <Text style={styles.headerTitle}>Messages</Text>
         <TouchableOpacity
           style={styles.newMessageButton}
-          onPress={() => router.push("/messaging/new")}
+          onPress={() => router.push("/features/messaging/new")}
         >
           <MessageSquarePlus size={20} color="#6366F1" />
         </TouchableOpacity>
@@ -232,7 +232,7 @@ export default function MessagingScreen() {
           <ConversationCard
             conversation={item}
             delay={200 + index * 50}
-            onPress={() => router.push(`/messaging/${item.id}`)}
+            onPress={() => router.push(`/features/messaging/${item.id}`)}
           />
         )}
         ListEmptyComponent={
@@ -251,7 +251,7 @@ export default function MessagingScreen() {
       {/* Bouton Add source */}
       <TouchableOpacity
         style={styles.sourceButton}
-        onPress={() => router.push("/messaging/new")}
+        onPress={() => router.push("/features/messaging/new")}
       >
         <Text style={styles.sourceButtonText}>+ Nouveau message</Text>
       </TouchableOpacity>
