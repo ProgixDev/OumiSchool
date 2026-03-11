@@ -30,6 +30,7 @@ import {
   Info,
   BookmarkPlus,
   BookmarkCheck,
+  Globe,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -40,6 +41,7 @@ import {
   useResources,
   useTrackResourceDownload,
   useAddToLibrary,
+  useGenerateViewToken,
   resourceKeys,
 } from "@/hooks/api/resources";
 import { useQueryClient } from "@tanstack/react-query";
@@ -66,7 +68,7 @@ const COLORS = {
   error: THEME.colors.error,
 };
 
-type ResourceType = "all" | "PDF" | "Quiz" | "Exercice";
+type ResourceType = "all" | "PDF" | "Quiz" | "Exercice" | "Interactive";
 type PriceFilter = "all" | "free" | "paid";
 type LevelFilter = "all" | "beginner" | "intermediate" | "advanced";
 
@@ -74,7 +76,7 @@ interface Resource {
   id: string;
   title: string;
   subject: string;
-  type: "PDF" | "Quiz" | "Exercice";
+  type: "PDF" | "Quiz" | "Exercice" | "Interactive";
   level: string;
   pages: number;
   downloads: string;
@@ -96,6 +98,7 @@ export default function LibraryScreen() {
   const { data: apiResources = [] } = useResources();
   const trackDownloadMutation = useTrackResourceDownload();
   const addToLibraryMutation = useAddToLibrary();
+  const generateViewTokenMutation = useGenerateViewToken();
   const { payForResource } = usePayment();
   const { data: currentSubscription } = useCurrentSubscription();
   const { data: plans = [] } = useSubscriptionPlans();
@@ -171,16 +174,18 @@ export default function LibraryScreen() {
           title: resource.title,
           subject: resource.subject,
           type:
-            resource.type === "video"
-              ? ("Quiz" as const)
-              : resource.type === "audio"
-                ? ("Exercice" as const)
-                : ("PDF" as const),
+            resource.type === "interactive"
+              ? ("Interactive" as const)
+              : resource.type === "video"
+                ? ("Quiz" as const)
+                : resource.type === "audio"
+                  ? ("Exercice" as const)
+                  : ("PDF" as const),
           level: "Tous niveaux",
           pages: 1,
           downloads: resource.downloads?.toString() ?? "0",
           rating: 5,
-          color: "#6366F1",
+          color: resource.type === "interactive" ? "#00838F" : "#6366F1",
           summary: resource.description
             ? [resource.description]
             : ["Ressource pédagogique disponible"],
@@ -301,6 +306,28 @@ export default function LibraryScreen() {
     [payForResource, trackDownloadMutation, checkPlanAccess, showFeedback, qc],
   );
 
+  const handleLaunchInteractive = useCallback(
+    async (resource: Resource) => {
+      try {
+        const { token } = await generateViewTokenMutation.mutateAsync(
+          resource.id,
+        );
+        const webBase = (
+          process.env.EXPO_PUBLIC_WEB_URL ?? "https://admin.oumischool.com"
+        ).replace(/\/+$/, "");
+        const viewUrl = `${webBase}/resource/${resource.id}/view?token=${token}`;
+        await Linking.openURL(viewUrl);
+      } catch {
+        showFeedback(
+          "error",
+          "Erreur",
+          "Impossible de lancer la ressource interactive.",
+        );
+      }
+    },
+    [generateViewTokenMutation, showFeedback],
+  );
+
   const filteredResources = useMemo(() => {
     const source =
       activeTab === "owned"
@@ -364,28 +391,34 @@ export default function LibraryScreen() {
             <View style={styles.filterSection}>
               <Text style={styles.filterSectionTitle}>Type</Text>
               <View style={styles.filterChips}>
-                {(["all", "PDF", "Quiz", "Exercice"] as ResourceType[]).map(
-                  (type) => (
-                    <HapticPressable
-                      key={type}
+                {(
+                  [
+                    "all",
+                    "PDF",
+                    "Quiz",
+                    "Exercice",
+                    "Interactive",
+                  ] as ResourceType[]
+                ).map((type) => (
+                  <HapticPressable
+                    key={type}
+                    style={[
+                      styles.filterChip,
+                      selectedType === type && styles.filterChipActive,
+                    ]}
+                    onPress={() => setSelectedType(type)}
+                    hapticType="selection"
+                  >
+                    <Text
                       style={[
-                        styles.filterChip,
-                        selectedType === type && styles.filterChipActive,
+                        styles.filterChipText,
+                        selectedType === type && styles.filterChipTextActive,
                       ]}
-                      onPress={() => setSelectedType(type)}
-                      hapticType="selection"
                     >
-                      <Text
-                        style={[
-                          styles.filterChipText,
-                          selectedType === type && styles.filterChipTextActive,
-                        ]}
-                      >
-                        {type === "all" ? "Tous" : type}
-                      </Text>
-                    </HapticPressable>
-                  ),
-                )}
+                      {type === "all" ? "Tous" : type}
+                    </Text>
+                  </HapticPressable>
+                ))}
               </View>
             </View>
 
@@ -531,6 +564,10 @@ export default function LibraryScreen() {
         onPress={() => {
           if (blockedByPlan) {
             promptUpgrade();
+            return;
+          }
+          if (item.type === "Interactive") {
+            handleLaunchInteractive(item);
             return;
           }
           setSelectedResource(item);
@@ -788,7 +825,22 @@ export default function LibraryScreen() {
         </ScrollView>
 
         <View style={styles.viewerActions}>
-          {selectedResource?.isPaid && !selectedResource.hasEntitlement ? (
+          {selectedResource?.type === "Interactive" ? (
+            <TouchableOpacity
+              style={[styles.mainDownloadBtn, { backgroundColor: "#00838F" }]}
+              onPress={() =>
+                selectedResource && handleLaunchInteractive(selectedResource)
+              }
+              disabled={generateViewTokenMutation.isPending}
+            >
+              <Globe size={20} color={COLORS.white} />
+              <Text style={styles.mainDownloadText}>
+                {generateViewTokenMutation.isPending
+                  ? "Chargement…"
+                  : "▶ Lancer"}
+              </Text>
+            </TouchableOpacity>
+          ) : selectedResource?.isPaid && !selectedResource.hasEntitlement ? (
             <TouchableOpacity
               style={styles.buyButton}
               onPress={() =>

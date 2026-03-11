@@ -23,6 +23,7 @@ import {
   Music,
   Image as ImageIcon,
   File,
+  Globe,
   Download,
   Eye,
   Trash2,
@@ -44,6 +45,7 @@ import {
   useUploadResource,
   useUpdateResource,
   useDeleteResource,
+  useGenerateViewToken,
   resolveResourceUrl,
 } from "@/hooks/api/resources";
 import { useMyTutorProfile, useMyStudents } from "@/hooks/api/tutors";
@@ -73,6 +75,7 @@ const TYPE_ICONS: Record<
   audio: Music,
   image: ImageIcon,
   other: File,
+  interactive: Globe,
 };
 
 const TYPE_COLORS: Record<string, { bg: string; color: string }> = {
@@ -81,6 +84,7 @@ const TYPE_COLORS: Record<string, { bg: string; color: string }> = {
   audio: { bg: "#FFF7ED", color: "#EA580C" },
   image: { bg: "#FDF2F8", color: "#DB2777" },
   other: { bg: "#F3F4F6", color: "#6B7280" },
+  interactive: { bg: "#E0F7FA", color: "#00838F" },
 };
 
 interface Resource {
@@ -133,6 +137,7 @@ export default function TutorResourcesScreen() {
   const updateMutation = useUpdateResource();
   const deleteMutation = useDeleteResource();
   const uploadResourceMutation = useUploadResource();
+  const generateViewTokenMutation = useGenerateViewToken();
 
   const [modalVisible, setModalVisible] = useState(false);
   const [modalConfig, setModalConfig] = useState<{
@@ -204,8 +209,12 @@ export default function TutorResourcesScreen() {
 
   const handlePickFile = async () => {
     try {
+      const mimeTypes =
+        newResource.type === "Interactive"
+          ? ["text/html"]
+          : ["application/pdf", "image/*", "video/*"];
       const result = await DocumentPicker.getDocumentAsync({
-        type: ["application/pdf", "image/*", "video/*"],
+        type: mimeTypes,
         copyToCacheDirectory: true,
       });
 
@@ -271,11 +280,13 @@ export default function TutorResourcesScreen() {
     const normalizedSubject =
       SUBJECT_NORMALIZATION[newResource.subject] ?? newResource.subject;
     const normalizedType =
-      newResource.type === "Vidéo"
-        ? "video"
-        : newResource.type === "Quiz"
-          ? "other"
-          : "document";
+      newResource.type === "Interactive"
+        ? "interactive"
+        : newResource.type === "Vidéo"
+          ? "video"
+          : newResource.type === "Quiz"
+            ? "other"
+            : "document";
 
     const formData = new FormData();
     formData.append("title", newResource.title.trim());
@@ -370,11 +381,13 @@ export default function TutorResourcesScreen() {
     const normalizedSubject =
       SUBJECT_NORMALIZATION[newResource.subject] ?? newResource.subject;
     const normalizedType =
-      newResource.type === "Vidéo"
-        ? "video"
-        : newResource.type === "Quiz"
-          ? "other"
-          : "document";
+      newResource.type === "Interactive"
+        ? "interactive"
+        : newResource.type === "Vidéo"
+          ? "video"
+          : newResource.type === "Quiz"
+            ? "other"
+            : "document";
 
     const formData = new FormData();
     formData.append("title", newResource.title.trim());
@@ -546,6 +559,25 @@ export default function TutorResourcesScreen() {
     }
   };
 
+  const handleLaunchInteractive = async (resource: Resource) => {
+    try {
+      const { token } = await generateViewTokenMutation.mutateAsync(
+        resource.id,
+      );
+      const webBase = (
+        process.env.EXPO_PUBLIC_WEB_URL ?? "https://admin.oumischool.com"
+      ).replace(/\/+$/, "");
+      const viewUrl = `${webBase}/resource/${resource.id}/view?token=${token}`;
+      await Linking.openURL(viewUrl);
+    } catch {
+      showFeedbackModal(
+        "error",
+        "Erreur",
+        "Impossible de lancer la ressource interactive.",
+      );
+    }
+  };
+
   const renderResourceCard = (resource: Resource) => {
     const TypeIcon = TYPE_ICONS[resource.type] || FileText;
     const typeStyle = TYPE_COLORS[resource.type] || TYPE_COLORS.other;
@@ -643,13 +675,26 @@ export default function TutorResourcesScreen() {
         </View>
 
         <View style={styles.cardActions}>
-          <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => handleOpenResource(resource)}
-          >
-            <Eye size={16} color="#6366F1" />
-            <Text style={styles.actionText}>Voir</Text>
-          </TouchableOpacity>
+          {resource.type === "interactive" ? (
+            <TouchableOpacity
+              style={styles.actionBtn}
+              onPress={() => handleLaunchInteractive(resource)}
+              disabled={generateViewTokenMutation.isPending}
+            >
+              <Globe size={16} color="#00838F" />
+              <Text style={[styles.actionText, { color: "#00838F" }]}>
+                {generateViewTokenMutation.isPending ? "Chargement…" : "Lancer"}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.actionBtn}
+              onPress={() => handleOpenResource(resource)}
+            >
+              <Eye size={16} color="#6366F1" />
+              <Text style={styles.actionText}>Voir</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={styles.actionBtn}
             onPress={() => {
@@ -1183,7 +1228,7 @@ export default function TutorResourcesScreen() {
 
                 <Text style={styles.inputLabelField}>Format</Text>
                 <View style={styles.chipsRow}>
-                  {["PDF", "Quiz", "Vidéo"].map((t) => (
+                  {["PDF", "Quiz", "Vidéo", "Interactive"].map((t) => (
                     <TouchableOpacity
                       key={t}
                       style={[

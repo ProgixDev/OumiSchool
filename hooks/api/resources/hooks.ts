@@ -85,3 +85,9 @@ export function useAddToLibrary() {
     },
   });
 }
+
+export function useGenerateViewToken() {
+  return useMutation({
+    mutationFn: (id: string) => resourcesApi.generateViewToken(id),
+  });
+}

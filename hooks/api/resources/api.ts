@@ -22,7 +22,7 @@ export interface Resource {
 export interface CreateResourcePayload {
   title: string;
   subject: string;
-  type: "document" | "video" | "audio" | "image" | "other";
+  type: "document" | "video" | "audio" | "image" | "other" | "interactive";
   fileUrl: string;
   fileSize?: string;
   description?: string;
@@ -60,4 +60,9 @@ export const resourcesApi = {
     resolveResourceUrl(`/resources/${id}/download-secure`),
   addToLibrary: (id: string) =>
     apiClient.post<{ message: string }>(`/resources/${id}/add-to-library`),
+  generateViewToken: (id: string) =>
+    apiClient.post<{ token: string; expiresAt: string }>(
+      `/resources/${id}/view-token`,
+      {},
+    ),
 };
