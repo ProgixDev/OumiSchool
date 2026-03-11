@@ -84,6 +84,18 @@ app.use(
       return;
     }
 
+    if (resource?.type === "interactive") {
+      res.status(403).json({
+        success: false,
+        error: {
+          code: "FORBIDDEN",
+          message:
+            "Interactive resources must be accessed via /resources/:id/html?token=...",
+        },
+      });
+      return;
+    }
+
     next();
   },
   express.static(path.resolve(process.cwd(), "uploads")),

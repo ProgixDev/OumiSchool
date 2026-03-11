@@ -6,6 +6,7 @@ const ResourceTypeSchema = z.enum([
   "video",
   "audio",
   "image",
+  "interactive",
   "other",
 ]);
 const ResourceStatusSchema = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]);

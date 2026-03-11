@@ -50,6 +50,7 @@ const RESOURCE_TYPE_MIME_RULES: Record<string, string[]> = {
     "audio/mp4",
     "audio/webm",
   ],
+  [ResourceType.INTERACTIVE]: ["text/html"],
   [ResourceType.OTHER]: [],
 };
 
@@ -76,6 +77,7 @@ const ALLOWED_EXTENSIONS = new Set([
   ".wav",
   ".ogg",
   ".m4a",
+  ".html",
 ]);
 
 const ALLOWED_MIME_TYPES = new Set(

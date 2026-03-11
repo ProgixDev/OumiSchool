@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import path from "path";
 import {
   ForbiddenError,
@@ -6,6 +7,7 @@ import {
 } from "../../shared/errors/AppError";
 import {
   ResourceStatus,
+  ResourceType,
   SubscriptionStatus,
   UserRole,
 } from "../../shared/constants/enums";
@@ -495,4 +497,210 @@ export async function addToLibrary(
       orderId: null,
     },
   });
+}
+
+/**
+ * Generates a short-lived token that grants access to view an interactive
+ * (HTML) resource via the web viewer.  The caller must already be entitled
+ * to the resource (same rules as secure download).
+ */
+export async function generateViewToken(
+  userId: string,
+  resourceId: string,
+): Promise<{ token: string; expiresAt: Date }> {
+  const resource = await repo.findById(resourceId);
+  if (
+    !resource ||
+    resource.deletedAt ||
+    resource.status !== ResourceStatus.PUBLISHED
+  ) {
+    throw new NotFoundError("Resource not found");
+  }
+
+  if (resource.type !== ResourceType.INTERACTIVE) {
+    throw new ValidationError(
+      "View tokens are only available for interactive (HTML) resources",
+    );
+  }
+
+  const user = await requireActiveUser(userId);
+
+  // Admins and the resource owner (tutor) can always generate a token
+  const isPrivileged =
+    user.role === UserRole.ADMIN || resource.uploaderId === userId;
+
+  if (!isPrivileged) {
+    // Parent flow — validate entitlement the same way as secure download
+    const parent = await prisma.parent.findUnique({ where: { userId } });
+    if (!parent) {
+      throw new ForbiddenError("Accès refusé");
+    }
+
+    const sub = await prisma.subscription.findFirst({
+      where: { parentId: parent.id },
+      include: { plan: true },
+    });
+    const hasActiveSub =
+      sub?.status === SubscriptionStatus.ACTIVE &&
+      new Date(sub.expiresAt) >= new Date();
+
+    if (!resource.isPaid) {
+      if (!hasActiveSub || !sub!.plan.includesFreeResources) {
+        throw new ForbiddenError(
+          "Votre abonnement ne permet pas l'accès aux ressources gratuites.",
+        );
+      }
+    } else {
+      const isPlatform = await isPlatformResource(resource.uploaderId);
+      if (!isPlatform) {
+        const entitlement = await prisma.resourceEntitlement.findUnique({
+          where: {
+            parentId_resourceId: { parentId: parent.id, resourceId },
+          },
+        });
+        if (!entitlement) {
+          throw new ForbiddenError("Purchase required to access this resource");
+        }
+        if (entitlement.expiresAt && entitlement.expiresAt < new Date()) {
+          throw new ForbiddenError("Resource entitlement has expired");
+        }
+      } else {
+        if (!hasActiveSub || !sub!.plan.includesPaidResources) {
+          throw new ForbiddenError(
+            "Ce ressource payante nécessite un abonnement incluant l'accès aux ressources payantes",
+          );
+        }
+      }
+    }
+  }
+
+  // Find the parent record for the token (admins/tutors viewing won't have one,
+  // so we create a lightweight "system" parent lookup or use a nullable parentId).
+  // For simplicity, admins/tutors use the first available parent or we store
+  // parentId as the user's own parent record if it exists. Since the schema
+  // requires parentId, for admin/tutor we look up or create a placeholder.
+  let parentId: string;
+  const parentRecord = await prisma.parent.findUnique({ where: { userId } });
+  if (parentRecord) {
+    parentId = parentRecord.id;
+  } else if (isPrivileged) {
+    // For admins/tutors we store a sentinel — use their userId as parentId
+    // won't work because FK constraint. Instead, skip parentId constraint
+    // by finding any parent. Better: make parentId nullable or use userId.
+    // Simplest approach: for privileged users we just pick a system parent.
+    // Actually let's create the token without the FK by using a raw approach.
+    // BETTER: just generate the token in-memory without persisting for privileged users.
+    const token = crypto.randomBytes(32).toString("hex");
+    const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000); // 2 hours
+
+    // Store with a special marker — use a raw query or adjust model.
+    // For now, for privileged users we persist token with a workaround:
+    // find or create a system parent. Actually the cleanest solution:
+    // just return a signed token for privileged users without DB storage.
+    // We'll use a simple HMAC approach for admin/tutor tokens.
+    const secret = process.env.JWT_SECRET || "oumischool-secret";
+    const payload = `${resourceId}:${userId}:${expiresAt.getTime()}`;
+    const hmac = crypto
+      .createHmac("sha256", secret)
+      .update(payload)
+      .digest("hex");
+    const privilegedToken = `priv_${Buffer.from(payload).toString("base64url")}.${hmac}`;
+    return { token: privilegedToken, expiresAt };
+  } else {
+    throw new ForbiddenError("Accès refusé");
+  }
+
+  const token = crypto.randomBytes(32).toString("hex");
+  const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000); // 2 hours
+
+  await prisma.resourceViewToken.create({
+    data: {
+      resourceId,
+      parentId,
+      token,
+      expiresAt,
+    },
+  });
+
+  return { token, expiresAt };
+}
+
+/**
+ * Validates a view token and returns the absolute file-system path to the
+ * HTML file so the caller can stream it.
+ */
+export async function serveHtmlResource(
+  resourceId: string,
+  token: string,
+): Promise<string> {
+  if (!token) {
+    throw new ForbiddenError("Token is required");
+  }
+
+  const resource = await repo.findById(resourceId);
+  if (
+    !resource ||
+    resource.deletedAt ||
+    resource.status !== ResourceStatus.PUBLISHED
+  ) {
+    throw new NotFoundError("Resource not found");
+  }
+
+  if (resource.type !== ResourceType.INTERACTIVE) {
+    throw new ValidationError(
+      "This resource is not an interactive HTML resource",
+    );
+  }
+
+  // Check for privileged token (admin/tutor HMAC tokens)
+  if (token.startsWith("priv_")) {
+    const secret = process.env.JWT_SECRET || "oumischool-secret";
+    const [encodedPayload, hmac] = token.slice(5).split(".");
+    if (!encodedPayload || !hmac) {
+      throw new ForbiddenError("Invalid token");
+    }
+    const payload = Buffer.from(encodedPayload, "base64url").toString();
+    const expectedHmac = crypto
+      .createHmac("sha256", secret)
+      .update(payload)
+      .digest("hex");
+
+    if (!crypto.timingSafeEqual(Buffer.from(hmac), Buffer.from(expectedHmac))) {
+      throw new ForbiddenError("Invalid token");
+    }
+
+    const [tokenResourceId, , expiresAtStr] = payload.split(":");
+    if (tokenResourceId !== resourceId) {
+      throw new ForbiddenError("Token does not match this resource");
+    }
+    if (Date.now() > Number(expiresAtStr)) {
+      throw new ForbiddenError("Token has expired");
+    }
+  } else {
+    // Standard parent token — look up from DB
+    const viewToken = await prisma.resourceViewToken.findUnique({
+      where: { token },
+    });
+
+    if (!viewToken) {
+      throw new ForbiddenError("Invalid or expired token");
+    }
+    if (viewToken.resourceId !== resourceId) {
+      throw new ForbiddenError("Token does not match this resource");
+    }
+    if (new Date() > viewToken.expiresAt) {
+      throw new ForbiddenError("Token has expired");
+    }
+  }
+
+  // Increment view count
+  await repo.incrementViewCount(resourceId);
+
+  // Resolve the file path
+  if (resource.fileUrl.startsWith("/uploads/")) {
+    const filename = path.basename(resource.fileUrl);
+    return path.resolve(process.cwd(), "uploads", filename);
+  }
+
+  return resource.fileUrl;
 }

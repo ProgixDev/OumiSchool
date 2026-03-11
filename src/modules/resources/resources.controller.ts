@@ -11,6 +11,42 @@ import { ValidationError } from "../../shared/errors/AppError";
 import { UploadResourceMultipartSchema } from "./resources.types";
 import { isMimeAllowedForResourceType } from "../../shared/utils/upload";
 
+export async function generateViewToken(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const result = await service.generateViewToken(
+    req.user!.userId,
+    req.params.id,
+  );
+  sendSuccess(res, result);
+}
+
+export async function serveHtml(req: Request, res: Response): Promise<void> {
+  const token = req.query.token as string | undefined;
+  if (!token) {
+    res
+      .status(403)
+      .json({
+        success: false,
+        error: { code: "FORBIDDEN", message: "Token is required" },
+      });
+    return;
+  }
+
+  const filePath = await service.serveHtmlResource(req.params.id, token);
+
+  if (filePath.startsWith("http://") || filePath.startsWith("https://")) {
+    res.redirect(filePath);
+    return;
+  }
+
+  const content = await fs.readFile(filePath, "utf-8");
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.send(content);
+}
+
 export async function listResources(
   req: Request,
   res: Response,

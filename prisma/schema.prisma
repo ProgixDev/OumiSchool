@@ -79,15 +79,16 @@ model Parent {
 
   notes String?
 
-  subscription         Subscription?
-  children             Child[]
-  sessions             Session[]
-  reviews              Review[]
-  paymentMethods       PaymentMethod[]
-  orders               Order[]
-  entitlements         ResourceEntitlement[]
+  subscription          Subscription?
+  children              Child[]
+  sessions              Session[]
+  reviews               Review[]
+  paymentMethods        PaymentMethod[]
+  orders                Order[]
+  entitlements          ResourceEntitlement[]
   monthlyDownloadQuotas MonthlyDownloadQuota[]
-  favoriteTutors       FavoriteTutor[]
+  favoriteTutors        FavoriteTutor[]
+  viewTokens            ResourceViewToken[]
 
   @@index([userId])
 }
@@ -147,13 +148,13 @@ model Tutor {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  availability AvailabilitySlot[]
-  sessions     Session[]
-  revenues     Revenue[]
-  lessonSeries LessonSeries[]
-  lessons      Lesson[]
-  reviews      Review[]
-  payouts      Payout[]
+  availability   AvailabilitySlot[]
+  sessions       Session[]
+  revenues       Revenue[]
+  lessonSeries   LessonSeries[]
+  lessons        Lesson[]
+  reviews        Review[]
+  payouts        Payout[]
   favoriteTutors FavoriteTutor[]
 
   @@index([approvalStatus])
@@ -337,20 +338,20 @@ model ChildLessonAssignment {
 ///////////////////////////
 
 model Plan {
-  id           String   @id @default(uuid())
-  name         String   @unique
-  price        Float
-  description  String?
-  features     String[]
-  maxChildren  Int? // null = unlimited
-  includesFreeResources   Boolean @default(false)
-  includesPaidResources  Boolean @default(false)
-  maxResourceDownloads   Int     @default(0)
-  hasPrioritySupport    Boolean @default(false)
-  hasAdvancedAnalytics Boolean @default(false)
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                    String   @id @default(uuid())
+  name                  String   @unique
+  price                 Float
+  description           String?
+  features              String[]
+  maxChildren           Int? // null = unlimited
+  includesFreeResources Boolean  @default(false)
+  includesPaidResources Boolean  @default(false)
+  maxResourceDownloads  Int      @default(0)
+  hasPrioritySupport    Boolean  @default(false)
+  hasAdvancedAnalytics  Boolean  @default(false)
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
   subscriptions Subscription[]
 }
@@ -493,7 +494,7 @@ model Resource {
   title       String
   description String?
   subject     String
-  type        String    @default("document") // ResourceType: document | video | audio | image | other
+  type        String    @default("document") // ResourceType: document | video | audio | image | interactive | other
   status      String    @default("DRAFT") // ResourceStatus: DRAFT | PUBLISHED | ARCHIVED
   fileUrl     String
   fileSize    String?
@@ -510,6 +511,7 @@ model Resource {
 
   entitlements ResourceEntitlement[]
   revenues     Revenue[]
+  viewTokens   ResourceViewToken[]
 
   @@index([status])
   @@index([uploaderId])
@@ -631,13 +633,13 @@ model PlatformSetting {
 }
 
 model MonthlyDownloadQuota {
-  id         String   @id @default(uuid())
-  parentId   String
-  parent     Parent   @relation(fields: [parentId], references: [id])
-  year       Int
-  month      Int
-  downloads  Int      @default(0)
-  updatedAt  DateTime @updatedAt
+  id        String   @id @default(uuid())
+  parentId  String
+  parent    Parent   @relation(fields: [parentId], references: [id])
+  year      Int
+  month     Int
+  downloads Int      @default(0)
+  updatedAt DateTime @updatedAt
 
   @@unique([parentId, year, month])
   @@index([parentId])
@@ -699,4 +701,22 @@ model StripeEventLog {
   processed   Boolean   @default(false)
   processedAt DateTime?
   createdAt   DateTime  @default(now())
+}
+
+///////////////////////////
+// RESOURCE VIEW TOKENS
+///////////////////////////
+
+model ResourceViewToken {
+  id         String   @id @default(uuid())
+  resourceId String
+  resource   Resource @relation(fields: [resourceId], references: [id])
+  parentId   String
+  parent     Parent   @relation(fields: [parentId], references: [id])
+  token      String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([token])
+  @@index([resourceId])
 }

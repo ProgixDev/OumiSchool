@@ -7,6 +7,11 @@ import { UpdateResourceSchema, UploadResourceSchema } from "./resources.types";
 import { uploadMiddleware } from "../../shared/utils/upload";
 
 const router = Router();
+
+// Public route — token-validated, no JWT required
+router.get("/:id/html", asyncHandler(controller.serveHtml));
+
+// All routes below require authentication
 router.use(authenticate);
 router.get("/", asyncHandler(controller.listResources));
 router.get("/:id", asyncHandler(controller.getResource));
@@ -28,6 +33,7 @@ router.put(
   asyncHandler(controller.updateResource),
 );
 router.delete("/:id", asyncHandler(controller.deleteResource));
+router.post("/:id/view-token", asyncHandler(controller.generateViewToken));
 router.post("/:id/add-to-library", asyncHandler(controller.addToLibrary));
 router.get("/:id/download-secure", asyncHandler(controller.downloadSecure));
 router.post("/:id/view", asyncHandler(controller.incrementView));
