@@ -34,9 +34,7 @@ import {
   Sparkles,
   ChevronRight,
 } from "lucide-react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
 
-import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { useAppSelector, useAppDispatch } from "@/store/hooks";
 import { updateUser } from "@/store/slices/authSlice";
@@ -68,14 +66,14 @@ export default function ParentSettingsScreen() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [language, setLanguage] = useState("Français");
+  const [language] = useState("Français");
   const [pushNotifications, setPushNotifications] = useState(true);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [inAppNotifications, setInAppNotifications] = useState(true);
   const [dataSharing, setDataSharing] = useState(false);
   const [analytics, setAnalytics] = useState(true);
-  const [timezone, setTimezone] = useState("Europe/Paris");
-  const [units, setUnits] = useState("Métrique");
+  const [timezone] = useState("Europe/Paris");
+  const [units] = useState("Métrique");
 
   const notifPrefsInitialized = useRef(false);
 

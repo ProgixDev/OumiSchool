@@ -10,7 +10,10 @@ interface ErrorAlertProps {
   onDismiss?: () => void;
 }
 
-export const ErrorAlert: React.FC<ErrorAlertProps> = ({ message, onDismiss }) => {
+export const ErrorAlert: React.FC<ErrorAlertProps> = ({
+  message,
+  onDismiss,
+}) => {
   if (!message) return null;
 
   return (

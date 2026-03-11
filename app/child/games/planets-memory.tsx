@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { View, Text, StyleSheet, Pressable, Dimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { ArrowLeft, Star, Trophy } from "lucide-react-native";
@@ -40,12 +40,58 @@ export default function PlanetsMemoryGame() {
     initializeGame();
   }, []);
 
+  const checkMatch = useCallback(() => {
+    const [firstId, secondId] = flippedCards;
+    const firstCard = cards.find((c) => c.id === firstId);
+    const secondCard = cards.find((c) => c.id === secondId);
+
+    setMoves((prev) => prev + 1);
+
+    setTimeout(() => {
+      if (
+        firstCard &&
+        secondCard &&
+        firstCard.planetId === secondCard.planetId
+      ) {
+        // Match found
+        setCards((prev) =>
+          prev.map((c) =>
+            c.id === firstId || c.id === secondId
+              ? { ...c, isMatched: true }
+              : c,
+          ),
+        );
+        setScore((prev) => prev + 20);
+
+        // Check if game is won
+        const allMatched = cards.every(
+          (c) => c.isMatched || c.id === firstId || c.id === secondId,
+        );
+        if (allMatched) {
+          setGameWon(true);
+        }
+      } else {
+        // No match, flip back
+        setCards((prev) =>
+          prev.map((c) =>
+            c.id === firstId || c.id === secondId
+              ? { ...c, isFlipped: false }
+              : c,
+          ),
+        );
+      }
+
+      setFlippedCards([]);
+      setCanFlip(true);
+    }, 1000);
+  }, [flippedCards, cards]);
+
   useEffect(() => {
     if (flippedCards.length === 2) {
       setCanFlip(false);
       checkMatch();
     }
-  }, [flippedCards]);
+  }, [flippedCards, checkMatch]);
 
   const initializeGame = () => {
     const selectedPlanets = PLANETS.slice(0, 6);
@@ -85,52 +131,6 @@ export default function PlanetsMemoryGame() {
     );
 
     setFlippedCards((prev) => [...prev, cardId]);
-  };
-
-  const checkMatch = () => {
-    const [firstId, secondId] = flippedCards;
-    const firstCard = cards.find((c) => c.id === firstId);
-    const secondCard = cards.find((c) => c.id === secondId);
-
-    setMoves(moves + 1);
-
-    setTimeout(() => {
-      if (
-        firstCard &&
-        secondCard &&
-        firstCard.planetId === secondCard.planetId
-      ) {
-        // Match found
-        setCards((prev) =>
-          prev.map((c) =>
-            c.id === firstId || c.id === secondId
-              ? { ...c, isMatched: true }
-              : c,
-          ),
-        );
-        setScore(score + 20);
-
-        // Check if game is won
-        const allMatched = cards.every(
-          (c) => c.isMatched || c.id === firstId || c.id === secondId,
-        );
-        if (allMatched) {
-          setGameWon(true);
-        }
-      } else {
-        // No match, flip back
-        setCards((prev) =>
-          prev.map((c) =>
-            c.id === firstId || c.id === secondId
-              ? { ...c, isFlipped: false }
-              : c,
-          ),
-        );
-      }
-
-      setFlippedCards([]);
-      setCanFlip(true);
-    }, 1000);
   };
 
   const resetGame = () => {

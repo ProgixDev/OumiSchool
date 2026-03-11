@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { View, StyleSheet, ViewStyle, StyleProp, Animated } from "react-native";
 import { THEME } from "@/config/theme";
 
@@ -24,7 +24,7 @@ export function AnimatedProgress({
   duration = 800,
 }: AnimatedProgressProps) {
   const clampedProgress = Math.min(Math.max(progress, 0), 100);
-  const animatedWidth = new Animated.Value(0);
+  const animatedWidth = useMemo(() => new Animated.Value(0), []);
 
   useEffect(() => {
     if (animated) {
@@ -36,14 +36,14 @@ export function AnimatedProgress({
     } else {
       animatedWidth.setValue(clampedProgress);
     }
-  }, [clampedProgress, animated, duration]);
+  }, [clampedProgress, animated, duration, animatedWidth]);
 
   const width = animated
     ? animatedWidth.interpolate({
         inputRange: [0, 100],
         outputRange: ["0%", "100%"],
       })
-    : `${clampedProgress}%`;
+    : (`${clampedProgress}%` as `${number}%`);
 
   return (
     <View

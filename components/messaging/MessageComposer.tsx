@@ -14,8 +14,6 @@ import {
   Smile,
 } from "lucide-react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import { COLORS } from "@/config/colors";
-import { FONTS } from "@/config/fonts";
 
 interface MessageComposerProps {
   onSend: (message: string) => void;

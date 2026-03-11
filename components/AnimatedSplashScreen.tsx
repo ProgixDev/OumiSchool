@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { View, StyleSheet, Dimensions, Text } from "react-native";
 import Animated, {
   useSharedValue,
@@ -23,6 +23,12 @@ const PHOTO_3 = require("@/assets/images/3.svg");
 export const AnimatedSplashScreen: React.FC<{
   onFinish?: () => void;
 }> = ({ onFinish }) => {
+  const onFinishRef = useRef(onFinish);
+  useEffect(() => {
+    onFinishRef.current = onFinish;
+  }, [onFinish]);
+  const stableOnFinish = useCallback(() => onFinishRef.current?.(), []);
+
   // Animation du Logo
   const logoScale = useSharedValue(0);
   const logoOpacity = useSharedValue(0);
@@ -31,21 +37,20 @@ export const AnimatedSplashScreen: React.FC<{
   const contentOpacity = useSharedValue(0);
 
   // Valeurs animées pour les 3 photos
-  const p1 = {
-    s: useSharedValue(0),
-    y: useSharedValue(40),
-    r: useSharedValue(0),
-  };
-  const p2 = {
-    s: useSharedValue(0),
-    y: useSharedValue(40),
-    r: useSharedValue(0),
-  };
-  const p3 = {
-    s: useSharedValue(0),
-    y: useSharedValue(40),
-    r: useSharedValue(0),
-  };
+  const p1s = useSharedValue(0);
+  const p1y = useSharedValue(40);
+  const p1r = useSharedValue(0);
+  const p1 = useMemo(() => ({ s: p1s, y: p1y, r: p1r }), [p1s, p1y, p1r]);
+
+  const p2s = useSharedValue(0);
+  const p2y = useSharedValue(40);
+  const p2r = useSharedValue(0);
+  const p2 = useMemo(() => ({ s: p2s, y: p2y, r: p2r }), [p2s, p2y, p2r]);
+
+  const p3s = useSharedValue(0);
+  const p3y = useSharedValue(40);
+  const p3r = useSharedValue(0);
+  const p3 = useMemo(() => ({ s: p3s, y: p3y, r: p3r }), [p3s, p3y, p3r]);
 
   useEffect(() => {
     // 1. Apparition du logo
@@ -97,9 +102,9 @@ export const AnimatedSplashScreen: React.FC<{
     contentOpacity.value = withDelay(1200, withTiming(1, { duration: 600 }));
 
     // Fin du splash
-    const timer = setTimeout(() => onFinish?.(), 4500);
+    const timer = setTimeout(() => stableOnFinish(), 4500);
     return () => clearTimeout(timer);
-  }, []);
+  }, [contentOpacity, logoOpacity, logoScale, stableOnFinish, p1, p2, p3]);
 
   // Styles Animés
   const logoStyle = useAnimatedStyle(() => ({
@@ -107,7 +112,7 @@ export const AnimatedSplashScreen: React.FC<{
     transform: [{ scale: logoScale.value }],
   }));
 
-  const getPhotoStyle = (photo: any) =>
+  const usePhotoStyle = (photo: any) =>
     useAnimatedStyle(() => ({
       transform: [
         { scale: photo.s.value },
@@ -158,19 +163,19 @@ export const AnimatedSplashScreen: React.FC<{
       {/* --- PHOTOS SVG --- */}
       <View style={styles.photosWrapper}>
         <Animated.View
-          style={[styles.photoBox, styles.sidePhoto, getPhotoStyle(p1)]}
+          style={[styles.photoBox, styles.sidePhoto, usePhotoStyle(p1)]}
         >
           <Image source={PHOTO_1} style={styles.svgImage} />
         </Animated.View>
 
         <Animated.View
-          style={[styles.photoBox, styles.centerPhoto, getPhotoStyle(p2)]}
+          style={[styles.photoBox, styles.centerPhoto, usePhotoStyle(p2)]}
         >
           <Image source={PHOTO_2} style={styles.svgImage} />
         </Animated.View>
 
         <Animated.View
-          style={[styles.photoBox, styles.sidePhoto, getPhotoStyle(p3)]}
+          style={[styles.photoBox, styles.sidePhoto, usePhotoStyle(p3)]}
         >
           <Image source={PHOTO_3} style={styles.svgImage} />
         </Animated.View>
@@ -179,7 +184,7 @@ export const AnimatedSplashScreen: React.FC<{
       {/* --- TEXTES DE BIENVENUE --- */}
       <Animated.View style={[styles.textContainer, contentStyle]}>
         <Text style={styles.welcomeText}>Bienvenue sur</Text>
-        <Text style={styles.brandText}>Oumi'School</Text>
+        <Text style={styles.brandText}>Oumi’School</Text>
 
         {/* Barre de chargement stylisée */}
         <View style={styles.loadingBarContainer}>

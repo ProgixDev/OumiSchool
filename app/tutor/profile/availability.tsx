@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -661,7 +661,7 @@ export default function AvailabilityScreen() {
                             ]}
                             activeOpacity={0.7}
                           >
-                            <Trash2 size={16} color={COLORS.error} />
+                            <Trash2 size={16} color={COLORS.error.DEFAULT} />
                           </TouchableOpacity>
                         </View>
                       )}
@@ -852,7 +852,7 @@ export default function AvailabilityScreen() {
                   style={styles.timePickerButton}
                   activeOpacity={0.7}
                 >
-                  <Clock size={18} color={COLORS.error} />
+                  <Clock size={18} color={COLORS.error.DEFAULT} />
                   <Text style={styles.timePickerText}>{form.endTime}</Text>
                 </TouchableOpacity>
                 {showEndPicker && (
@@ -1363,7 +1363,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 14,
     borderRadius: 14,
-    backgroundColor: COLORS.error,
+    backgroundColor: COLORS.error.DEFAULT,
   },
   bulkBarTextDanger: {
     fontFamily: FONTS.secondary,
@@ -1512,7 +1512,7 @@ const styles = StyleSheet.create({
   validationError: {
     fontFamily: FONTS.secondary,
     fontSize: 13,
-    color: COLORS.error,
+    color: COLORS.error.DEFAULT,
     marginTop: 16,
   },
 

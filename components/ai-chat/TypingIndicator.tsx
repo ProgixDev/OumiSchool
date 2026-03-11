@@ -6,6 +6,7 @@ import Animated, {
   withRepeat,
   withSequence,
   withTiming,
+  withDelay,
   Easing,
 } from "react-native-reanimated";
 import { Sparkles } from "lucide-react-native";
@@ -35,8 +36,14 @@ export function TypingIndicator({ size = "small" }: TypingIndicatorProps) {
 
     dot2Opacity.value = withRepeat(
       withSequence(
-        withTiming(1, { duration, easing: Easing.inOut(Easing.ease), delay }),
-        withTiming(0.4, { duration, easing: Easing.inOut(Easing.ease), delay }),
+        withDelay(
+          delay,
+          withTiming(1, { duration, easing: Easing.inOut(Easing.ease) }),
+        ),
+        withDelay(
+          delay,
+          withTiming(0.4, { duration, easing: Easing.inOut(Easing.ease) }),
+        ),
       ),
       -1,
       false,
@@ -44,16 +51,14 @@ export function TypingIndicator({ size = "small" }: TypingIndicatorProps) {
 
     dot3Opacity.value = withRepeat(
       withSequence(
-        withTiming(1, {
-          duration,
-          easing: Easing.inOut(Easing.ease),
-          delay: delay * 2,
-        }),
-        withTiming(0.4, {
-          duration,
-          easing: Easing.inOut(Easing.ease),
-          delay: delay * 2,
-        }),
+        withDelay(
+          delay * 2,
+          withTiming(1, { duration, easing: Easing.inOut(Easing.ease) }),
+        ),
+        withDelay(
+          delay * 2,
+          withTiming(0.4, { duration, easing: Easing.inOut(Easing.ease) }),
+        ),
       ),
       -1,
       false,
@@ -67,7 +72,7 @@ export function TypingIndicator({ size = "small" }: TypingIndicatorProps) {
       -1,
       true,
     );
-  }, []);
+  }, [dot1Opacity, dot2Opacity, dot3Opacity, glowOpacity]);
 
   const dot1Style = useAnimatedStyle(() => ({ opacity: dot1Opacity.value }));
   const dot2Style = useAnimatedStyle(() => ({ opacity: dot2Opacity.value }));
@@ -82,13 +87,16 @@ export function TypingIndicator({ size = "small" }: TypingIndicatorProps) {
     <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
       <View style={{ alignItems: "center" }}>
         <Animated.View
-          style={{
-            position: "absolute",
-            width: avatarSize + 16,
-            height: avatarSize + 16,
-            borderRadius: (avatarSize + 16) / 2,
-            backgroundColor: "rgba(139, 92, 246, 0.3)",
-          }}
+          style={[
+            {
+              position: "absolute",
+              width: avatarSize + 16,
+              height: avatarSize + 16,
+              borderRadius: (avatarSize + 16) / 2,
+              backgroundColor: "rgba(139, 92, 246, 0.3)",
+            },
+            glowStyle,
+          ]}
         />
         <View
           style={{
@@ -117,31 +125,37 @@ export function TypingIndicator({ size = "small" }: TypingIndicatorProps) {
       >
         <View style={{ flexDirection: "row", gap: isLarge ? 6 : 4 }}>
           <Animated.View
-            style={{
-              width: dotSize,
-              height: dotSize,
-              borderRadius: dotSize / 2,
-              backgroundColor: "#A78BFA",
-              opacity: dot1Opacity.value,
-            }}
+            style={[
+              {
+                width: dotSize,
+                height: dotSize,
+                borderRadius: dotSize / 2,
+                backgroundColor: "#A78BFA",
+              },
+              dot1Style,
+            ]}
           />
           <Animated.View
-            style={{
-              width: dotSize,
-              height: dotSize,
-              borderRadius: dotSize / 2,
-              backgroundColor: "#A78BFA",
-              opacity: dot2Opacity.value,
-            }}
+            style={[
+              {
+                width: dotSize,
+                height: dotSize,
+                borderRadius: dotSize / 2,
+                backgroundColor: "#A78BFA",
+              },
+              dot2Style,
+            ]}
           />
           <Animated.View
-            style={{
-              width: dotSize,
-              height: dotSize,
-              borderRadius: dotSize / 2,
-              backgroundColor: "#A78BFA",
-              opacity: dot3Opacity.value,
-            }}
+            style={[
+              {
+                width: dotSize,
+                height: dotSize,
+                borderRadius: dotSize / 2,
+                backgroundColor: "#A78BFA",
+              },
+              dot3Style,
+            ]}
           />
         </View>
       </View>

@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { Text, StyleSheet } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -46,7 +46,7 @@ export const Toast: React.FC<ToastProps> = ({
 
       return () => clearTimeout(timer);
     }
-  }, [visible, duration, onHide]);
+  }, [visible, duration, onHide, translateY]);
 
   const animatedStyle = useAnimatedStyle(() => {
     return {
@@ -59,7 +59,7 @@ export const Toast: React.FC<ToastProps> = ({
       case "success":
         return COLORS.success;
       case "error":
-        return COLORS.error;
+        return COLORS.error.DEFAULT;
       case "warning":
         return COLORS.warning;
       case "info":

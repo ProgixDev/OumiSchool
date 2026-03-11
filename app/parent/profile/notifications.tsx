@@ -21,7 +21,6 @@ import {
 } from "lucide-react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
-import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { useParentMe, useUpdateParentProfile } from "@/hooks/api/parent";
 

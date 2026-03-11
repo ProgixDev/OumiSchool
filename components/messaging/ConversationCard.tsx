@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Image } from "react-native";
-import { COLORS } from "@/config/colors";
+
 import { FONTS } from "@/config/fonts";
 import { ChevronRight } from "lucide-react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";

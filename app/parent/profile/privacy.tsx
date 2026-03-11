@@ -22,9 +22,7 @@ import {
   Sparkles,
   ChevronRight,
 } from "lucide-react-native";
-import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 
-import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import {
   useParentMe,
@@ -222,7 +220,7 @@ export default function ParentPrivacyScreen() {
             <View style={styles.divider} />
             <View style={styles.settingRow}>
               <View style={styles.settingLeft}>
-                <Text style={styles.settingTitle}>Afficher l'email</Text>
+                <Text style={styles.settingTitle}>Afficher l’email</Text>
                 <Text style={styles.settingDescription}>
                   Visible par les tuteurs
                 </Text>
@@ -383,7 +381,7 @@ export default function ParentPrivacyScreen() {
         <View style={styles.policyCard}>
           <Text style={styles.policyTitle}>Politique de confidentialité</Text>
           <Text style={styles.policyText}>
-            En utilisant Oumi'School, vous acceptez notre politique de
+            En utilisant Oumi’School, vous acceptez notre politique de
             confidentialité. Nous nous engageons à protéger vos données
             personnelles conformément au RGPD.
           </Text>

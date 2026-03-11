@@ -17,14 +17,11 @@ import {
   Circle,
   BookOpen,
   Sparkles,
-  TrendingUp,
-  Award,
   Clock,
   ChevronRight,
   Filter,
 } from "lucide-react-native";
 
-import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 
 interface AvailableLesson {

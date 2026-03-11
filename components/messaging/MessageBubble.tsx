@@ -1,8 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet, Image } from "react-native";
 import { Check, CheckCheck } from "lucide-react-native";
-import { COLORS } from "@/config/colors";
-import { FONTS } from "@/config/fonts";
 import Animated, { FadeInRight, FadeInLeft } from "react-native-reanimated";
 
 interface MessageBubbleProps {

@@ -18,13 +18,10 @@ import {
   Calendar,
   Zap,
   Download,
-  Sparkles,
 } from "lucide-react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
-import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
-import { useAppSelector } from "@/store/hooks";
 
 interface PlanCardProps {
   name: string;
@@ -85,7 +82,6 @@ const PlanCard: React.FC<PlanCardProps> = ({
 
 export default function ParentSubscriptionScreen() {
   const router = useRouter();
-  const user = useAppSelector((state) => state.auth.user);
 
   const [currentPlan] = useState("family");
 
@@ -276,10 +272,12 @@ export default function ParentSubscriptionScreen() {
             style={styles.cancelButton}
             onPress={handleCancelSubscription}
           >
-            <Text style={styles.cancelButtonText}>Annuler l'abonnement</Text>
+            <Text style={styles.cancelButtonText}>
+              Annuler l\u2019abonnement
+            </Text>
           </TouchableOpacity>
           <Text style={styles.cancelNote}>
-            Vous gardez l'accès jusqu'à la fin de la période
+            Vous gardez l\u2019accès jusqu\u2019à la fin de la période
           </Text>
         </View>
 
