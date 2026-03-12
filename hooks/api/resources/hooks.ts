@@ -91,3 +91,11 @@ export function useGenerateViewToken() {
     mutationFn: (id: string) => resourcesApi.generateViewToken(id),
   });
 }
+
+export function useResourceActivity(id: string) {
+  return useQuery({
+    queryKey: [...resourceKeys.detail(id), "activity"],
+    queryFn: () => resourcesApi.getActivity(id),
+    enabled: !!id,
+  });
+}

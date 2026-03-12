@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -11,10 +11,14 @@ import {
   ActivityIndicator,
   RefreshControl,
   Linking,
-  Image,
   KeyboardAvoidingView,
   Platform,
+  Animated,
+  Image,
+  Alert,
 } from "react-native";
+import * as FileSystem from "expo-file-system";
+import * as Sharing from "expo-sharing";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   BookOpen,
@@ -26,8 +30,6 @@ import {
   Globe,
   Download,
   Eye,
-  Trash2,
-  MoreVertical,
   Plus,
   X,
   Search,
@@ -38,19 +40,26 @@ import {
   Unlock,
   ArrowUpDown,
   Upload,
+  BarChart2,
+  ShoppingCart,
+  Library,
+  TrendingUp,
+  RefreshCcw,
+  Users,
+  Archive,
 } from "lucide-react-native";
 
 import {
   useResources,
   useUploadResource,
   useUpdateResource,
-  useDeleteResource,
   useGenerateViewToken,
   resolveResourceUrl,
+  type ResourceActivity,
 } from "@/hooks/api/resources";
-import { useMyTutorProfile, useMyStudents } from "@/hooks/api/tutors";
+import { useMyTutorProfile } from "@/hooks/api/tutors";
 import * as DocumentPicker from "expo-document-picker";
-import { asNonEmptyString } from "@/utils/sessionDisplay";
+import { VideoView, useVideoPlayer } from "expo-video";
 
 const SUBJECT_NORMALIZATION: Record<string, string> = {
   Maths: "Mathématiques",
@@ -87,6 +96,705 @@ const TYPE_COLORS: Record<string, { bg: string; color: string }> = {
   interactive: { bg: "#E0F7FA", color: "#00838F" },
 };
 
+// ─── Skeleton primitives ──────────────────────────────────────────────────
+
+function SkeletonBox({
+  width,
+  height,
+  borderRadius = 8,
+  style,
+}: {
+  width?: number | string;
+  height: number;
+  borderRadius?: number;
+  style?: object;
+}) {
+  const opacity = useRef(new Animated.Value(0.35)).current;
+
+  useEffect(() => {
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 0.9,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.35,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, [opacity]);
+
+  return (
+    <Animated.View
+      style={[
+        {
+          width: width ?? "100%",
+          height,
+          borderRadius,
+          backgroundColor: "#E2E8F0",
+          opacity,
+        },
+        style,
+      ]}
+    />
+  );
+}
+
+function StatCardSkeleton() {
+  return (
+    <View style={skeletonStyles.statCard}>
+      <SkeletonBox width={28} height={28} borderRadius={8} />
+      <SkeletonBox
+        width={36}
+        height={20}
+        borderRadius={6}
+        style={{ marginTop: 6 }}
+      />
+      <SkeletonBox
+        width={52}
+        height={12}
+        borderRadius={4}
+        style={{ marginTop: 4 }}
+      />
+    </View>
+  );
+}
+
+function ResourceCardSkeleton() {
+  return (
+    <View style={skeletonStyles.card}>
+      {/* Header row */}
+      <View style={skeletonStyles.headerRow}>
+        <SkeletonBox width={44} height={44} borderRadius={12} />
+        <View style={skeletonStyles.headerInfo}>
+          <SkeletonBox width="70%" height={14} borderRadius={5} />
+          <SkeletonBox
+            width="40%"
+            height={11}
+            borderRadius={4}
+            style={{ marginTop: 6 }}
+          />
+        </View>
+      </View>
+      {/* Badges row */}
+      <View style={skeletonStyles.badgeRow}>
+        <SkeletonBox width={72} height={22} borderRadius={10} />
+        <SkeletonBox width={52} height={22} borderRadius={10} />
+      </View>
+      {/* Stats row */}
+      <View style={skeletonStyles.statsRow}>
+        <SkeletonBox width={60} height={14} borderRadius={4} />
+        <SkeletonBox width={60} height={14} borderRadius={4} />
+      </View>
+      {/* Actions row */}
+      <View style={skeletonStyles.actionsRow}>
+        <SkeletonBox height={34} borderRadius={10} style={{ flex: 1 }} />
+        <SkeletonBox height={34} borderRadius={10} style={{ flex: 1 }} />
+      </View>
+    </View>
+  );
+}
+
+const skeletonStyles = StyleSheet.create({
+  statCard: {
+    flex: 1,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 14,
+    padding: 14,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    gap: 4,
+  },
+  card: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "#F1F5F9",
+    gap: 14,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  headerInfo: {
+    flex: 1,
+    gap: 6,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  statsRow: {
+    flexDirection: "row",
+    gap: 16,
+    paddingTop: 4,
+  },
+  actionsRow: {
+    flexDirection: "row",
+    gap: 8,
+    paddingTop: 2,
+  },
+});
+
+// ─── Activity Modal ────────────────────────────────────────────────────────
+
+// Returns "il y a X jours / heures / minutes" or the full date if older than 30 days
+function relativeDate(dateStr: string): string {
+  const now = Date.now();
+  const ms = now - new Date(dateStr).getTime();
+  const minutes = Math.floor(ms / 60_000);
+  const hours = Math.floor(ms / 3_600_000);
+  const days = Math.floor(ms / 86_400_000);
+  if (minutes < 2) return "À l'instant";
+  if (minutes < 60) return `Il y a ${minutes} min`;
+  if (hours < 24) return `Il y a ${hours}h`;
+  if (days < 30) return `Il y a ${days}j`;
+  return new Date(dateStr).toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function ParentAvatar({
+  firstName,
+  lastName,
+  avatarUrl,
+  size = 44,
+}: {
+  firstName: string;
+  lastName: string;
+  avatarUrl: string | null;
+  size?: number;
+}) {
+  const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  // simple hash for a consistent hue from the name
+  const hue =
+    ((firstName.charCodeAt(0) ?? 65) * 37 +
+      (lastName.charCodeAt(0) ?? 65) * 17) %
+    360;
+  const bg = `hsl(${hue},55%,88%)`;
+  const fg = `hsl(${hue},45%,32%)`;
+
+  if (avatarUrl) {
+    return (
+      <Image
+        source={{ uri: avatarUrl }}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+        }}
+      />
+    );
+  }
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: bg,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Text
+        style={{
+          fontSize: size * 0.36,
+          fontWeight: "700",
+          color: fg,
+          letterSpacing: 0.5,
+        }}
+      >
+        {initials}
+      </Text>
+    </View>
+  );
+}
+
+function ActivityModal({
+  resource,
+  visible,
+  onClose,
+}: {
+  resource: Resource | null;
+  visible: boolean;
+  onClose: () => void;
+}) {
+  // Use bundled activity data — no separate network request needed
+  const activity = resource?.activity ?? null;
+  const isPaid = resource?.isPaid ?? false;
+
+  const totalRevenue =
+    activity?.type === "orders"
+      ? activity.entries.reduce(
+          (sum, e) => sum + (e.status === "PAID" ? e.amount : 0),
+          0,
+        )
+      : 0;
+
+  const totalRefunds =
+    activity?.type === "orders"
+      ? activity.entries.filter((e) => e.status === "REFUNDED").length
+      : 0;
+
+  const entries = activity?.entries ?? [];
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent>
+      <View style={activityStyles.overlay}>
+        <View style={activityStyles.sheet}>
+          {/* ── Header ── */}
+          <View style={activityStyles.header}>
+            <View style={activityStyles.headerLeft}>
+              <View
+                style={[
+                  activityStyles.headerIconWrap,
+                  { backgroundColor: isPaid ? "#EEF2FF" : "#F5F3FF" },
+                ]}
+              >
+                {isPaid ? (
+                  <ShoppingCart size={18} color="#6366F1" />
+                ) : (
+                  <Library size={18} color="#8B5CF6" />
+                )}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={activityStyles.headerTitle}>
+                  {isPaid ? "Historique des achats" : "Ajouts bibliothèque"}
+                </Text>
+                <Text style={activityStyles.headerSub} numberOfLines={1}>
+                  {resource?.title ?? ""}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity style={activityStyles.closeBtn} onPress={onClose}>
+              <X size={18} color="#64748B" />
+            </TouchableOpacity>
+          </View>
+
+          {/* ── Summary row ── */}
+          <View style={activityStyles.summaryRow}>
+            {isPaid ? (
+              <>
+                <View style={activityStyles.summaryCard}>
+                  <View
+                    style={[
+                      activityStyles.summaryIcon,
+                      { backgroundColor: "#EEF2FF" },
+                    ]}
+                  >
+                    <Users size={15} color="#6366F1" />
+                  </View>
+                  <Text style={activityStyles.summaryValue}>
+                    {entries.length}
+                  </Text>
+                  <Text style={activityStyles.summaryLabel}>Acheteurs</Text>
+                </View>
+                <View style={activityStyles.summaryCard}>
+                  <View
+                    style={[
+                      activityStyles.summaryIcon,
+                      { backgroundColor: "#F0FDF4" },
+                    ]}
+                  >
+                    <TrendingUp size={15} color="#16A34A" />
+                  </View>
+                  <Text
+                    style={[activityStyles.summaryValue, { color: "#16A34A" }]}
+                  >
+                    {(totalRevenue / 100).toFixed(2)}€
+                  </Text>
+                  <Text style={activityStyles.summaryLabel}>Revenus</Text>
+                </View>
+                <View style={activityStyles.summaryCard}>
+                  <View
+                    style={[
+                      activityStyles.summaryIcon,
+                      { backgroundColor: "#FEF2F2" },
+                    ]}
+                  >
+                    <RefreshCcw size={15} color="#EF4444" />
+                  </View>
+                  <Text
+                    style={[activityStyles.summaryValue, { color: "#EF4444" }]}
+                  >
+                    {totalRefunds}
+                  </Text>
+                  <Text style={activityStyles.summaryLabel}>Remboursés</Text>
+                </View>
+              </>
+            ) : (
+              <View style={[activityStyles.summaryCard, { flex: 1 }]}>
+                <View
+                  style={[
+                    activityStyles.summaryIcon,
+                    { backgroundColor: "#F5F3FF" },
+                  ]}
+                >
+                  <Library size={15} color="#8B5CF6" />
+                </View>
+                <Text
+                  style={[activityStyles.summaryValue, { color: "#7C3AED" }]}
+                >
+                  {entries.length}
+                </Text>
+                <Text style={activityStyles.summaryLabel}>
+                  {entries.length === 1 ? "Parent abonné" : "Parents abonnés"}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {/* ── List header ── */}
+          <View style={activityStyles.listHeader}>
+            {isPaid ? (
+              <ShoppingCart size={13} color="#64748B" />
+            ) : (
+              <Library size={13} color="#64748B" />
+            )}
+            <Text style={activityStyles.listHeaderText}>
+              {isPaid ? "Détail des transactions" : "Détail des accès"}
+            </Text>
+            <View style={activityStyles.countBadge}>
+              <Text style={activityStyles.countBadgeText}>
+                {entries.length}
+              </Text>
+            </View>
+          </View>
+
+          {/* ── Entries ── */}
+          <ScrollView
+            style={activityStyles.list}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={activityStyles.listContent}
+          >
+            {entries.length === 0 ? (
+              <View style={activityStyles.centeredState}>
+                {isPaid ? (
+                  <ShoppingCart size={40} color="#CBD5E1" />
+                ) : (
+                  <Library size={40} color="#CBD5E1" />
+                )}
+                <Text style={activityStyles.emptyTitle}>
+                  {isPaid ? "Aucun achat" : "Aucun ajout"}
+                </Text>
+                <Text style={activityStyles.emptySubtitle}>
+                  {isPaid
+                    ? "L'historique apparaîtra ici après le premier achat."
+                    : "Les ajouts à la bibliothèque apparaîtront ici."}
+                </Text>
+              </View>
+            ) : (
+              entries.map((entry, index) => {
+                const firstName = entry.firstName ?? "";
+                const lastName = entry.lastName ?? "";
+                const avatarUrl = entry.avatarUrl ?? null;
+                const fullName =
+                  `${firstName} ${lastName}`.trim() || entry.email;
+
+                return (
+                  <View
+                    key={entry.id}
+                    style={[
+                      activityStyles.entryCard,
+                      index < entries.length - 1 &&
+                        activityStyles.entryCardBorder,
+                    ]}
+                  >
+                    {/* Avatar + name block */}
+                    <View style={activityStyles.entryTop}>
+                      <ParentAvatar
+                        firstName={firstName}
+                        lastName={lastName}
+                        avatarUrl={avatarUrl}
+                        size={44}
+                      />
+                      <View style={activityStyles.entryNameBlock}>
+                        <Text
+                          style={activityStyles.entryFullName}
+                          numberOfLines={1}
+                        >
+                          {fullName}
+                        </Text>
+                        <Text
+                          style={activityStyles.entryEmail}
+                          numberOfLines={1}
+                        >
+                          {entry.email}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Date row */}
+                    <View style={activityStyles.entryDateRow}>
+                      <Eye size={11} color="#94A3B8" />
+                      <Text style={activityStyles.entryRelDate}>
+                        {relativeDate(entry.date)}
+                      </Text>
+                      <Text style={activityStyles.entryFullDate}>
+                        {new Date(entry.date).toLocaleDateString("fr-FR", {
+                          day: "numeric",
+                          month: "long",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const activityStyles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    justifyContent: "flex-end",
+  },
+  sheet: {
+    backgroundColor: "#fff",
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingBottom: 36,
+    maxHeight: "90%",
+  },
+
+  // Header
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+  },
+  headerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flex: 1,
+  },
+  headerIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#1E293B",
+  },
+  headerSub: {
+    fontSize: 12,
+    color: "#94A3B8",
+    marginTop: 2,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "#F1F5F9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  // Summary
+  summaryRow: {
+    flexDirection: "row",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+  },
+  summaryCard: {
+    flex: 1,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  summaryIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  summaryValue: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#1E293B",
+  },
+  summaryLabel: {
+    fontSize: 10,
+    color: "#94A3B8",
+    textAlign: "center",
+  },
+
+  // List header
+  listHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+  },
+  listHeaderText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#64748B",
+    flex: 1,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  countBadge: {
+    backgroundColor: "#EEF2FF",
+    borderRadius: 20,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  countBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#6366F1",
+  },
+
+  // Scroll list
+  list: {
+    flex: 1,
+  },
+  listContent: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 8,
+  },
+
+  // Empty state
+  centeredState: {
+    alignItems: "center",
+    paddingVertical: 48,
+    gap: 10,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#1E293B",
+    marginTop: 4,
+  },
+  emptySubtitle: {
+    fontSize: 12,
+    color: "#94A3B8",
+    textAlign: "center",
+    paddingHorizontal: 32,
+  },
+
+  // Entry card
+  entryCard: {
+    paddingVertical: 14,
+    gap: 10,
+  },
+  entryCardBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+  },
+  entryTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  entryNameBlock: {
+    flex: 1,
+    gap: 2,
+  },
+  entryFullName: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#1E293B",
+  },
+  entryEmail: {
+    fontSize: 12,
+    color: "#64748B",
+  },
+  entryAmountBlock: {
+    alignItems: "flex-end",
+    gap: 4,
+  },
+  entryAmount: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  entryStatusBadge: {
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  entryStatusText: {
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  libraryBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#F5F3FF",
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  libraryBadgeText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#7C3AED",
+  },
+  entryDateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingLeft: 56, // align under name (44px avatar + 12px gap)
+  },
+  entryRelDate: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#475569",
+  },
+  entryFullDate: {
+    fontSize: 11,
+    color: "#94A3B8",
+  },
+});
+
+// ─── Main Screen ────────────────────────────────────────────────────────────
+
 interface Resource {
   id: string;
   title: string;
@@ -102,40 +810,23 @@ interface Resource {
   downloads: number;
   views: number;
   createdAt: string;
+  activity?: ResourceActivity;
 }
-
-const resolveStudentDisplayName = (item: any): string => {
-  const userFirstName = asNonEmptyString(item?.child?.user?.firstName);
-  const userLastName = asNonEmptyString(item?.child?.user?.lastName);
-  const composedUserName = [userFirstName ?? "", userLastName ?? ""]
-    .join(" ")
-    .trim();
-  const emailPrefix = asNonEmptyString(item?.child?.user?.email)?.split("@")[0];
-  const candidates = [
-    composedUserName,
-    item?.child?.fullName,
-    item?.child?.name,
-    item?.childName,
-    item?.studentName,
-    emailPrefix,
-    item?.name,
-  ].filter((value): value is string => Boolean(value));
-
-  return candidates[0] ?? "Élève";
-};
 
 export default function TutorResourcesScreen() {
   const { data: tutorProfile } = useMyTutorProfile();
   const {
     data: apiResources = [],
     isLoading,
+    isFetched,
     refetch,
   } = useResources(
     tutorProfile?.userId ? { uploaderId: tutorProfile.userId } : undefined,
   );
-  const { data: myStudentsData = [] } = useMyStudents();
+
+  // True only on the very first load (no cached data yet)
+  const isFirstLoad = isLoading && !isFetched;
   const updateMutation = useUpdateResource();
-  const deleteMutation = useDeleteResource();
   const uploadResourceMutation = useUploadResource();
   const generateViewTokenMutation = useGenerateViewToken();
 
@@ -162,57 +853,98 @@ export default function TutorResourcesScreen() {
   const [subjectFilter, setSubjectFilter] = useState<string>("ALL");
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [showActivityModal, setShowActivityModal] = useState(false);
+  const [showStatusDropdown, setShowStatusDropdown] = useState(false);
+  const [showSubjectDropdown, setShowSubjectDropdown] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
+  const [activityResource, setActivityResource] = useState<Resource | null>(
+    null,
+  );
   const [selectedResource, setSelectedResource] = useState<Resource | null>(
     null,
   );
+  const [downloadingResourceId, setDownloadingResourceId] = useState<
+    string | null
+  >(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [formTouched, setFormTouched] = useState(false);
+
+  const videoPlayer = useVideoPlayer(null);
 
   const [newResource, setNewResource] = useState({
     title: "",
-    type: "PDF",
-    targetStudentId: "",
+    description: "",
+    type: "document",
     subject: "",
     isPaid: false,
     price: "",
+    tags: [] as string[],
     uploadedFileName: "",
     uploadedFileUri: "",
     uploadedFileSize: "",
     uploadedFileMimeType: "",
   });
 
-  const students = useMemo(
-    () =>
-      (Array.isArray(myStudentsData) ? myStudentsData : []).map(
-        (item: any, index: number) => {
-          const childId =
-            asNonEmptyString(item?.child?.id) ??
-            asNonEmptyString(item?.child?.childId) ??
-            `student-${index}`;
-          return {
-            id: childId,
-            name: resolveStudentDisplayName(item),
-            image:
-              item?.child?.avatar ??
-              "https://cdn-icons-png.flaticon.com/512/4140/4140048.png",
-          };
-        },
-      ),
-    [myStudentsData],
-  );
+  const [tagInput, setTagInput] = useState("");
+
+  const formErrors = {
+    title: !newResource.title.trim() ? "Le titre est requis" : null,
+    file: !newResource.uploadedFileUri
+      ? "Veuillez sélectionner un fichier"
+      : null,
+    subject: !newResource.subject ? "Veuillez sélectionner une matière" : null,
+    price:
+      newResource.isPaid && !newResource.price ? "Le prix est requis" : null,
+  };
+
+  const canPublish =
+    !formErrors.title &&
+    !formErrors.file &&
+    !formErrors.subject &&
+    !formErrors.price;
+  const canDraft = !formErrors.title && !formErrors.file;
+
+  const resetForm = () => {
+    setNewResource({
+      title: "",
+      description: "",
+      type: "document",
+      subject: "",
+      isPaid: false,
+      price: "",
+      tags: [],
+      uploadedFileName: "",
+      uploadedFileUri: "",
+      uploadedFileSize: "",
+      uploadedFileMimeType: "",
+    });
+    setTagInput("");
+    setFormTouched(false);
+  };
 
   useEffect(() => {
-    if (!newResource.targetStudentId && students[0]?.id) {
-      setNewResource((prev) => ({ ...prev, targetStudentId: students[0].id }));
+    if (newResource.type === "video" && newResource.uploadedFileUri) {
+      videoPlayer.replace(newResource.uploadedFileUri);
     }
-  }, [newResource.targetStudentId, students]);
+  }, [newResource.uploadedFileUri, newResource.type, videoPlayer]);
 
   const handlePickFile = async () => {
     try {
-      const mimeTypes =
-        newResource.type === "Interactive"
+      const mimeTypes: string[] =
+        newResource.type === "interactive"
           ? ["text/html"]
-          : ["application/pdf", "image/*", "video/*"];
+          : newResource.type === "video"
+            ? ["video/mp4", "video/quicktime", "video/x-msvideo", "video/webm"]
+            : [
+                "application/pdf",
+                "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.ms-powerpoint",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                "text/plain",
+              ];
       const result = await DocumentPicker.getDocumentAsync({
         type: mimeTypes,
         copyToCacheDirectory: true,
@@ -245,58 +977,19 @@ export default function TutorResourcesScreen() {
   };
 
   const handleAddResource = async () => {
-    if (!newResource.title) {
-      showFeedbackModal(
-        "error",
-        "Erreur",
-        "Veuillez donner un titre à la ressource.",
-      );
-      return;
-    }
-    if (!newResource.uploadedFileUri) {
-      showFeedbackModal("error", "Erreur", "Veuillez uploader un fichier.");
-      return;
-    }
-    if (!newResource.subject) {
-      showFeedbackModal(
-        "error",
-        "Erreur",
-        "Veuillez sélectionner une matière.",
-      );
-      return;
-    }
-    if (newResource.isPaid && !newResource.price) {
-      showFeedbackModal(
-        "error",
-        "Erreur",
-        "Veuillez indiquer le prix de la ressource.",
-      );
-      return;
-    }
+    setFormTouched(true);
+    if (!canPublish) return;
 
-    const targetStudent = students.find(
-      (student) => student.id === newResource.targetStudentId,
-    );
     const normalizedSubject =
       SUBJECT_NORMALIZATION[newResource.subject] ?? newResource.subject;
-    const normalizedType =
-      newResource.type === "Interactive"
-        ? "interactive"
-        : newResource.type === "Vidéo"
-          ? "video"
-          : newResource.type === "Quiz"
-            ? "other"
-            : "document";
-
     const formData = new FormData();
     formData.append("title", newResource.title.trim());
+    if (newResource.description?.trim()) {
+      formData.append("description", newResource.description.trim());
+    }
     formData.append("subject", normalizedSubject);
-    formData.append("type", normalizedType);
+    formData.append("type", newResource.type);
     formData.append("status", "PUBLISHED");
-    formData.append(
-      "tags",
-      targetStudent?.name ? `student:${targetStudent.name}` : "student",
-    );
     if (newResource.isPaid) {
       formData.append("tags", "paid");
       formData.append("tags", `price:${newResource.price}`);
@@ -308,6 +1001,9 @@ export default function TutorResourcesScreen() {
     } else {
       formData.append("tags", "free");
       formData.append("isPaid", "false");
+    }
+    for (const tag of newResource.tags) {
+      formData.append("tags", tag);
     }
 
     formData.append("file", {
@@ -325,18 +1021,7 @@ export default function TutorResourcesScreen() {
         `"${newResource.title}" a été uploadée et publiée.`,
         () => {
           setShowShareModal(false);
-          setNewResource({
-            title: "",
-            type: "PDF",
-            targetStudentId: students[0]?.id ?? "",
-            subject: tutorSubjects[0] || "",
-            isPaid: false,
-            price: "",
-            uploadedFileName: "",
-            uploadedFileUri: "",
-            uploadedFileSize: "",
-            uploadedFileMimeType: "",
-          });
+          resetForm();
           refetch();
         },
       );
@@ -354,50 +1039,19 @@ export default function TutorResourcesScreen() {
   };
 
   const handleSaveDraft = async () => {
-    if (!newResource.title) {
-      showFeedbackModal(
-        "error",
-        "Erreur",
-        "Veuillez donner un titre à la ressource.",
-      );
-      return;
-    }
-    if (!newResource.uploadedFileUri) {
-      showFeedbackModal("error", "Erreur", "Veuillez uploader un fichier.");
-      return;
-    }
-    if (!newResource.subject) {
-      showFeedbackModal(
-        "error",
-        "Erreur",
-        "Veuillez sélectionner une matière.",
-      );
-      return;
-    }
+    setFormTouched(true);
+    if (!canDraft) return;
 
-    const targetStudent = students.find(
-      (student) => student.id === newResource.targetStudentId,
-    );
     const normalizedSubject =
       SUBJECT_NORMALIZATION[newResource.subject] ?? newResource.subject;
-    const normalizedType =
-      newResource.type === "Interactive"
-        ? "interactive"
-        : newResource.type === "Vidéo"
-          ? "video"
-          : newResource.type === "Quiz"
-            ? "other"
-            : "document";
-
     const formData = new FormData();
     formData.append("title", newResource.title.trim());
+    if (newResource.description?.trim()) {
+      formData.append("description", newResource.description.trim());
+    }
     formData.append("subject", normalizedSubject);
-    formData.append("type", normalizedType);
+    formData.append("type", newResource.type);
     formData.append("status", "DRAFT");
-    formData.append(
-      "tags",
-      targetStudent?.name ? `student:${targetStudent.name}` : "student",
-    );
     if (newResource.isPaid) {
       formData.append("tags", "paid");
       formData.append("tags", `price:${newResource.price}`);
@@ -409,6 +1063,9 @@ export default function TutorResourcesScreen() {
     } else {
       formData.append("tags", "free");
       formData.append("isPaid", "false");
+    }
+    for (const tag of newResource.tags) {
+      formData.append("tags", tag);
     }
 
     formData.append("file", {
@@ -508,29 +1165,45 @@ export default function TutorResourcesScreen() {
     };
   }, [myResources]);
 
-  const handleDelete = (resource: Resource) => {
-    showFeedbackModal(
-      "error",
-      "Supprimer la ressource",
-      `Êtes-vous sûr de vouloir supprimer "${resource.title}" ?`,
-      async () => {
-        try {
-          await deleteMutation.mutateAsync(resource.id);
-          showFeedbackModal(
-            "success",
-            "Succès",
-            "Ressource supprimée avec succès",
-          );
-        } catch {
-          showFeedbackModal(
-            "error",
-            "Erreur",
-            "Impossible de supprimer la ressource",
-          );
-        }
-      },
-    );
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setIsRefreshing(false);
+    }
   };
+
+  const handlePullRefresh = async () => {
+    setIsPullRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setIsPullRefreshing(false);
+    }
+  };
+
+  const STATUS_OPTIONS = [
+    { value: "ALL", label: "Tous les statuts" },
+    { value: "PUBLISHED", label: "Publiés" },
+    { value: "DRAFT", label: "Brouillons" },
+    { value: "ARCHIVED", label: "Archivés" },
+  ];
+
+  const subjectOptions = [
+    { value: "ALL", label: "Toutes les matières" },
+    ...tutorSubjects.map((s: string) => ({
+      value: s,
+      label: SUBJECT_NORMALIZATION[s] ?? s,
+    })),
+  ];
+
+  const currentStatusLabel =
+    STATUS_OPTIONS.find((o) => o.value === statusFilter)?.label ??
+    "Tous les statuts";
+  const currentSubjectLabel =
+    subjectOptions.find((o) => o.value === subjectFilter)?.label ??
+    "Toutes les matières";
 
   const handleStatusChange = async (newStatus: string) => {
     if (!selectedResource) return;
@@ -550,12 +1223,52 @@ export default function TutorResourcesScreen() {
     }
   };
 
-  const handleOpenResource = async (resource: Resource) => {
-    const url = resolveResourceUrl(resource.fileUrl);
+  const handleDownloadResource = async (resource: Resource) => {
+    const resolvedUrl = resolveResourceUrl(resource.fileUrl);
+    if (!resolvedUrl) {
+      Alert.alert("Erreur", "Aucun fichier associé à cette ressource.");
+      return;
+    }
     try {
-      await Linking.openURL(url);
-    } catch {
-      showFeedbackModal("error", "Erreur", "Impossible d'ouvrir le fichier");
+      setDownloadingResourceId(resource.id);
+      const safeName = resource.title.replace(/[^a-zA-Z0-9_\-. ]/g, "_");
+      const extension = resolvedUrl.split(".").pop()?.split("?")[0] || "bin";
+      const fileName = `${safeName}.${extension}`;
+
+      const localFile = new FileSystem.File(FileSystem.Paths.cache, fileName);
+
+      // Remove old cached copy if it exists
+      if (localFile.exists) {
+        localFile.delete();
+      }
+
+      const response = await fetch(resolvedUrl);
+      if (!response.ok) {
+        Alert.alert(
+          "Erreur",
+          "Le téléchargement a échoué. Veuillez réessayer.",
+        );
+        return;
+      }
+
+      const blob = await response.blob();
+      const arrayBuffer = await blob.arrayBuffer();
+      localFile.write(new Uint8Array(arrayBuffer));
+
+      const isSharingAvailable = await Sharing.isAvailableAsync();
+      if (isSharingAvailable) {
+        await Sharing.shareAsync(localFile.uri, {
+          mimeType: blob.type || "application/octet-stream",
+          dialogTitle: `Enregistrer ${resource.title}`,
+        });
+      } else {
+        Alert.alert("Succès", "Fichier téléchargé avec succès.");
+      }
+    } catch (error) {
+      console.error("Download error:", error);
+      Alert.alert("Erreur", "Une erreur est survenue lors du téléchargement.");
+    } finally {
+      setDownloadingResourceId(null);
     }
   };
 
@@ -614,14 +1327,6 @@ export default function TutorResourcesScreen() {
               </Text>
             </View>
           </View>
-          <TouchableOpacity
-            style={styles.moreBtn}
-            onPress={() => {
-              setSelectedResource(resource);
-            }}
-          >
-            <MoreVertical size={20} color="#64748B" />
-          </TouchableOpacity>
         </View>
 
         <View style={styles.cardDetails}>
@@ -675,7 +1380,7 @@ export default function TutorResourcesScreen() {
         </View>
 
         <View style={styles.cardActions}>
-          {resource.type === "interactive" ? (
+          {resource.type === "interactive" && (
             <TouchableOpacity
               style={styles.actionBtn}
               onPress={() => handleLaunchInteractive(resource)}
@@ -686,15 +1391,35 @@ export default function TutorResourcesScreen() {
                 {generateViewTokenMutation.isPending ? "Chargement…" : "Lancer"}
               </Text>
             </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              style={styles.actionBtn}
-              onPress={() => handleOpenResource(resource)}
-            >
-              <Eye size={16} color="#6366F1" />
-              <Text style={styles.actionText}>Voir</Text>
-            </TouchableOpacity>
           )}
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={() => handleDownloadResource(resource)}
+            disabled={downloadingResourceId === resource.id}
+          >
+            {downloadingResourceId === resource.id ? (
+              <ActivityIndicator size={16} color="#10B981" />
+            ) : (
+              <Download size={16} color="#10B981" />
+            )}
+            <Text style={[styles.actionText, { color: "#10B981" }]}>
+              {downloadingResourceId === resource.id
+                ? "Téléch…"
+                : "Télécharger"}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={() => {
+              setActivityResource(resource);
+              setShowActivityModal(true);
+            }}
+          >
+            <BarChart2 size={16} color="#6366F1" />
+            <Text style={[styles.actionText, { color: "#6366F1" }]}>
+              Activité
+            </Text>
+          </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionBtn}
             onPress={() => {
@@ -707,15 +1432,6 @@ export default function TutorResourcesScreen() {
               Statut
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => handleDelete(resource)}
-          >
-            <Trash2 size={16} color="#EF4444" />
-            <Text style={[styles.actionText, { color: "#EF4444" }]}>
-              Supprimer
-            </Text>
-          </TouchableOpacity>
         </View>
       </View>
     );
@@ -726,7 +1442,12 @@ export default function TutorResourcesScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={isLoading} onRefresh={refetch} />
+          <RefreshControl
+            refreshing={isPullRefreshing}
+            onRefresh={handlePullRefresh}
+            tintColor="#6366F1"
+            colors={["#6366F1"]}
+          />
         }
       >
         <View style={styles.header}>
@@ -734,44 +1455,50 @@ export default function TutorResourcesScreen() {
             <Text style={styles.headerLabel}>MES RESSOURCES</Text>
             <Text style={styles.headerTitle}>Gestionnaire</Text>
           </View>
-          <TouchableOpacity
-            style={styles.shareButton}
-            onPress={() => setShowShareModal(true)}
-          >
-            <Plus size={20} color="white" />
-          </TouchableOpacity>
         </View>
 
+        {/* ── Stats grid ── */}
         <View style={styles.statsGrid}>
-          <View style={[styles.statCard, styles.statCardPrimary]}>
-            <BookOpen size={24} color="#6366F1" />
-            <Text style={styles.statNumber}>{stats.total}</Text>
-            <Text style={styles.statLabel}>Total</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Check size={24} color="#10B981" />
-            <Text style={[styles.statNumber, { color: "#10B981" }]}>
-              {stats.published}
-            </Text>
-            <Text style={styles.statLabel}>Publiés</Text>
-          </View>
-          <View style={styles.statCard}>
-            <FileText size={24} color="#F59E0B" />
-            <Text style={[styles.statNumber, { color: "#F59E0B" }]}>
-              {stats.drafts}
-            </Text>
-            <Text style={styles.statLabel}>Brouillons</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Download size={24} color="#6366F1" />
-            <Text style={[styles.statNumber, { color: "#6366F1" }]}>
-              {stats.totalDownloads}
-            </Text>
-            <Text style={styles.statLabel}>Télécharg.</Text>
-          </View>
+          {isFirstLoad ? (
+            <>
+              <StatCardSkeleton />
+              <StatCardSkeleton />
+              <StatCardSkeleton />
+              <StatCardSkeleton />
+            </>
+          ) : (
+            <>
+              <View style={[styles.statCard, styles.statCardPrimary]}>
+                <BookOpen size={24} color="#6366F1" />
+                <Text style={styles.statNumber}>{stats.total}</Text>
+                <Text style={styles.statLabel}>Total</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Check size={24} color="#10B981" />
+                <Text style={[styles.statNumber, { color: "#10B981" }]}>
+                  {stats.published}
+                </Text>
+                <Text style={styles.statLabel}>Publiés</Text>
+              </View>
+              <View style={styles.statCard}>
+                <FileText size={24} color="#F59E0B" />
+                <Text style={[styles.statNumber, { color: "#F59E0B" }]}>
+                  {stats.drafts}
+                </Text>
+                <Text style={styles.statLabel}>Brouillons</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Download size={24} color="#6366F1" />
+                <Text style={[styles.statNumber, { color: "#6366F1" }]}>
+                  {stats.totalDownloads}
+                </Text>
+                <Text style={styles.statLabel}>Télécharg.</Text>
+              </View>
+            </>
+          )}
         </View>
 
-        {stats.estimatedRevenue > 0 && (
+        {!isFirstLoad && stats.estimatedRevenue > 0 && (
           <View style={styles.revenueCard}>
             <View style={styles.revenueInfo}>
               <Text style={styles.revenueLabel}>Revenu estimé</Text>
@@ -786,6 +1513,33 @@ export default function TutorResourcesScreen() {
         )}
 
         <View style={styles.filterSection}>
+          {/* Action bar: add + refresh */}
+          <View style={styles.bottomActionBar}>
+            <TouchableOpacity
+              style={styles.addResourceBtn}
+              onPress={() => setShowShareModal(true)}
+            >
+              <Plus size={18} color="white" />
+              <Text style={styles.addResourceBtnText}>
+                Ajouter une ressource
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.refreshBtn,
+                isRefreshing && styles.refreshBtnLoading,
+              ]}
+              onPress={handleRefresh}
+              disabled={isRefreshing || isFirstLoad}
+            >
+              {isRefreshing ? (
+                <ActivityIndicator size="small" color="#6366F1" />
+              ) : (
+                <RefreshCcw size={18} color="#6366F1" />
+              )}
+            </TouchableOpacity>
+          </View>
+
           <View style={styles.searchBox}>
             <Search size={18} color="#94A3B8" />
             <TextInput
@@ -794,131 +1548,82 @@ export default function TutorResourcesScreen() {
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholderTextColor="#94A3B8"
+              editable={!isFirstLoad}
             />
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.filterRow}
-          >
+          <View style={styles.filterDropdownRow}>
+            {/* Status dropdown */}
             <TouchableOpacity
               style={[
-                styles.filterChip,
-                statusFilter === "ALL" && styles.filterChipActive,
+                styles.filterDropdown,
+                statusFilter !== "ALL" && styles.filterDropdownActive,
+                isFirstLoad && styles.filterDropdownDisabled,
               ]}
-              onPress={() => setStatusFilter("ALL")}
+              onPress={() => !isFirstLoad && setShowStatusDropdown(true)}
+              disabled={isFirstLoad}
             >
               <Text
                 style={[
-                  styles.filterChipText,
-                  statusFilter === "ALL" && styles.filterChipTextActive,
+                  styles.filterDropdownText,
+                  statusFilter !== "ALL" && styles.filterDropdownTextActive,
                 ]}
+                numberOfLines={1}
               >
-                Tous
+                {currentStatusLabel}
               </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.filterChip,
-                statusFilter === "PUBLISHED" && styles.filterChipActive,
-              ]}
-              onPress={() => setStatusFilter("PUBLISHED")}
-            >
               <Text
                 style={[
-                  styles.filterChipText,
-                  statusFilter === "PUBLISHED" && styles.filterChipTextActive,
+                  styles.filterDropdownCaret,
+                  statusFilter !== "ALL" && styles.filterDropdownTextActive,
                 ]}
               >
-                Publiés
+                ▾
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.filterChip,
-                statusFilter === "DRAFT" && styles.filterChipActive,
-              ]}
-              onPress={() => setStatusFilter("DRAFT")}
-            >
-              <Text
-                style={[
-                  styles.filterChipText,
-                  statusFilter === "DRAFT" && styles.filterChipTextActive,
-                ]}
-              >
-                Brouillons
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.filterChip,
-                statusFilter === "ARCHIVED" && styles.filterChipActive,
-              ]}
-              onPress={() => setStatusFilter("ARCHIVED")}
-            >
-              <Text
-                style={[
-                  styles.filterChipText,
-                  statusFilter === "ARCHIVED" && styles.filterChipTextActive,
-                ]}
-              >
-                Archivés
-              </Text>
-            </TouchableOpacity>
-          </ScrollView>
 
-          {tutorSubjects.length > 0 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.filterRow}
-            >
+            {/* Subject dropdown */}
+            {tutorSubjects.length > 0 && (
               <TouchableOpacity
                 style={[
-                  styles.filterChip,
-                  styles.filterChipSmall,
-                  subjectFilter === "ALL" && styles.filterChipActive,
+                  styles.filterDropdown,
+                  subjectFilter !== "ALL" && styles.filterDropdownActive,
+                  isFirstLoad && styles.filterDropdownDisabled,
                 ]}
-                onPress={() => setSubjectFilter("ALL")}
+                onPress={() => !isFirstLoad && setShowSubjectDropdown(true)}
+                disabled={isFirstLoad}
               >
                 <Text
                   style={[
-                    styles.filterChipText,
-                    styles.filterChipTextSmall,
-                    subjectFilter === "ALL" && styles.filterChipTextActive,
+                    styles.filterDropdownText,
+                    subjectFilter !== "ALL" && styles.filterDropdownTextActive,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {currentSubjectLabel}
+                </Text>
+                <Text
+                  style={[
+                    styles.filterDropdownCaret,
+                    subjectFilter !== "ALL" && styles.filterDropdownTextActive,
                   ]}
                 >
-                  Toutes les matières
+                  ▾
                 </Text>
               </TouchableOpacity>
-              {tutorSubjects.map((subject: string) => (
-                <TouchableOpacity
-                  key={subject}
-                  style={[
-                    styles.filterChip,
-                    styles.filterChipSmall,
-                    subjectFilter === subject && styles.filterChipActive,
-                  ]}
-                  onPress={() => setSubjectFilter(subject)}
-                >
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      styles.filterChipTextSmall,
-                      subjectFilter === subject && styles.filterChipTextActive,
-                    ]}
-                  >
-                    {SUBJECT_NORMALIZATION[subject] ?? subject}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          )}
+            )}
+          </View>
         </View>
 
+        {/* ── Resource list / skeleton ── */}
         <View style={styles.resourcesList}>
-          {filteredResources.length === 0 ? (
+          {isFirstLoad ? (
+            <>
+              <ResourceCardSkeleton />
+              <ResourceCardSkeleton />
+              <ResourceCardSkeleton />
+            </>
+          ) : filteredResources.length === 0 ? (
             <View style={styles.emptyState}>
               <BookOpen size={48} color="#CBD5E1" />
               <Text style={styles.emptyTitle}>Aucune ressource</Text>
@@ -927,7 +1632,7 @@ export default function TutorResourcesScreen() {
                 statusFilter !== "ALL" ||
                 subjectFilter !== "ALL"
                   ? "Essayez avec d'autres filtres"
-                  : "Créez votre première ressource depuis l'accueil"}
+                  : "Créez votre première ressource"}
               </Text>
             </View>
           ) : (
@@ -935,6 +1640,92 @@ export default function TutorResourcesScreen() {
           )}
         </View>
       </ScrollView>
+
+      {/* Status filter dropdown modal */}
+      <Modal visible={showStatusDropdown} transparent animationType="fade">
+        <Pressable
+          style={styles.dropdownOverlay}
+          onPress={() => setShowStatusDropdown(false)}
+        >
+          <View style={styles.dropdownSheet}>
+            <View style={styles.dropdownHeader}>
+              <Text style={styles.dropdownTitle}>Statut</Text>
+              <TouchableOpacity onPress={() => setShowStatusDropdown(false)}>
+                <X size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+            {STATUS_OPTIONS.map((opt) => (
+              <TouchableOpacity
+                key={opt.value}
+                style={[
+                  styles.dropdownOption,
+                  statusFilter === opt.value && styles.dropdownOptionActive,
+                ]}
+                onPress={() => {
+                  setStatusFilter(opt.value);
+                  setShowStatusDropdown(false);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.dropdownOptionText,
+                    statusFilter === opt.value &&
+                      styles.dropdownOptionTextActive,
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+                {statusFilter === opt.value && (
+                  <Check size={16} color="#6366F1" />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
+
+      {/* Subject filter dropdown modal */}
+      <Modal visible={showSubjectDropdown} transparent animationType="fade">
+        <Pressable
+          style={styles.dropdownOverlay}
+          onPress={() => setShowSubjectDropdown(false)}
+        >
+          <View style={styles.dropdownSheet}>
+            <View style={styles.dropdownHeader}>
+              <Text style={styles.dropdownTitle}>Matière</Text>
+              <TouchableOpacity onPress={() => setShowSubjectDropdown(false)}>
+                <X size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+            {subjectOptions.map((opt) => (
+              <TouchableOpacity
+                key={opt.value}
+                style={[
+                  styles.dropdownOption,
+                  subjectFilter === opt.value && styles.dropdownOptionActive,
+                ]}
+                onPress={() => {
+                  setSubjectFilter(opt.value);
+                  setShowSubjectDropdown(false);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.dropdownOptionText,
+                    subjectFilter === opt.value &&
+                      styles.dropdownOptionTextActive,
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+                {subjectFilter === opt.value && (
+                  <Check size={16} color="#6366F1" />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
 
       <Modal visible={showStatusModal} transparent animationType="fade">
         <View style={styles.centeredModalOverlay}>
@@ -1028,7 +1819,7 @@ export default function TutorResourcesScreen() {
                   onPress={() => handleStatusChange("ARCHIVED")}
                   disabled={isUpdating}
                 >
-                  <Trash2
+                  <Archive
                     size={18}
                     color={
                       selectedResource?.status === "ARCHIVED"
@@ -1061,28 +1852,22 @@ export default function TutorResourcesScreen() {
             behavior={Platform.OS === "ios" ? "padding" : "height"}
           >
             <View style={styles.shareModalContent}>
+              {/* Header */}
               <View style={styles.modalHeaderRow}>
-                <Text style={styles.modalTitleText}>
-                  Partager une ressource
-                </Text>
+                <View>
+                  <Text style={styles.modalTitleText}>Nouvelle ressource</Text>
+                  <Text style={styles.modalHeaderSubtitle}>
+                    Téléchargez une ressource d&apos;apprentissage
+                  </Text>
+                </View>
                 <TouchableOpacity
+                  style={styles.modalCloseBtn}
                   onPress={() => {
-                    setNewResource({
-                      title: "",
-                      type: "PDF",
-                      targetStudentId: students[0]?.id ?? "",
-                      subject: tutorSubjects[0] || "",
-                      isPaid: false,
-                      price: "",
-                      uploadedFileName: "",
-                      uploadedFileUri: "",
-                      uploadedFileSize: "",
-                      uploadedFileMimeType: "",
-                    });
+                    resetForm();
                     setShowShareModal(false);
                   }}
                 >
-                  <X size={24} color="#1E293B" />
+                  <X size={18} color="#64748B" />
                 </TouchableOpacity>
               </View>
 
@@ -1092,25 +1877,133 @@ export default function TutorResourcesScreen() {
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={{ paddingBottom: 30 }}
               >
-                <Text style={styles.inputLabelField}>Titre de la leçon</Text>
-                <TextInput
-                  style={styles.inputField}
-                  placeholder="Ex: Le cycle de l'eau"
-                  value={newResource.title}
-                  onChangeText={(t) =>
-                    setNewResource((prev) => ({ ...prev, title: t }))
-                  }
-                  placeholderTextColor="#94A3B8"
-                />
+                {/* ── Type selector ── */}
+                <Text style={styles.inputLabelField}>Type de ressource</Text>
+                <View style={styles.typeCardRow}>
+                  {(
+                    [
+                      {
+                        type: "document",
+                        Icon: FileText,
+                        label: "Document",
+                        hint: "PDF, Word…",
+                        color: "#6366F1",
+                        bg: "#EEF2FF",
+                      },
+                      {
+                        type: "video",
+                        Icon: Video,
+                        label: "Vidéo",
+                        hint: "MP4, MOV…",
+                        color: "#16A34A",
+                        bg: "#F0FDF4",
+                      },
+                      {
+                        type: "interactive",
+                        Icon: Globe,
+                        label: "Interactive",
+                        hint: "HTML",
+                        color: "#00838F",
+                        bg: "#E0F7FA",
+                      },
+                    ] as const
+                  ).map(({ type, Icon, label, hint, color, bg }) => {
+                    const isSelected = newResource.type === type;
+                    return (
+                      <TouchableOpacity
+                        key={type}
+                        style={[
+                          styles.typeCard,
+                          isSelected && {
+                            borderColor: color,
+                            backgroundColor: bg,
+                          },
+                        ]}
+                        onPress={() => {
+                          if (newResource.type !== type) {
+                            setNewResource((prev) => ({
+                              ...prev,
+                              type,
+                              uploadedFileName: "",
+                              uploadedFileUri: "",
+                              uploadedFileSize: "",
+                              uploadedFileMimeType: "",
+                            }));
+                          }
+                        }}
+                      >
+                        <View
+                          style={[
+                            styles.typeCardIcon,
+                            {
+                              backgroundColor: isSelected
+                                ? color + "28"
+                                : "#F1F5F9",
+                            },
+                          ]}
+                        >
+                          <Icon
+                            size={18}
+                            color={isSelected ? color : "#64748B"}
+                          />
+                        </View>
+                        <Text
+                          style={[
+                            styles.typeCardLabel,
+                            isSelected && { color },
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                        <Text style={styles.typeCardHint}>{hint}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
 
-                <Text style={styles.inputLabelField}>Fichier à partager</Text>
+                {/* ── File upload zone ── */}
+                <View style={styles.fieldLabelRow}>
+                  <Text style={styles.inputLabelField}>Fichier</Text>
+                  <Text style={styles.requiredStar}>*</Text>
+                </View>
                 <TouchableOpacity
-                  style={styles.uploadZoneField}
+                  style={[
+                    styles.uploadZoneField,
+                    newResource.uploadedFileUri
+                      ? {
+                          borderStyle: "solid",
+                          borderColor:
+                            newResource.type === "video"
+                              ? "#16A34A"
+                              : newResource.type === "interactive"
+                                ? "#00838F"
+                                : "#6366F1",
+                          backgroundColor:
+                            newResource.type === "video"
+                              ? "#F0FDF4"
+                              : newResource.type === "interactive"
+                                ? "#E0F7FA"
+                                : "#EEF2FF",
+                        }
+                      : formTouched && formErrors.file
+                        ? {
+                            borderColor: "#EF4444",
+                            borderStyle: "solid",
+                            backgroundColor: "#FEF2F2",
+                          }
+                        : {},
+                  ]}
                   onPress={handlePickFile}
                 >
                   {newResource.uploadedFileName ? (
                     <View style={styles.uploadedFileRow}>
-                      <FileText size={18} color="#6366F1" />
+                      {newResource.type === "video" ? (
+                        <Video size={18} color="#16A34A" />
+                      ) : newResource.type === "interactive" ? (
+                        <Globe size={18} color="#00838F" />
+                      ) : (
+                        <FileText size={18} color="#6366F1" />
+                      )}
                       <View style={{ flex: 1 }}>
                         <Text
                           style={styles.uploadedFileNameText}
@@ -1142,16 +2035,94 @@ export default function TutorResourcesScreen() {
                     <>
                       <Upload size={22} color="#6366F1" />
                       <Text style={styles.uploadLabelText}>
-                        Appuyez pour uploader
+                        Appuyez pour sélectionner
                       </Text>
                       <Text style={styles.uploadSubText}>
-                        PDF, image, vidéo…
+                        {newResource.type === "video"
+                          ? "MP4, MOV, AVI · max 75 MB"
+                          : newResource.type === "interactive"
+                            ? "HTML uniquement · max 75 MB"
+                            : "PDF, DOC, DOCX, PPT · max 75 MB"}
                       </Text>
                     </>
                   )}
                 </TouchableOpacity>
 
-                <Text style={styles.inputLabelField}>Matière</Text>
+                {/* Video preview */}
+                {newResource.type === "video" && newResource.uploadedFileUri ? (
+                  <View style={styles.videoPreviewContainer}>
+                    <VideoView
+                      player={videoPlayer}
+                      style={styles.videoPreview}
+                      contentFit="contain"
+                      nativeControls
+                    />
+                  </View>
+                ) : null}
+
+                {/* PDF ready card */}
+                {newResource.type === "document" &&
+                newResource.uploadedFileMimeType === "application/pdf" &&
+                newResource.uploadedFileUri ? (
+                  <View style={styles.pdfReadyCard}>
+                    <FileText size={20} color="#6366F1" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.pdfReadyTitle}>
+                        Document sélectionné
+                      </Text>
+                      <Text style={styles.pdfReadySubtitle} numberOfLines={1}>
+                        {newResource.uploadedFileName}
+                      </Text>
+                    </View>
+                    <View style={styles.pdfReadyBadge}>
+                      <Text style={styles.pdfReadyBadgeText}>PDF</Text>
+                    </View>
+                  </View>
+                ) : null}
+
+                {/* ── Title ── */}
+                <View style={styles.fieldLabelRow}>
+                  <Text style={styles.inputLabelField}>Titre</Text>
+                  <Text style={styles.requiredStar}>*</Text>
+                </View>
+                <TextInput
+                  style={[
+                    styles.inputField,
+                    formTouched && formErrors.title
+                      ? styles.inputFieldError
+                      : null,
+                  ]}
+                  placeholder="Ex: Introduction au Graphic Design"
+                  value={newResource.title}
+                  onChangeText={(t) =>
+                    setNewResource((prev) => ({ ...prev, title: t }))
+                  }
+                  placeholderTextColor="#94A3B8"
+                />
+                {formTouched && formErrors.title ? (
+                  <Text style={styles.fieldError}>{formErrors.title}</Text>
+                ) : null}
+
+                {/* ── Description ── */}
+                <Text style={styles.inputLabelField}>Description</Text>
+                <TextInput
+                  style={[styles.inputField, styles.inputFieldMultiline]}
+                  placeholder="Brève description de cette ressource"
+                  value={newResource.description}
+                  onChangeText={(t) =>
+                    setNewResource((prev) => ({ ...prev, description: t }))
+                  }
+                  placeholderTextColor="#94A3B8"
+                  multiline
+                  numberOfLines={3}
+                  textAlignVertical="top"
+                />
+
+                {/* ── Subject ── */}
+                <View style={styles.fieldLabelRow}>
+                  <Text style={styles.inputLabelField}>Matière</Text>
+                  <Text style={styles.requiredStar}>*</Text>
+                </View>
                 <View style={styles.chipsRow}>
                   {tutorSubjects.length === 0 ? (
                     <Text style={{ color: "#EF4444", fontSize: 12 }}>
@@ -1164,12 +2135,14 @@ export default function TutorResourcesScreen() {
                         style={[
                           styles.chip,
                           newResource.subject === subject && styles.chipActive,
+                          formTouched &&
+                          formErrors.subject &&
+                          !newResource.subject
+                            ? styles.chipError
+                            : null,
                         ]}
                         onPress={() =>
-                          setNewResource((prev) => ({
-                            ...prev,
-                            subject,
-                          }))
+                          setNewResource((prev) => ({ ...prev, subject }))
                         }
                       >
                         <Text
@@ -1188,70 +2161,75 @@ export default function TutorResourcesScreen() {
                     ))
                   )}
                 </View>
+                {formTouched && formErrors.subject ? (
+                  <Text style={styles.fieldError}>{formErrors.subject}</Text>
+                ) : null}
 
-                <Text style={styles.inputLabelField}>Pour quel élève ?</Text>
-                <View style={styles.chipsRow}>
-                  {students.map((s) => (
-                    <TouchableOpacity
-                      key={s.id}
-                      style={[
-                        styles.chip,
-                        newResource.targetStudentId === s.id &&
-                          styles.chipActive,
-                      ]}
-                      onPress={() =>
-                        setNewResource((prev) => ({
-                          ...prev,
-                          targetStudentId: s.id,
-                        }))
-                      }
-                    >
-                      <Image
-                        source={{ uri: s.image }}
-                        style={styles.miniAvatarImg}
-                      />
-                      <Text
-                        style={[
-                          styles.chipText,
-                          newResource.targetStudentId === s.id &&
-                            styles.chipTextActive,
-                        ]}
+                {/* ── Tags ── */}
+
+                <Text style={styles.inputLabelField}>Tags</Text>
+                <View style={styles.tagsInputContainer}>
+                  {newResource.tags.map((tag, i) => (
+                    <View key={`${tag}-${i}`} style={styles.tagChip}>
+                      <Text style={styles.tagChipText}>{tag}</Text>
+                      <TouchableOpacity
+                        onPress={() =>
+                          setNewResource((prev) => ({
+                            ...prev,
+                            tags: prev.tags.filter((_, idx) => idx !== i),
+                          }))
+                        }
                       >
-                        {s.name}
-                      </Text>
-                      {newResource.targetStudentId === s.id && (
-                        <Check size={14} color="white" />
-                      )}
-                    </TouchableOpacity>
+                        <X size={10} color="#6366F1" />
+                      </TouchableOpacity>
+                    </View>
                   ))}
+                  {newResource.tags.length < 15 && (
+                    <TextInput
+                      style={styles.tagInputInline}
+                      placeholder={
+                        newResource.tags.length === 0 ? "Ajouter un tag…" : ""
+                      }
+                      value={tagInput}
+                      onChangeText={setTagInput}
+                      onSubmitEditing={() => {
+                        const tag = tagInput.trim();
+                        if (tag && !newResource.tags.includes(tag)) {
+                          setNewResource((prev) => ({
+                            ...prev,
+                            tags: [...prev.tags, tag],
+                          }));
+                        }
+                        setTagInput("");
+                      }}
+                      onKeyPress={({ nativeEvent }) => {
+                        if (
+                          nativeEvent.key === "Backspace" &&
+                          tagInput === "" &&
+                          newResource.tags.length > 0
+                        ) {
+                          setNewResource((prev) => ({
+                            ...prev,
+                            tags: prev.tags.slice(0, -1),
+                          }));
+                        }
+                      }}
+                      blurOnSubmit={false}
+                      returnKeyType="done"
+                      placeholderTextColor="#94A3B8"
+                    />
+                  )}
+                  {newResource.tags.length >= 15 && (
+                    <Text style={{ fontSize: 10, color: "#94A3B8" }}>
+                      Max 15 tags
+                    </Text>
+                  )}
                 </View>
 
-                <Text style={styles.inputLabelField}>Format</Text>
-                <View style={styles.chipsRow}>
-                  {["PDF", "Quiz", "Vidéo", "Interactive"].map((t) => (
-                    <TouchableOpacity
-                      key={t}
-                      style={[
-                        styles.formatChip,
-                        newResource.type === t && styles.formatChipActive,
-                      ]}
-                      onPress={() =>
-                        setNewResource((prev) => ({ ...prev, type: t }))
-                      }
-                    >
-                      <Text
-                        style={[
-                          styles.formatChipText,
-                          newResource.type === t && styles.formatChipTextActive,
-                        ]}
-                      >
-                        {t}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                {/* ── Access ── */}
+                <View style={styles.fieldLabelRow}>
+                  <Text style={styles.inputLabelField}>Accès</Text>
                 </View>
-
-                <Text style={styles.inputLabelField}>Accès</Text>
                 <View style={styles.chipsRow}>
                   <TouchableOpacity
                     style={[
@@ -1304,35 +2282,68 @@ export default function TutorResourcesScreen() {
                 </View>
 
                 {newResource.isPaid && (
-                  <View style={styles.priceRowField}>
-                    <Text style={styles.priceSymbolText}>€</Text>
-                    <TextInput
-                      style={styles.priceInputField}
-                      placeholder="Prix (ex: 4.99)"
-                      keyboardType="decimal-pad"
-                      value={newResource.price}
-                      onChangeText={(t) =>
-                        setNewResource((prev) => ({ ...prev, price: t }))
-                      }
-                      placeholderTextColor="#94A3B8"
-                    />
-                  </View>
+                  <>
+                    <View style={styles.fieldLabelRow}>
+                      <Text style={styles.inputLabelField}>Prix (€)</Text>
+                      <Text style={styles.requiredStar}>*</Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.priceRowField,
+                        formTouched && formErrors.price
+                          ? { borderColor: "#EF4444" }
+                          : null,
+                      ]}
+                    >
+                      <Text style={styles.priceSymbolText}>€</Text>
+                      <TextInput
+                        style={styles.priceInputField}
+                        placeholder="ex: 4.99"
+                        keyboardType="decimal-pad"
+                        value={newResource.price}
+                        onChangeText={(t) =>
+                          setNewResource((prev) => ({ ...prev, price: t }))
+                        }
+                        placeholderTextColor="#94A3B8"
+                      />
+                    </View>
+                    {formTouched && formErrors.price ? (
+                      <Text style={styles.fieldError}>{formErrors.price}</Text>
+                    ) : null}
+                  </>
                 )}
 
+                {/* ── Submit buttons ── */}
                 <View style={styles.buttonsRow}>
                   <TouchableOpacity
-                    style={[styles.submitBtnField, styles.draftBtnField]}
+                    style={[
+                      styles.submitBtnField,
+                      styles.draftBtnField,
+                      (!canDraft && formTouched) || isUploading
+                        ? { opacity: 0.5 }
+                        : null,
+                    ]}
                     onPress={handleSaveDraft}
                     disabled={isUploading}
                   >
-                    <Text style={styles.draftBtnTextField}>Sauvegarder</Text>
+                    <Text style={styles.draftBtnTextField}>
+                      {isUploading ? "…" : "Brouillon"}
+                    </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.submitBtnField, styles.publishBtnField]}
+                    style={[
+                      styles.submitBtnField,
+                      styles.publishBtnField,
+                      (!canPublish && formTouched) || isUploading
+                        ? { opacity: 0.5 }
+                        : null,
+                    ]}
                     onPress={handleAddResource}
                     disabled={isUploading}
                   >
-                    <Text style={styles.submitBtnTextField}>Publier</Text>
+                    <Text style={styles.submitBtnTextField}>
+                      {isUploading ? "Publication…" : "Publier"}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </ScrollView>
@@ -1340,6 +2351,16 @@ export default function TutorResourcesScreen() {
           </KeyboardAvoidingView>
         </View>
       </Modal>
+
+      {/* Activity Modal */}
+      <ActivityModal
+        resource={activityResource}
+        visible={showActivityModal}
+        onClose={() => {
+          setShowActivityModal(false);
+          setActivityResource(null);
+        }}
+      />
 
       {/* Feedback Modal */}
       <Modal
@@ -1504,32 +2525,148 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   filterChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: 20,
-    backgroundColor: "white",
+    backgroundColor: "#F8FAFC",
     borderWidth: 1,
     borderColor: "#E2E8F0",
     marginRight: 8,
   },
   filterChipSmall: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
   filterChipActive: {
-    backgroundColor: "#6366F1",
+    backgroundColor: "#EEF2FF",
     borderColor: "#6366F1",
   },
   filterChipText: {
     fontSize: 13,
-    fontWeight: "600",
+    fontWeight: "500",
     color: "#64748B",
   },
   filterChipTextSmall: {
     fontSize: 12,
   },
   filterChipTextActive: {
+    color: "#6366F1",
+  },
+  filterDropdownRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 4,
+  },
+  filterDropdown: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 6,
+  },
+  filterDropdownActive: {
+    backgroundColor: "#EEF2FF",
+    borderColor: "#6366F1",
+  },
+  filterDropdownText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "500",
+    color: "#64748B",
+  },
+  filterDropdownTextActive: {
+    color: "#6366F1",
+  },
+  filterDropdownCaret: {
+    fontSize: 12,
+    color: "#94A3B8",
+  },
+  bottomActionBar: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 12,
+  },
+  addResourceBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#6366F1",
+    borderRadius: 14,
+    paddingVertical: 14,
+  },
+  addResourceBtnText: {
+    fontSize: 15,
+    fontWeight: "700",
     color: "white",
+  },
+  refreshBtn: {
+    width: 50,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#EEF2FF",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#C7D2FE",
+  },
+  refreshBtnLoading: {
+    opacity: 0.7,
+  },
+  filterDropdownDisabled: {
+    opacity: 0.5,
+  },
+  dropdownOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.35)",
+    justifyContent: "flex-end",
+  },
+  dropdownSheet: {
+    backgroundColor: "#fff",
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingBottom: 32,
+    paddingTop: 8,
+  },
+  dropdownHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+    marginBottom: 4,
+  },
+  dropdownTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#1E293B",
+  },
+  dropdownOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+  },
+  dropdownOptionActive: {
+    backgroundColor: "#F5F3FF",
+  },
+  dropdownOptionText: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: "#475569",
+  },
+  dropdownOptionTextActive: {
+    color: "#6366F1",
+    fontWeight: "700",
   },
   resourcesList: {
     paddingHorizontal: 20,
@@ -1628,6 +2765,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "#F1F5F9",
   },
+
   statItem: {
     flexDirection: "row",
     alignItems: "center",
@@ -1773,7 +2911,7 @@ const styles = StyleSheet.create({
   modalHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
     marginBottom: 20,
   },
   modalTitleText: {
@@ -1826,6 +2964,157 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   uploadSubText: { fontSize: 11, color: "#94A3B8", marginTop: 2 },
+  fieldLabelRow: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 3,
+  },
+  requiredStar: {
+    fontSize: 13,
+    color: "#EF4444",
+    fontWeight: "700" as const,
+    marginBottom: 10,
+    marginTop: 12,
+  },
+  fieldError: {
+    fontSize: 11,
+    color: "#EF4444",
+    marginTop: 4,
+    marginLeft: 2,
+  },
+  inputFieldError: {
+    borderColor: "#EF4444",
+    backgroundColor: "#FEF2F2",
+  },
+  chipError: {
+    borderColor: "#FCA5A5",
+    backgroundColor: "#FEF2F2",
+  },
+  modalHeaderSubtitle: {
+    fontSize: 13,
+    color: "#94A3B8",
+    marginTop: 2,
+  },
+  modalCloseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "#F1F5F9",
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  },
+  inputFieldMultiline: {
+    minHeight: 80,
+    paddingTop: 12,
+  },
+  typeCardRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 8,
+  },
+  typeCard: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderColor: "#E2E8F0",
+    borderRadius: 14,
+    padding: 12,
+    alignItems: "flex-start",
+    backgroundColor: "white",
+    gap: 6,
+  },
+  typeCardIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  typeCardLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#1E293B",
+  },
+  typeCardHint: {
+    fontSize: 10,
+    color: "#94A3B8",
+  },
+  videoPreviewContainer: {
+    marginTop: 10,
+    borderRadius: 14,
+    overflow: "hidden",
+    backgroundColor: "#000",
+    height: 200,
+  },
+  videoPreview: {
+    width: "100%",
+    height: "100%",
+  },
+  pdfReadyCard: {
+    marginTop: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#C7D2FE",
+    backgroundColor: "#EEF2FF",
+    padding: 14,
+  },
+  pdfReadyTitle: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#4338CA",
+  },
+  pdfReadySubtitle: {
+    fontSize: 11,
+    color: "#6366F1",
+    marginTop: 2,
+  },
+  pdfReadyBadge: {
+    backgroundColor: "#6366F1",
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  pdfReadyBadgeText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "white",
+  },
+  tagsInputContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    borderRadius: 12,
+    backgroundColor: "#F8FAFC",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minHeight: 44,
+  },
+  tagChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#EEF2FF",
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  tagChipText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#4338CA",
+  },
+  tagInputInline: {
+    fontSize: 13,
+    color: "#1E293B",
+    minWidth: 100,
+    flex: 1,
+    paddingVertical: 2,
+  },
   chipsRow: {
     flexDirection: "row",
     flexWrap: "wrap",

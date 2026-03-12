@@ -1,5 +1,32 @@
 import { apiClient } from "../client";
 
+export type ResourceActivity =
+  | {
+      type: "orders";
+      entries: {
+        id: string;
+        email: string;
+        firstName: string;
+        lastName: string;
+        avatarUrl: string | null;
+        amount: number;
+        currency: string;
+        status: string;
+        date: string;
+      }[];
+    }
+  | {
+      type: "library";
+      entries: {
+        id: string;
+        email: string;
+        firstName: string;
+        lastName: string;
+        avatarUrl: string | null;
+        date: string;
+      }[];
+    };
+
 export interface Resource {
   id: string;
   title: string;
@@ -17,6 +44,7 @@ export interface Resource {
   views: number;
   createdAt: string;
   uploader?: { id: string; email: string } | null;
+  activity?: ResourceActivity; // bundled when tutor fetches own resources
 }
 
 export interface CreateResourcePayload {
@@ -65,4 +93,6 @@ export const resourcesApi = {
       `/resources/${id}/view-token`,
       {},
     ),
+  getActivity: (id: string) =>
+    apiClient.get<ResourceActivity>(`/resources/${id}/activity`),
 };
