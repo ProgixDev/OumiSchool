@@ -38,5 +38,6 @@ router.post("/:id/add-to-library", asyncHandler(controller.addToLibrary));
 router.get("/:id/download-secure", asyncHandler(controller.downloadSecure));
 router.post("/:id/view", asyncHandler(controller.incrementView));
 router.post("/:id/download", asyncHandler(controller.incrementDownload));
+router.get("/:id/activity", asyncHandler(controller.getResourceActivity));
 
 export default router;

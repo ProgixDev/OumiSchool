@@ -26,6 +26,28 @@ function stripFileUrl<T extends { fileUrl?: string }>(
   return rest;
 }
 
+/**
+ * Resolves the parent record for a userId.
+ * If the user is a parent, returns their Parent record directly.
+ * If the user is a child, looks up the child's parent.
+ */
+async function resolveParentForUser(
+  userId: string,
+): Promise<{ id: string } | null> {
+  const parent = await prisma.parent.findUnique({ where: { userId } });
+  if (parent) return parent;
+
+  const child = await prisma.child.findFirst({
+    where: { userId },
+    select: { parentId: true },
+  });
+  if (child) {
+    return { id: child.parentId };
+  }
+
+  return null;
+}
+
 async function requireActiveUser(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) {
@@ -62,7 +84,7 @@ async function resolveSubjectName(subjectInput: string): Promise<string> {
 export async function listResources(
   filters: { uploaderId?: string; subject?: string } = {},
   userId?: string,
-): Promise<(Omit<ResourceRecord, "fileUrl"> & { hasEntitlement: boolean })[]> {
+) {
   const isOwner = !!filters.uploaderId && filters.uploaderId === userId;
   const records = isOwner
     ? await repo.findByUploader(filters.uploaderId!)
@@ -71,16 +93,17 @@ export async function listResources(
   let entitledIds = new Set<string>();
   let hasPaidAccess = false;
 
-  if (userId) {
-    const parent = await prisma.parent.findUnique({ where: { userId } });
-    if (parent) {
+  if (userId && !isOwner) {
+    const resolved = await resolveParentForUser(userId);
+    if (resolved) {
+      const parentId = resolved.id;
       const [entitlements, sub] = await Promise.all([
         prisma.resourceEntitlement.findMany({
-          where: { parentId: parent.id },
+          where: { parentId },
           select: { resourceId: true },
         }),
         prisma.subscription.findFirst({
-          where: { parentId: parent.id },
+          where: { parentId },
           include: { plan: true },
         }),
       ]);
@@ -94,14 +117,137 @@ export async function listResources(
     }
   }
 
+  // When the tutor (owner) is fetching, batch-load activity for all resources
+  type LibraryEntry = {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    avatarUrl: string | null;
+    date: Date;
+  };
+  type OrderEntry = {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    avatarUrl: string | null;
+    amount: number;
+    currency: string;
+    status: string;
+    date: Date;
+  };
+  type ActivityPayload =
+    | { type: "library"; entries: LibraryEntry[] }
+    | { type: "orders"; entries: OrderEntry[] };
+
+  let activityMap = new Map<string, ActivityPayload>();
+
+  if (isOwner && records.length > 0) {
+    const resourceIds = records.map((r) => r.id);
+    const paidIds = records.filter((r) => r.isPaid).map((r) => r.id);
+    const freeIds = records.filter((r) => !r.isPaid).map((r) => r.id);
+
+    const [libraryEntries, orders] = await Promise.all([
+      freeIds.length > 0
+        ? prisma.resourceEntitlement.findMany({
+            where: { resourceId: { in: freeIds }, orderId: null },
+            include: {
+              parent: {
+                select: {
+                  firstName: true,
+                  lastName: true,
+                  avatarUrl: true,
+                  user: { select: { email: true } },
+                },
+              },
+            },
+            orderBy: { createdAt: "desc" },
+          })
+        : Promise.resolve([]),
+      paidIds.length > 0
+        ? prisma.order.findMany({
+            where: {
+              items: { some: { resourceId: { in: paidIds } } },
+              status: { in: ["PAID", "REFUNDED"] },
+            },
+            include: {
+              items: { where: { resourceId: { in: paidIds } } },
+              parent: {
+                select: {
+                  firstName: true,
+                  lastName: true,
+                  avatarUrl: true,
+                  user: { select: { email: true } },
+                },
+              },
+            },
+            orderBy: { createdAt: "desc" },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    // Group library entries by resourceId
+    for (const id of freeIds) {
+      activityMap.set(id, { type: "library" as const, entries: [] });
+    }
+    for (const entry of libraryEntries) {
+      const existing = activityMap.get(entry.resourceId);
+      if (existing && existing.type === "library") {
+        existing.entries.push({
+          id: entry.id,
+          email: entry.parent.user.email,
+          firstName: entry.parent.firstName,
+          lastName: entry.parent.lastName,
+          avatarUrl: entry.parent.avatarUrl,
+          date: entry.createdAt,
+        });
+      }
+    }
+
+    // Group orders by resourceId (an order can have multiple items)
+    for (const id of paidIds) {
+      activityMap.set(id, { type: "orders" as const, entries: [] });
+    }
+    for (const order of orders) {
+      for (const item of order.items) {
+        if (!item.resourceId) continue;
+        const existing = activityMap.get(item.resourceId);
+        if (existing && existing.type === "orders") {
+          existing.entries.push({
+            id: order.id,
+            email: order.parent.user.email,
+            firstName: order.parent.firstName,
+            lastName: order.parent.lastName,
+            avatarUrl: order.parent.avatarUrl,
+            amount: order.items
+              .filter((i) => i.resourceId === item.resourceId)
+              .reduce((sum, i) => sum + i.unitAmount * i.quantity, 0),
+            currency: order.currency,
+            status: order.status,
+            date: order.createdAt,
+          });
+        }
+      }
+    }
+  }
+
   return records.map((record) => {
     let hasEntitlement = false;
-    if (record.isPaid) {
-      hasEntitlement = entitledIds.has(record.id) || hasPaidAccess;
-    } else {
-      hasEntitlement = entitledIds.has(record.id);
+    if (!isOwner) {
+      if (record.isPaid) {
+        hasEntitlement = entitledIds.has(record.id) || hasPaidAccess;
+      } else {
+        hasEntitlement = entitledIds.has(record.id);
+      }
     }
-    return { ...stripFileUrl(record), hasEntitlement };
+
+    const base = { ...stripFileUrl(record), hasEntitlement };
+    const activity = activityMap.get(record.id);
+    if (activity) {
+      return { ...base, activity };
+    }
+    return base;
   });
 }
 
@@ -339,13 +485,14 @@ export async function getSecureDownloadPath(
     throw new NotFoundError("Resource not found");
   }
 
-  const parent = await prisma.parent.findUnique({ where: { userId } });
-  if (!parent) {
+  const resolved = await resolveParentForUser(userId);
+  if (!resolved) {
     throw new ForbiddenError("Accès refusé");
   }
+  const parentId = resolved.id;
 
   const sub = await prisma.subscription.findFirst({
-    where: { parentId: parent.id },
+    where: { parentId },
     include: { plan: true },
   });
   const hasActiveSub =
@@ -358,14 +505,14 @@ export async function getSecureDownloadPath(
         "Votre abonnement ne permet pas l'accès aux ressources gratuites.",
       );
     }
-    await checkDownloadQuota(parent.id);
-    await incrementDownloadQuota(parent.id);
+    await checkDownloadQuota(parentId);
+    await incrementDownloadQuota(parentId);
   } else {
     const isPlatform = await isPlatformResource(resource.uploaderId);
 
     if (!isPlatform) {
       const entitlement = await prisma.resourceEntitlement.findUnique({
-        where: { parentId_resourceId: { parentId: parent.id, resourceId } },
+        where: { parentId_resourceId: { parentId, resourceId } },
       });
       if (!entitlement) {
         throw new ForbiddenError("Purchase required to download this resource");
@@ -379,8 +526,8 @@ export async function getSecureDownloadPath(
           "Ce ressource payante nécessite un abonnement incluant l'accès aux ressources payantes",
         );
       }
-      await checkDownloadQuota(parent.id);
-      await incrementDownloadQuota(parent.id);
+      await checkDownloadQuota(parentId);
+      await incrementDownloadQuota(parentId);
     }
   }
 
@@ -406,11 +553,12 @@ export async function getResourceWithEntitlement(
 
   let hasEntitlement = false;
   if (userId && resource.isPaid) {
-    const parent = await prisma.parent.findUnique({ where: { userId } });
-    if (parent) {
+    const resolved = await resolveParentForUser(userId);
+    if (resolved) {
+      const parentId = resolved.id;
       const ent = await prisma.resourceEntitlement.findUnique({
         where: {
-          parentId_resourceId: { parentId: parent.id, resourceId },
+          parentId_resourceId: { parentId, resourceId },
         },
       });
       hasEntitlement = !!ent;
@@ -420,16 +568,17 @@ export async function getResourceWithEntitlement(
           (await repo.findById(resourceId))!.uploaderId,
         );
         if (isPlatform) {
-          hasEntitlement = await hasPaidResourceAccess(parent.id);
+          hasEntitlement = await hasPaidResourceAccess(parentId);
         }
       }
     }
   } else if (!resource.isPaid) {
     if (userId) {
-      const parent = await prisma.parent.findUnique({ where: { userId } });
-      if (parent) {
+      const resolved = await resolveParentForUser(userId);
+      if (resolved) {
+        const parentId = resolved.id;
         const sub = await prisma.subscription.findFirst({
-          where: { parentId: parent.id },
+          where: { parentId },
           include: { plan: true },
         });
         hasEntitlement =
@@ -530,14 +679,15 @@ export async function generateViewToken(
     user.role === UserRole.ADMIN || resource.uploaderId === userId;
 
   if (!isPrivileged) {
-    // Parent flow — validate entitlement the same way as secure download
-    const parent = await prisma.parent.findUnique({ where: { userId } });
-    if (!parent) {
+    // Parent/child flow — validate entitlement the same way as secure download
+    const resolved = await resolveParentForUser(userId);
+    if (!resolved) {
       throw new ForbiddenError("Accès refusé");
     }
+    const parentId = resolved.id;
 
     const sub = await prisma.subscription.findFirst({
-      where: { parentId: parent.id },
+      where: { parentId },
       include: { plan: true },
     });
     const hasActiveSub =
@@ -555,7 +705,7 @@ export async function generateViewToken(
       if (!isPlatform) {
         const entitlement = await prisma.resourceEntitlement.findUnique({
           where: {
-            parentId_resourceId: { parentId: parent.id, resourceId },
+            parentId_resourceId: { parentId, resourceId },
           },
         });
         if (!entitlement) {
@@ -574,15 +724,11 @@ export async function generateViewToken(
     }
   }
 
-  // Find the parent record for the token (admins/tutors viewing won't have one,
-  // so we create a lightweight "system" parent lookup or use a nullable parentId).
-  // For simplicity, admins/tutors use the first available parent or we store
-  // parentId as the user's own parent record if it exists. Since the schema
-  // requires parentId, for admin/tutor we look up or create a placeholder.
+  // Resolve parent record for storing the token
   let parentId: string;
-  const parentRecord = await prisma.parent.findUnique({ where: { userId } });
-  if (parentRecord) {
-    parentId = parentRecord.id;
+  const resolvedParent = await resolveParentForUser(userId);
+  if (resolvedParent) {
+    parentId = resolvedParent.id;
   } else if (isPrivileged) {
     // For admins/tutors we store a sentinel — use their userId as parentId
     // won't work because FK constraint. Instead, skip parentId constraint
@@ -703,4 +849,48 @@ export async function serveHtmlResource(
   }
 
   return resource.fileUrl;
+}
+
+export async function getResourceActivity(userId: string, resourceId: string) {
+  const resource = await repo.findById(resourceId);
+  if (!resource) throw new NotFoundError("Resource not found");
+
+  // Only the uploader (tutor) or an admin can view activity
+  if (resource.uploaderId !== userId) {
+    const user = await requireActiveUser(userId);
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenError("Only the resource owner can view activity");
+    }
+  }
+
+  if (resource.isPaid) {
+    const orders = await repo.findOrdersByResourceId(resourceId);
+    return {
+      type: "orders" as const,
+      entries: orders.map((o) => ({
+        id: o.id,
+        email: o.parent.user.email,
+        firstName: o.parent.firstName,
+        lastName: o.parent.lastName,
+        avatarUrl: o.parent.avatarUrl,
+        amount: o.items.reduce((sum, i) => sum + i.unitAmount * i.quantity, 0),
+        currency: o.currency,
+        status: o.status,
+        date: o.createdAt,
+      })),
+    };
+  }
+
+  const entries = await repo.findLibraryEntriesByResourceId(resourceId);
+  return {
+    type: "library" as const,
+    entries: entries.map((e) => ({
+      id: e.id,
+      email: e.parent.user.email,
+      firstName: e.parent.firstName,
+      lastName: e.parent.lastName,
+      avatarUrl: e.parent.avatarUrl,
+      date: e.createdAt,
+    })),
+  };
 }

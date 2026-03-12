@@ -464,6 +464,38 @@ export function findOrdersByParentId(parentId: string) {
   });
 }
 
+export function findOrdersByResourceId(resourceId: string) {
+  return prisma.order.findMany({
+    where: {
+      items: { some: { resourceId } },
+      status: { in: ["PAID", "REFUNDED"] },
+    },
+    include: {
+      items: { where: { resourceId } },
+      parent: {
+        include: {
+          user: { select: { email: true } },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export function findLibraryEntriesByResourceId(resourceId: string) {
+  return prisma.resourceEntitlement.findMany({
+    where: { resourceId, orderId: null },
+    include: {
+      parent: {
+        include: {
+          user: { select: { email: true } },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
 export function updateUserStatus(userId: string, status: string) {
   return prisma.user.update({ where: { id: userId }, data: { status } });
 }

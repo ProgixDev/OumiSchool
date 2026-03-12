@@ -90,3 +90,47 @@ export function findAllForAdmin(db: DbClient = prisma) {
     orderBy: { createdAt: "desc" },
   });
 }
+
+export function findOrdersByResourceId(
+  resourceId: string,
+  db: DbClient = prisma,
+) {
+  return db.order.findMany({
+    where: {
+      items: { some: { resourceId } },
+      status: { in: ["PAID", "REFUNDED"] },
+    },
+    include: {
+      items: { where: { resourceId } },
+      parent: {
+        select: {
+          firstName: true,
+          lastName: true,
+          avatarUrl: true,
+          user: { select: { email: true } },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export function findLibraryEntriesByResourceId(
+  resourceId: string,
+  db: DbClient = prisma,
+) {
+  return db.resourceEntitlement.findMany({
+    where: { resourceId, orderId: null },
+    include: {
+      parent: {
+        select: {
+          firstName: true,
+          lastName: true,
+          avatarUrl: true,
+          user: { select: { email: true } },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}

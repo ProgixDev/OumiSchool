@@ -72,10 +72,7 @@ export type ResourceStatus =
 export const ResourceType = {
   DOCUMENT: "document",
   VIDEO: "video",
-  AUDIO: "audio",
-  IMAGE: "image",
   INTERACTIVE: "interactive",
-  OTHER: "other",
 } as const;
 export type ResourceType = (typeof ResourceType)[keyof typeof ResourceType];
 

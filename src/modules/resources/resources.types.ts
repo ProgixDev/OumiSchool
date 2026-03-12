@@ -1,14 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
-const ResourceTypeSchema = z.enum([
-  "document",
-  "video",
-  "audio",
-  "image",
-  "interactive",
-  "other",
-]);
+const ResourceTypeSchema = z.enum(["document", "video", "interactive"]);
 const ResourceStatusSchema = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]);
 
 const TagsSchema = z.preprocess(

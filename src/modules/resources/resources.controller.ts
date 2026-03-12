@@ -25,12 +25,10 @@ export async function generateViewToken(
 export async function serveHtml(req: Request, res: Response): Promise<void> {
   const token = req.query.token as string | undefined;
   if (!token) {
-    res
-      .status(403)
-      .json({
-        success: false,
-        error: { code: "FORBIDDEN", message: "Token is required" },
-      });
+    res.status(403).json({
+      success: false,
+      error: { code: "FORBIDDEN", message: "Token is required" },
+    });
     return;
   }
 
@@ -113,6 +111,16 @@ export async function incrementDownload(
 export async function addToLibrary(req: Request, res: Response): Promise<void> {
   await service.addToLibrary(req.user!.userId, req.params.id);
   sendSuccess(res, { message: "Ressource ajoutée à votre bibliothèque." });
+}
+
+export async function getResourceActivity(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(
+    res,
+    await service.getResourceActivity(req.user!.userId, req.params.id),
+  );
 }
 
 export async function downloadSecure(

@@ -56,6 +56,11 @@ router.put(
   asyncHandler(controller.updateResourceStatus),
 );
 router.post("/resources/:id/archive", asyncHandler(controller.archiveResource));
+router.get("/resources/:id/file", asyncHandler(controller.serveResourceFile));
+router.get(
+  "/resources/:id/activity",
+  asyncHandler(controller.getResourceActivity),
+);
 
 router.get("/settings/commission", asyncHandler(controller.getCommission));
 router.put(

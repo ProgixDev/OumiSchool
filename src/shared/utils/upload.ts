@@ -29,29 +29,13 @@ const RESOURCE_TYPE_MIME_RULES: Record<string, string[]> = {
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "text/plain",
   ],
-  [ResourceType.IMAGE]: [
-    "image/png",
-    "image/jpeg",
-    "image/webp",
-    "image/gif",
-    "image/svg+xml",
-  ],
   [ResourceType.VIDEO]: [
     "video/mp4",
     "video/webm",
     "video/quicktime",
     "video/x-msvideo",
   ],
-  [ResourceType.AUDIO]: [
-    "audio/mpeg",
-    "audio/wav",
-    "audio/x-wav",
-    "audio/ogg",
-    "audio/mp4",
-    "audio/webm",
-  ],
   [ResourceType.INTERACTIVE]: ["text/html"],
-  [ResourceType.OTHER]: [],
 };
 
 const ALLOWED_EXTENSIONS = new Set([
@@ -63,20 +47,10 @@ const ALLOWED_EXTENSIONS = new Set([
   ".xls",
   ".xlsx",
   ".txt",
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".gif",
-  ".webp",
-  ".svg",
   ".mp4",
   ".webm",
   ".mov",
   ".avi",
-  ".mp3",
-  ".wav",
-  ".ogg",
-  ".m4a",
   ".html",
 ]);
 
@@ -89,8 +63,6 @@ export function isMimeAllowedForResourceType(
   mimeType: string,
 ): boolean {
   if (!mimeType) return false;
-  if (resourceType === ResourceType.OTHER)
-    return ALLOWED_MIME_TYPES.has(mimeType);
   return RESOURCE_TYPE_MIME_RULES[resourceType]?.includes(mimeType) ?? false;
 }
 

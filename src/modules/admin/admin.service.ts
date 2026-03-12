@@ -412,6 +412,35 @@ export async function archiveResource(id: string) {
   return repo.archiveResource(id);
 }
 
+export async function getResourceActivity(id: string) {
+  const resource = await repo.findResourceById(id);
+  if (!resource) throw new NotFoundError("Resource not found");
+
+  if (resource.isPaid) {
+    const orders = await repo.findOrdersByResourceId(id);
+    return {
+      type: "orders" as const,
+      entries: orders.map((o) => ({
+        id: o.id,
+        email: o.parent.user.email,
+        amount: o.items.reduce((sum, i) => sum + i.unitAmount * i.quantity, 0),
+        status: o.status,
+        date: o.createdAt,
+      })),
+    };
+  }
+
+  const entries = await repo.findLibraryEntriesByResourceId(id);
+  return {
+    type: "library" as const,
+    entries: entries.map((e) => ({
+      id: e.id,
+      email: e.parent.user.email,
+      date: e.createdAt,
+    })),
+  };
+}
+
 // ─── Settings ─────────────────────────────────────────────────────────────────
 
 export async function getCommission() {

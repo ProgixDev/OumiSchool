@@ -1,5 +1,8 @@
 import { Request, Response } from "express";
+import fs from "fs";
+import path from "path";
 import * as service from "./admin.service";
+import { prisma } from "../../shared/db/prisma";
 import { sendSuccess, sendCreated } from "../../shared/utils/response";
 import { parsePagination, paginateArray } from "../../shared/utils/pagination";
 
@@ -139,6 +142,56 @@ export async function archiveResource(
   res: Response,
 ): Promise<void> {
   sendSuccess(res, await service.archiveResource(req.params.id));
+}
+
+export async function getResourceActivity(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(res, await service.getResourceActivity(req.params.id));
+}
+
+export async function serveResourceFile(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const resource = await prisma.resource.findFirst({
+    where: { id: req.params.id, deletedAt: null },
+  });
+
+  if (!resource || !resource.fileUrl) {
+    res.status(404).json({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Resource not found" },
+    });
+    return;
+  }
+
+  const isDownload = req.query.download === "1";
+  const disposition = isDownload ? "attachment" : "inline";
+
+  if (resource.fileUrl.startsWith("/uploads/")) {
+    const filename = path.basename(resource.fileUrl);
+    const filePath = path.resolve(process.cwd(), "uploads", filename);
+
+    if (!fs.existsSync(filePath)) {
+      res.status(404).json({
+        success: false,
+        error: { code: "NOT_FOUND", message: "File not found on disk" },
+      });
+      return;
+    }
+
+    res.setHeader(
+      "Content-Disposition",
+      `${disposition}; filename="${encodeURIComponent(filename)}"`,
+    );
+    res.sendFile(filePath);
+    return;
+  }
+
+  // External URL — redirect the admin directly
+  res.redirect(resource.fileUrl);
 }
 export async function getCommission(
   _req: Request,
