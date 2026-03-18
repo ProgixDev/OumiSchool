@@ -7,7 +7,6 @@ import {
 } from "../../shared/errors/AppError";
 import {
   ResourceStatus,
-  ResourceType,
   SubscriptionStatus,
   UserRole,
 } from "../../shared/constants/enums";
@@ -92,6 +91,7 @@ export async function listResources(
 
   let entitledIds = new Set<string>();
   let hasPaidAccess = false;
+  let hasFreeAccess = false;
 
   if (userId && !isOwner) {
     const resolved = await resolveParentForUser(userId);
@@ -110,10 +110,12 @@ export async function listResources(
 
       entitledIds = new Set(entitlements.map((e) => e.resourceId));
 
-      hasPaidAccess =
+      const hasActiveSub =
         sub?.status === SubscriptionStatus.ACTIVE &&
-        new Date(sub.expiresAt) >= new Date() &&
-        sub.plan.includesPaidResources;
+        new Date(sub.expiresAt) >= new Date();
+
+      hasPaidAccess = hasActiveSub && sub!.plan.includesPaidResources;
+      hasFreeAccess = hasActiveSub && sub!.plan.includesFreeResources;
     }
   }
 
@@ -238,7 +240,7 @@ export async function listResources(
       if (record.isPaid) {
         hasEntitlement = entitledIds.has(record.id) || hasPaidAccess;
       } else {
-        hasEntitlement = entitledIds.has(record.id);
+        hasEntitlement = entitledIds.has(record.id) || hasFreeAccess;
       }
     }
 
@@ -649,9 +651,9 @@ export async function addToLibrary(
 }
 
 /**
- * Generates a short-lived token that grants access to view an interactive
- * (HTML) resource via the web viewer.  The caller must already be entitled
- * to the resource (same rules as secure download).
+ * Generates a short-lived token that grants access to view any resource
+ * via the token-gated endpoint.  The caller must already be entitled to
+ * the resource (same rules as secure download).
  */
 export async function generateViewToken(
   userId: string,
@@ -664,12 +666,6 @@ export async function generateViewToken(
     resource.status !== ResourceStatus.PUBLISHED
   ) {
     throw new NotFoundError("Resource not found");
-  }
-
-  if (resource.type !== ResourceType.INTERACTIVE) {
-    throw new ValidationError(
-      "View tokens are only available for interactive (HTML) resources",
-    );
   }
 
   const user = await requireActiveUser(userId);
@@ -736,14 +732,7 @@ export async function generateViewToken(
     // Simplest approach: for privileged users we just pick a system parent.
     // Actually let's create the token without the FK by using a raw approach.
     // BETTER: just generate the token in-memory without persisting for privileged users.
-    const token = crypto.randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000); // 2 hours
-
-    // Store with a special marker — use a raw query or adjust model.
-    // For now, for privileged users we persist token with a workaround:
-    // find or create a system parent. Actually the cleanest solution:
-    // just return a signed token for privileged users without DB storage.
-    // We'll use a simple HMAC approach for admin/tutor tokens.
     const secret = process.env.JWT_SECRET || "oumischool-secret";
     const payload = `${resourceId}:${userId}:${expiresAt.getTime()}`;
     const hmac = crypto
@@ -773,12 +762,12 @@ export async function generateViewToken(
 
 /**
  * Validates a view token and returns the absolute file-system path to the
- * HTML file so the caller can stream it.
+ * resource file along with its type so the caller can stream it correctly.
  */
-export async function serveHtmlResource(
+export async function serveResource(
   resourceId: string,
   token: string,
-): Promise<string> {
+): Promise<{ filePath: string; resourceType: string }> {
   if (!token) {
     throw new ForbiddenError("Token is required");
   }
@@ -790,12 +779,6 @@ export async function serveHtmlResource(
     resource.status !== ResourceStatus.PUBLISHED
   ) {
     throw new NotFoundError("Resource not found");
-  }
-
-  if (resource.type !== ResourceType.INTERACTIVE) {
-    throw new ValidationError(
-      "This resource is not an interactive HTML resource",
-    );
   }
 
   // Check for privileged token (admin/tutor HMAC tokens)
@@ -843,12 +826,13 @@ export async function serveHtmlResource(
   await repo.incrementViewCount(resourceId);
 
   // Resolve the file path
+  const resourceType = resource.type;
   if (resource.fileUrl.startsWith("/uploads/")) {
     const filename = path.basename(resource.fileUrl);
-    return path.resolve(process.cwd(), "uploads", filename);
+    return { filePath: path.resolve(process.cwd(), "uploads", filename), resourceType };
   }
 
-  return resource.fileUrl;
+  return { filePath: resource.fileUrl, resourceType };
 }
 
 export async function getResourceActivity(userId: string, resourceId: string) {

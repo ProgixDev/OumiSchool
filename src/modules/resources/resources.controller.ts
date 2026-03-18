@@ -22,7 +22,7 @@ export async function generateViewToken(
   sendSuccess(res, result);
 }
 
-export async function serveHtml(req: Request, res: Response): Promise<void> {
+export async function serveResource(req: Request, res: Response): Promise<void> {
   const token = req.query.token as string | undefined;
   if (!token) {
     res.status(403).json({
@@ -32,17 +32,21 @@ export async function serveHtml(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const filePath = await service.serveHtmlResource(req.params.id, token);
+  const { filePath, resourceType } = await service.serveResource(req.params.id, token);
 
   if (filePath.startsWith("http://") || filePath.startsWith("https://")) {
     res.redirect(filePath);
     return;
   }
 
-  const content = await fs.readFile(filePath, "utf-8");
-  res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Cache-Control", "no-store");
-  res.send(content);
+  if (resourceType === "interactive") {
+    const content = await fs.readFile(filePath, "utf-8");
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.send(content);
+  } else {
+    res.download(filePath);
+  }
 }
 
 export async function listResources(

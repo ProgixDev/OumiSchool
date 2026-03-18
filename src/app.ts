@@ -72,25 +72,13 @@ app.use(
       .findFirst({ where: { fileUrl, deletedAt: null } })
       .catch(() => null);
 
-    if (resource?.isPaid) {
+    if (resource) {
       res.status(403).json({
         success: false,
         error: {
           code: "FORBIDDEN",
           message:
-            "This resource requires purchase. Use /resources/:id/download-secure",
-        },
-      });
-      return;
-    }
-
-    if (resource?.type === "interactive") {
-      res.status(403).json({
-        success: false,
-        error: {
-          code: "FORBIDDEN",
-          message:
-            "Interactive resources must be accessed via /resources/:id/html?token=...",
+            "Resources must be accessed via /resources/:id/view?token=...",
         },
       });
       return;

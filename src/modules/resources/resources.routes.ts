@@ -8,8 +8,10 @@ import { uploadMiddleware } from "../../shared/utils/upload";
 
 const router = Router();
 
-// Public route — token-validated, no JWT required
-router.get("/:id/html", asyncHandler(controller.serveHtml));
+// Public routes — token-validated, no JWT required
+router.get("/:id/view", asyncHandler(controller.serveResource));
+// Keep legacy path for backward compatibility
+router.get("/:id/html", asyncHandler(controller.serveResource));
 
 // All routes below require authentication
 router.use(authenticate);
