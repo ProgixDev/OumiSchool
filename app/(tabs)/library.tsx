@@ -41,7 +41,6 @@ import {
   useResources,
   useTrackResourceDownload,
   useAddToLibrary,
-  useGenerateViewToken,
   resourceKeys,
 } from "@/hooks/api/resources";
 import { useQueryClient } from "@tanstack/react-query";
@@ -55,6 +54,11 @@ import { FONTS } from "@/config/fonts";
 import { RADIUS } from "@/constants/tokens";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { Avatar } from "@/components/ui/Avatar";
+import {
+  WebViewViewer,
+  PdfViewer,
+  VideoViewer,
+} from "@/components/resource-viewers";
 
 const COLORS = {
   primary: THEME.colors.primary,
@@ -68,7 +72,7 @@ const COLORS = {
   error: THEME.colors.error,
 };
 
-type ResourceType = "all" | "PDF" | "Quiz" | "Exercice" | "Interactive";
+type ResourceType = "all" | "PDF" | "Video" | "Exercice" | "Interactive";
 type PriceFilter = "all" | "free" | "paid";
 type LevelFilter = "all" | "beginner" | "intermediate" | "advanced";
 
@@ -76,7 +80,7 @@ interface Resource {
   id: string;
   title: string;
   subject: string;
-  type: "PDF" | "Quiz" | "Exercice" | "Interactive";
+  type: "PDF" | "Video" | "Exercice" | "Interactive";
   level: string;
   pages: number;
   downloads: string;
@@ -90,6 +94,7 @@ interface Resource {
   hasEntitlement: boolean;
   uploader?: { id: string; email: string; name?: string } | null;
   isSystemResource?: boolean;
+  serverType?: string;
 }
 
 export default function LibraryScreen() {
@@ -98,7 +103,6 @@ export default function LibraryScreen() {
   const { data: apiResources = [] } = useResources();
   const trackDownloadMutation = useTrackResourceDownload();
   const addToLibraryMutation = useAddToLibrary();
-  const generateViewTokenMutation = useGenerateViewToken();
   const { payForResource } = usePayment();
   const { data: currentSubscription } = useCurrentSubscription();
   const { data: plans = [] } = useSubscriptionPlans();
@@ -155,6 +159,11 @@ export default function LibraryScreen() {
   );
   const [isViewerVisible, setIsViewerVisible] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [activeViewer, setActiveViewer] = useState<{
+    type: "webview" | "pdf" | "video";
+    resourceId: string;
+    resourceTitle: string;
+  } | null>(null);
   const [selectedType, setSelectedType] = useState<ResourceType>("all");
   const [selectedPrice, setSelectedPrice] = useState<PriceFilter>("all");
   const [selectedLevel, setSelectedLevel] = useState<LevelFilter>("all");
@@ -177,7 +186,7 @@ export default function LibraryScreen() {
             resource.type === "interactive"
               ? ("Interactive" as const)
               : resource.type === "video"
-                ? ("Quiz" as const)
+                ? ("Video" as const)
                 : resource.type === "audio"
                   ? ("Exercice" as const)
                   : ("PDF" as const),
@@ -198,6 +207,7 @@ export default function LibraryScreen() {
           hasEntitlement: resource.hasEntitlement ?? !resource.isPaid,
           uploader: resource.uploader,
           isSystemResource: !resource.uploader,
+          serverType: resource.type,
         }))
         .filter((resource) => Boolean(resource.url)),
     [apiResources],
@@ -218,6 +228,37 @@ export default function LibraryScreen() {
     setUpgradeModalPlanName(nextPlan?.name ?? null);
     setUpgradeModalVisible(true);
   }, [plans, currentSubscription]);
+
+  const openInAppViewer = useCallback(
+    (resource: Resource) => {
+      const st = resource.serverType;
+      if (st === "interactive") {
+        setActiveViewer({
+          type: "webview",
+          resourceId: resource.id,
+          resourceTitle: resource.title,
+        });
+      } else if (st === "document") {
+        setActiveViewer({
+          type: "pdf",
+          resourceId: resource.id,
+          resourceTitle: resource.title,
+        });
+      } else if (st === "video") {
+        setActiveViewer({
+          type: "video",
+          resourceId: resource.id,
+          resourceTitle: resource.title,
+        });
+      } else {
+        // Fallback for audio/image/other — open externally
+        Linking.openURL(
+          resourcesApi.getSecureDownloadUrl(resource.id),
+        );
+      }
+    },
+    [],
+  );
 
   const checkPlanAccess = useCallback(
     (resource: Resource): boolean => {
@@ -245,15 +286,6 @@ export default function LibraryScreen() {
 
   const handleDownload = useCallback(
     async (resource: Resource) => {
-      if (!resource.url) {
-        showFeedback(
-          "error",
-          "Indisponible",
-          "Aucun fichier associé à cette ressource.",
-        );
-        return;
-      }
-
       if (!checkPlanAccess(resource)) return;
 
       if (resource.isPaid && !resource.hasEntitlement) {
@@ -290,42 +322,24 @@ export default function LibraryScreen() {
         return;
       }
 
-      try {
-        await trackDownloadMutation.mutateAsync(resource.id);
-      } catch {
-        // non-blocking analytics
-      }
-      Linking.openURL(resource.url).catch(() => {
-        showFeedback(
-          "error",
-          "Erreur",
-          "Impossible d'ouvrir le lien de téléchargement.",
-        );
-      });
+      trackDownloadMutation.mutate(resource.id);
+      openInAppViewer(resource);
     },
-    [payForResource, trackDownloadMutation, checkPlanAccess, showFeedback, qc],
+    [
+      payForResource,
+      trackDownloadMutation,
+      openInAppViewer,
+      checkPlanAccess,
+      showFeedback,
+      qc,
+    ],
   );
 
   const handleLaunchInteractive = useCallback(
-    async (resource: Resource) => {
-      try {
-        const { token } = await generateViewTokenMutation.mutateAsync(
-          resource.id,
-        );
-        const webBase = (
-          process.env.EXPO_PUBLIC_WEB_URL ?? "https://admin.oumischool.com"
-        ).replace(/\/+$/, "");
-        const viewUrl = `${webBase}/resource/${resource.id}/view?token=${token}`;
-        await Linking.openURL(viewUrl);
-      } catch {
-        showFeedback(
-          "error",
-          "Erreur",
-          "Impossible de lancer la ressource interactive.",
-        );
-      }
+    (resource: Resource) => {
+      openInAppViewer(resource);
     },
-    [generateViewTokenMutation, showFeedback],
+    [openInAppViewer],
   );
 
   const filteredResources = useMemo(() => {
@@ -395,7 +409,7 @@ export default function LibraryScreen() {
                   [
                     "all",
                     "PDF",
-                    "Quiz",
+                    "Video",
                     "Exercice",
                     "Interactive",
                   ] as ResourceType[]
@@ -828,17 +842,14 @@ export default function LibraryScreen() {
           {selectedResource?.type === "Interactive" ? (
             <TouchableOpacity
               style={[styles.mainDownloadBtn, { backgroundColor: "#00838F" }]}
-              onPress={() =>
-                selectedResource && handleLaunchInteractive(selectedResource)
-              }
-              disabled={generateViewTokenMutation.isPending}
+              onPress={() => {
+                if (!selectedResource) return;
+                setIsViewerVisible(false);
+                openInAppViewer(selectedResource);
+              }}
             >
               <Globe size={20} color={COLORS.white} />
-              <Text style={styles.mainDownloadText}>
-                {generateViewTokenMutation.isPending
-                  ? "Chargement…"
-                  : "▶ Lancer"}
-              </Text>
+              <Text style={styles.mainDownloadText}>▶ Lancer</Text>
             </TouchableOpacity>
           ) : selectedResource?.isPaid && !selectedResource.hasEntitlement ? (
             <TouchableOpacity
@@ -893,9 +904,11 @@ export default function LibraryScreen() {
           ) : (
             <TouchableOpacity
               style={styles.mainDownloadBtn}
-              onPress={() =>
-                selectedResource && handleDownload(selectedResource)
-              }
+              onPress={() => {
+                if (!selectedResource) return;
+                setIsViewerVisible(false);
+                openInAppViewer(selectedResource);
+              }}
             >
               <Download size={20} color={COLORS.white} />
               <Text style={styles.mainDownloadText}>
@@ -995,7 +1008,7 @@ export default function LibraryScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterContainer}
         >
-          {(["all", "PDF", "Quiz", "Exercice"] as ResourceType[]).map(
+          {(["all", "PDF", "Video", "Exercice"] as ResourceType[]).map(
             (type) => (
               <HapticPressable
                 key={type}
@@ -1080,6 +1093,31 @@ export default function LibraryScreen() {
 
       {renderFilterPanel()}
       {renderViewerModal()}
+
+      {activeViewer?.type === "webview" && (
+        <WebViewViewer
+          visible
+          resourceId={activeViewer.resourceId}
+          resourceTitle={activeViewer.resourceTitle}
+          onClose={() => setActiveViewer(null)}
+        />
+      )}
+      {activeViewer?.type === "pdf" && (
+        <PdfViewer
+          visible
+          resourceId={activeViewer.resourceId}
+          resourceTitle={activeViewer.resourceTitle}
+          onClose={() => setActiveViewer(null)}
+        />
+      )}
+      {activeViewer?.type === "video" && (
+        <VideoViewer
+          visible
+          resourceId={activeViewer.resourceId}
+          resourceTitle={activeViewer.resourceTitle}
+          onClose={() => setActiveViewer(null)}
+        />
+      )}
 
       <Modal
         visible={feedbackModal.visible}

@@ -8,7 +8,6 @@ import {
   Modal,
   Linking,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import {
   Search,
@@ -33,10 +32,14 @@ import { AnimatedSection, HapticPressable } from "@/components/ui";
 import {
   useResources,
   useTrackResourceDownload,
-  useGenerateViewToken,
   resourcesApi,
 } from "@/hooks/api/resources";
 import type { Resource } from "@/hooks/api/resources";
+import {
+  WebViewViewer,
+  PdfViewer,
+  VideoViewer,
+} from "@/components/resource-viewers";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -80,13 +83,16 @@ export default function ChildResourcesScreen() {
   useAppSelector((state) => state.auth.user);
   const { data: allResources = [], isLoading, refetch } = useResources();
   const trackDownload = useTrackResourceDownload();
-  const generateViewToken = useGenerateViewToken();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeViewer, setActiveViewer] = useState<{
+    type: "webview" | "pdf" | "video";
+    resourceId: string;
+    resourceTitle: string;
+  } | null>(null);
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<string>("all");
   const [viewerResource, setViewerResource] = useState<Resource | null>(null);
-  const [isOpening, setIsOpening] = useState(false);
 
   // Only show entitled resources (parent purchased)
   const entitledResources = useMemo(
@@ -129,31 +135,41 @@ export default function ChildResourcesScreen() {
 
   // ─── Actions ──────────────────────────────────────────────────────────
 
-  const handleOpenResource = useCallback(
-    async (resource: Resource) => {
-      setIsOpening(true);
-      try {
-        if (resource.type?.toLowerCase() === "interactive") {
-          const result = await generateViewToken.mutateAsync(resource.id);
-          const baseUrl =
-            process.env.EXPO_PUBLIC_WEB_URL ?? "https://admin.oumischool.com";
-          const viewUrl = `${baseUrl}/resource/${resource.id}/view?token=${result.token}`;
-          await Linking.openURL(viewUrl);
-        } else {
-          const downloadUrl = resourcesApi.getSecureDownloadUrl(resource.id);
-          await Linking.openURL(downloadUrl);
-          trackDownload.mutate(resource.id);
-        }
-      } catch {
-        Alert.alert(
-          "Oups !",
-          "Impossible d'ouvrir cette ressource pour le moment. Réessaie plus tard !",
-        );
-      } finally {
-        setIsOpening(false);
+  const openInAppViewer = useCallback(
+    (resource: Resource) => {
+      const st = resource.type?.toLowerCase();
+      if (st === "interactive") {
+        setActiveViewer({
+          type: "webview",
+          resourceId: resource.id,
+          resourceTitle: resource.title,
+        });
+      } else if (st === "document") {
+        setActiveViewer({
+          type: "pdf",
+          resourceId: resource.id,
+          resourceTitle: resource.title,
+        });
+      } else if (st === "video") {
+        setActiveViewer({
+          type: "video",
+          resourceId: resource.id,
+          resourceTitle: resource.title,
+        });
+      } else {
+        // Fallback for audio/image/other — open externally
+        Linking.openURL(resourcesApi.getSecureDownloadUrl(resource.id));
       }
+      trackDownload.mutate(resource.id);
     },
-    [generateViewToken, trackDownload],
+    [trackDownload],
+  );
+
+  const handleOpenResource = useCallback(
+    (resource: Resource) => {
+      openInAppViewer(resource);
+    },
+    [openInAppViewer],
   );
 
   // ─── Render Helpers ───────────────────────────────────────────────────
@@ -399,38 +415,33 @@ export default function ChildResourcesScreen() {
           <View style={styles.modalFooter}>
             <HapticPressable
               hapticType="medium"
-              disabled={isOpening}
-              onPress={() => handleOpenResource(viewerResource)}
+              onPress={() => {
+                setViewerResource(null);
+                handleOpenResource(viewerResource);
+              }}
               style={[
                 styles.openResourceBtn,
                 { backgroundColor: meta.color },
-                isOpening && { opacity: 0.7 },
               ]}
             >
-              {isOpening ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+              {viewerResource.type?.toLowerCase() === "interactive" ? (
+                <Globe size={20} color="#FFFFFF" />
+              ) : viewerResource.type?.toLowerCase() === "video" ? (
+                <Play size={20} color="#FFFFFF" />
+              ) : viewerResource.type?.toLowerCase() === "audio" ? (
+                <Music size={20} color="#FFFFFF" />
               ) : (
-                <>
-                  {viewerResource.type?.toLowerCase() === "interactive" ? (
-                    <Globe size={20} color="#FFFFFF" />
-                  ) : viewerResource.type?.toLowerCase() === "video" ? (
-                    <Play size={20} color="#FFFFFF" />
-                  ) : viewerResource.type?.toLowerCase() === "audio" ? (
-                    <Music size={20} color="#FFFFFF" />
-                  ) : (
-                    <Download size={20} color="#FFFFFF" />
-                  )}
-                  <Text style={styles.openResourceBtnText}>
-                    {viewerResource.type?.toLowerCase() === "interactive"
-                      ? "Ouvrir l\u2019activité"
-                      : viewerResource.type?.toLowerCase() === "video"
-                        ? "Regarder la vidéo"
-                        : viewerResource.type?.toLowerCase() === "audio"
-                          ? "Écouter"
-                          : "Télécharger"}
-                  </Text>
-                </>
+                <Download size={20} color="#FFFFFF" />
               )}
+              <Text style={styles.openResourceBtnText}>
+                {viewerResource.type?.toLowerCase() === "interactive"
+                  ? "Ouvrir l\u2019activité"
+                  : viewerResource.type?.toLowerCase() === "video"
+                    ? "Regarder la vidéo"
+                    : viewerResource.type?.toLowerCase() === "audio"
+                      ? "Écouter"
+                      : "Ouvrir"}
+              </Text>
             </HapticPressable>
           </View>
         </View>
@@ -545,6 +556,31 @@ export default function ChildResourcesScreen() {
       )}
 
       {renderViewerModal()}
+
+      {activeViewer?.type === "webview" && (
+        <WebViewViewer
+          visible
+          resourceId={activeViewer.resourceId}
+          resourceTitle={activeViewer.resourceTitle}
+          onClose={() => setActiveViewer(null)}
+        />
+      )}
+      {activeViewer?.type === "pdf" && (
+        <PdfViewer
+          visible
+          resourceId={activeViewer.resourceId}
+          resourceTitle={activeViewer.resourceTitle}
+          onClose={() => setActiveViewer(null)}
+        />
+      )}
+      {activeViewer?.type === "video" && (
+        <VideoViewer
+          visible
+          resourceId={activeViewer.resourceId}
+          resourceTitle={activeViewer.resourceTitle}
+          onClose={() => setActiveViewer(null)}
+        />
+      )}
     </View>
   );
 }
