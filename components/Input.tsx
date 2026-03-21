@@ -68,7 +68,7 @@ export const Input: React.FC<InputProps> = ({
     );
 
     return {
-      borderColor: error ? COLORS.error : borderColor,
+      borderColor: error ? COLORS.error.DEFAULT : borderColor,
       backgroundColor: backgroundColor,
       borderWidth: 1.5,
     };
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontFamily: FONTS.secondary,
     fontSize: 12,
-    color: COLORS.error,
+    color: COLORS.error.DEFAULT,
     marginTop: 4,
     marginLeft: 4,
   },

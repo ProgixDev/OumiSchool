@@ -110,7 +110,7 @@ export default function NotificationDrawer({
     if (key.includes("PAYMENT")) return COLORS.success;
     if (key.includes("MESSAGE")) return "#8B5CF6";
     if (key.includes("REVIEW")) return COLORS.warning;
-    if (key.includes("SUBSCRIPTION")) return COLORS.error;
+    if (key.includes("SUBSCRIPTION")) return COLORS.error.DEFAULT;
     switch (type) {
       case "assignment":
         return COLORS.info;
@@ -121,7 +121,7 @@ export default function NotificationDrawer({
       case "message":
         return "#8B5CF6";
       case "reminder":
-        return COLORS.error;
+        return COLORS.error.DEFAULT;
       default:
         return COLORS.neutral[500];
     }
@@ -332,7 +332,7 @@ const styles = StyleSheet.create({
     color: COLORS.neutral.white,
   },
   unreadBadge: {
-    backgroundColor: COLORS.error,
+    backgroundColor: COLORS.error.DEFAULT,
     borderRadius: 12,
     paddingHorizontal: 8,
     paddingVertical: 2,

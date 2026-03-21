@@ -229,36 +229,31 @@ export default function LibraryScreen() {
     setUpgradeModalVisible(true);
   }, [plans, currentSubscription]);
 
-  const openInAppViewer = useCallback(
-    (resource: Resource) => {
-      const st = resource.serverType;
-      if (st === "interactive") {
-        setActiveViewer({
-          type: "webview",
-          resourceId: resource.id,
-          resourceTitle: resource.title,
-        });
-      } else if (st === "document") {
-        setActiveViewer({
-          type: "pdf",
-          resourceId: resource.id,
-          resourceTitle: resource.title,
-        });
-      } else if (st === "video") {
-        setActiveViewer({
-          type: "video",
-          resourceId: resource.id,
-          resourceTitle: resource.title,
-        });
-      } else {
-        // Fallback for audio/image/other — open externally
-        Linking.openURL(
-          resourcesApi.getSecureDownloadUrl(resource.id),
-        );
-      }
-    },
-    [],
-  );
+  const openInAppViewer = useCallback((resource: Resource) => {
+    const st = resource.serverType;
+    if (st === "interactive") {
+      setActiveViewer({
+        type: "webview",
+        resourceId: resource.id,
+        resourceTitle: resource.title,
+      });
+    } else if (st === "document") {
+      setActiveViewer({
+        type: "pdf",
+        resourceId: resource.id,
+        resourceTitle: resource.title,
+      });
+    } else if (st === "video") {
+      setActiveViewer({
+        type: "video",
+        resourceId: resource.id,
+        resourceTitle: resource.title,
+      });
+    } else {
+      // Fallback for audio/image/other — open externally
+      Linking.openURL(resourcesApi.getSecureDownloadUrl(resource.id));
+    }
+  }, []);
 
   const checkPlanAccess = useCallback(
     (resource: Resource): boolean => {
@@ -1993,7 +1988,7 @@ const styles = StyleSheet.create({
     backgroundColor: THEME_COLORS.success + "20",
   },
   feedbackModalError: {
-    backgroundColor: THEME_COLORS.error + "20",
+    backgroundColor: THEME_COLORS.error.DEFAULT + "20",
   },
   upgradeModalTitle: {
     fontFamily: FONTS.fredoka,

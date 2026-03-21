@@ -419,10 +419,7 @@ export default function ChildResourcesScreen() {
                 setViewerResource(null);
                 handleOpenResource(viewerResource);
               }}
-              style={[
-                styles.openResourceBtn,
-                { backgroundColor: meta.color },
-              ]}
+              style={[styles.openResourceBtn, { backgroundColor: meta.color }]}
             >
               {viewerResource.type?.toLowerCase() === "interactive" ? (
                 <Globe size={20} color="#FFFFFF" />

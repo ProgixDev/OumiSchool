@@ -69,9 +69,7 @@ export function WebViewViewer({
                 style={styles.webview}
                 onLoadStart={handleLoadStart}
                 onLoadEnd={handleLoadEnd}
-                onError={() =>
-                  setWebViewLoading(false)
-                }
+                onError={() => setWebViewLoading(false)}
                 javaScriptEnabled
                 domStorageEnabled
                 startInLoadingState={false}

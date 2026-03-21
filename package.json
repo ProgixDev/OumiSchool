@@ -4,12 +4,15 @@
   "version": "0.1.0",
   "scripts": {
     "start": "expo start",
-    "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "build:apk": "eas build -p android --profile preview"
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "build:apk": "eas build -p android --profile preview",
+    "build:apk:local": "eas build --local -p android --profile preview"
   },
   "dependencies": {
     "@expo-google-fonts/fredoka": "^0.4.1",
@@ -20,7 +23,7 @@
     "@react-navigation/elements": "^2.6.3",
     "@react-navigation/native": "^7.1.8",
     "@reduxjs/toolkit": "^2.11.2",
-    "@stripe/stripe-react-native": "^0.59.0",
+    "@stripe/stripe-react-native": "0.50.3",
     "@tanstack/react-query": "^5.90.21",
     "expo": "~54.0.33",
     "expo-blur": "~15.0.8",
@@ -56,7 +59,7 @@
     "react-native-screens": "~4.16.0",
     "react-native-svg": "15.12.1",
     "react-native-web": "~0.21.0",
-    "react-native-webview": "^13.16.1",
+    "react-native-webview": "13.15.0",
     "react-native-worklets": "0.5.1",
     "react-redux": "^9.2.0",
     "socket.io-client": "^4.8.1"

@@ -56,9 +56,7 @@ export function useAuthenticatedResourceUrl({
       controller.abort(); // stop body download
 
       if (status === 403) {
-        setError(
-          "Votre abonnement ne permet pas l'accès à cette ressource.",
-        );
+        setError("Votre abonnement ne permet pas l'accès à cette ressource.");
         return;
       }
       if (status < 200 || status >= 300) {

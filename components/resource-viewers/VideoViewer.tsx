@@ -21,10 +21,12 @@ export function VideoViewer({
   resourceTitle,
   onClose,
 }: ResourceViewerProps) {
-  const { url, headers, isLoading, error, retry } = useAuthenticatedResourceUrl({
-    visible,
-    resourceId,
-  });
+  const { url, headers, isLoading, error, retry } = useAuthenticatedResourceUrl(
+    {
+      visible,
+      resourceId,
+    },
+  );
 
   const player = useVideoPlayer(null);
 

@@ -196,9 +196,9 @@ export default function TutorRequestsScreen() {
             asNumber(session.pricePerHour) ||
             asNumber(session.hourlyRate) ||
             asNumber(session.price),
-        } satisfies TutoringRequest;
+        } as TutoringRequest;
       })
-      .filter((item): item is TutoringRequest => !!item);
+      .filter((item): item is TutoringRequest => item != null);
   }, [localStatusById, mySessionsData]);
 
   const handleAccept = async (requestId: string) => {

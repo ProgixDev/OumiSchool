@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   required: {
-    color: COLORS.error,
+    color: COLORS.error.DEFAULT,
   },
   input: {
     backgroundColor: COLORS.neutral.white,
@@ -86,12 +86,12 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   inputError: {
-    borderColor: COLORS.error,
+    borderColor: COLORS.error.DEFAULT,
   },
   error: {
     fontFamily: FONTS.secondary,
     fontSize: 12,
-    color: COLORS.error,
+    color: COLORS.error.DEFAULT,
     marginTop: 6,
   },
 });

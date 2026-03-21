@@ -47,7 +47,9 @@ export const StatsCard: React.FC<StatsCardProps> = ({
       activeOpacity={0.7}
     >
       <View style={[styles.iconContainer, { backgroundColor: color + "20" }]}>
-        {React.cloneElement(icon as React.ReactElement, { color })}
+        {React.cloneElement(icon as React.ReactElement<{ color?: string }>, {
+          color,
+        })}
       </View>
       <View style={styles.content}>
         <Text style={[styles.title, { color: colors.textPrimary }]}>

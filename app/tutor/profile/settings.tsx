@@ -512,7 +512,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     fontFamily: FONTS.secondary,
     fontSize: 13,
-    color: COLORS.error,
+    color: COLORS.error.DEFAULT,
   },
   passwordSuccessText: {
     marginTop: 10,

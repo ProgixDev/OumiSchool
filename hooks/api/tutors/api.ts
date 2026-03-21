@@ -2,6 +2,8 @@ import { apiClient } from "../client";
 
 export interface TutorUser {
   email: string;
+  firstName?: string;
+  lastName?: string;
 }
 
 export interface TutorListItem {

@@ -26,10 +26,12 @@ export function PdfViewer({
   const [totalPages, setTotalPages] = useState(0);
   const [pdfError, setPdfError] = useState(false);
 
-  const { url, headers, isLoading, error, retry } = useAuthenticatedResourceUrl({
-    visible,
-    resourceId,
-  });
+  const { url, headers, isLoading, error, retry } = useAuthenticatedResourceUrl(
+    {
+      visible,
+      resourceId,
+    },
+  );
 
   const handleRetry = () => {
     setPdfError(false);
@@ -56,7 +58,7 @@ export function PdfViewer({
         </View>
 
         <View style={styles.content}>
-          {(isLoading) && (
+          {isLoading && (
             <View style={styles.centered}>
               <ActivityIndicator size="large" color={THEME.colors.primary} />
               <Text style={styles.loadingText}>Chargement du PDF...</Text>

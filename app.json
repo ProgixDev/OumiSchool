@@ -74,10 +74,8 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "your-eas-project-id-here"
-      },
-      "_instructions": "Find your EAS projectId at https://expo.dev/accounts/[account]/projects/[slug] or run `eas init` to auto-populate it"
-    },
-    "owner": "p.egasu.s"
+        "projectId": "110ef05c-329f-4565-a264-8fa8b1deaa45"
+      }
+    }
   }
 }
