@@ -48,6 +48,7 @@ model User {
   messagesRead        MessageRead[]
   conversationMembers ConversationParticipant[]
   uploadedResources   Resource[]
+  chatSessions        ChatSession[]
 
   @@index([email])
   @@index([role])
@@ -701,6 +702,40 @@ model StripeEventLog {
   processed   Boolean   @default(false)
   processedAt DateTime?
   createdAt   DateTime  @default(now())
+}
+
+///////////////////////////
+// AI CHAT
+///////////////////////////
+
+model ChatSession {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String?
+  role      String // child | parent | tutor
+  status    String   @default("active") // active | archived | deleted
+  childId   String? // for parent sessions — which child is the context
+  deletedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages ChatMessage[]
+
+  @@index([userId, status])
+  @@index([userId, updatedAt])
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role      String // user | assistant | system
+  content   String
+  tokens    Int?   // total tokens used (for assistant messages)
+  createdAt DateTime @default(now())
+
+  @@index([sessionId, createdAt])
 }
 
 ///////////////////////////
