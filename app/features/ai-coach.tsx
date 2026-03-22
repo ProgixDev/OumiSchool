@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   View,
   Text,
@@ -44,8 +44,8 @@ import {
   initializeChat,
 } from "@/store/slices/aiContextSlice";
 import { getRoleBasedConfig, getIconForPrompt } from "@/utils/chatbotConfig";
-import { generateAIResponse } from "@/utils/aiResponseGenerator";
 import { AIChatMessage } from "@/types";
+import { streamChat } from "@/hooks/api/ai/api";
 
 import {
   TypingIndicator,
@@ -319,6 +319,9 @@ export default function AICoachScreen() {
   const [currentRole, setCurrentRole] = useState<string | undefined>(
     user?.role,
   );
+  const [sessionId, setSessionId] = useState<string | undefined>();
+  const [streamingContent, setStreamingContent] = useState("");
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const roleConfig = getRoleBasedConfig(user?.role || "child");
 
@@ -326,6 +329,7 @@ export default function AICoachScreen() {
     if (messagesFromStore.length === 0 || currentRole !== user?.role) {
       if (currentRole !== user?.role && currentRole !== undefined) {
         dispatch(clearContext());
+        setSessionId(undefined);
       }
 
       setCurrentRole(user?.role);
@@ -370,48 +374,83 @@ export default function AICoachScreen() {
     }
   };
 
-  const handleSendMessage = (text?: string) => {
-    const messageText = text || inputText.trim();
-    if (!messageText) return;
+  const handleSendMessage = useCallback(
+    async (text?: string) => {
+      const messageText = text || inputText.trim();
+      if (!messageText) return;
 
-    if (process.env.EXPO_OS === "ios") {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-
-    const userMessage: AIChatMessage = {
-      id: `${Date.now()}`,
-      type: "user",
-      content: messageText,
-      timestamp: new Date().toISOString(),
-    };
-    dispatch(addMessage(userMessage));
-    setInputText("");
-    dispatch(setIsTyping(true));
-
-    const typingDelay = 1500 + Math.random() * 1000;
-
-    setTimeout(() => {
       if (process.env.EXPO_OS === "ios") {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       }
 
-      const aiResponse = generateAIResponse({
-        userMessage: messageText,
-        role: user?.role || "child",
-        context: context,
-        messageHistory: messages,
-      });
-
-      const aiMessage: AIChatMessage = {
-        id: `${Date.now() + 1}`,
-        type: "ai",
-        content: aiResponse,
+      const userMessage: AIChatMessage = {
+        id: `${Date.now()}`,
+        type: "user",
+        content: messageText,
         timestamp: new Date().toISOString(),
       };
-      dispatch(addMessage(aiMessage));
-      dispatch(setIsTyping(false));
-    }, typingDelay);
-  };
+      dispatch(addMessage(userMessage));
+      setInputText("");
+      dispatch(setIsTyping(true));
+      setStreamingContent("");
+
+      // Call real backend with streaming
+      const chatInput = {
+        sessionId,
+        message: messageText,
+        role: user?.role || "child",
+        context: context.childId
+          ? { childId: context.childId }
+          : undefined,
+      };
+
+      let accumulated = "";
+
+      abortControllerRef.current = await streamChat(
+        chatInput,
+        // onChunk - accumulate streaming text
+        (chunk) => {
+          accumulated += chunk;
+          setStreamingContent(accumulated);
+        },
+        // onDone
+        (result) => {
+          // Save session ID for follow-up messages
+          setSessionId(result.sessionId);
+
+          // Add complete AI message to store
+          const aiMessage: AIChatMessage = {
+            id: `${Date.now() + 1}`,
+            type: "ai",
+            content: result.fullMessage,
+            timestamp: new Date().toISOString(),
+          };
+          dispatch(addMessage(aiMessage));
+          dispatch(setIsTyping(false));
+          setStreamingContent("");
+
+          if (process.env.EXPO_OS === "ios") {
+            Haptics.notificationAsync(
+              Haptics.NotificationFeedbackType.Success,
+            );
+          }
+        },
+        // onError
+        (error) => {
+          const errorMessage: AIChatMessage = {
+            id: `${Date.now() + 1}`,
+            type: "ai",
+            content: `Désolé, une erreur est survenue: ${error}. Veuillez réessayer.`,
+            timestamp: new Date().toISOString(),
+          };
+          dispatch(addMessage(errorMessage));
+          dispatch(setIsTyping(false));
+          setStreamingContent("");
+        },
+      );
+    },
+    [inputText, sessionId, user?.role, context.childId, dispatch],
+  );
 
   const handleSelectChild = (childId: string) => {
     const selectedChild = children.find((c) => c.id === childId);
@@ -422,6 +461,9 @@ export default function AICoachScreen() {
           childData: selectedChild,
         }),
       );
+
+      // Reset session when child context changes
+      setSessionId(undefined);
 
       const contextMessage: AIChatMessage = {
         id: `${Date.now()}`,
@@ -451,6 +493,7 @@ export default function AICoachScreen() {
     }
 
     dispatch(clearContext());
+    setSessionId(undefined);
     const contextMessage: AIChatMessage = {
       id: `${Date.now()}`,
       type: "ai",
@@ -460,11 +503,18 @@ export default function AICoachScreen() {
     dispatch(addMessage(contextMessage));
   };
 
+  // Cleanup abort controller on unmount
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
   useEffect(() => {
     setTimeout(() => {
       scrollViewRef.current?.scrollToEnd({ animated: true });
     }, 100);
-  }, [messages]);
+  }, [messages, streamingContent]);
 
   const getHeaderTitle = () => {
     switch (user?.role) {
@@ -511,6 +561,7 @@ export default function AICoachScreen() {
                 if (process.env.EXPO_OS === "ios") {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 }
+                abortControllerRef.current?.abort();
                 if (router.canGoBack()) {
                   router.back();
                 } else {
@@ -666,14 +717,28 @@ export default function AICoachScreen() {
             />
           ))}
 
-          {isTyping && (
+          {/* Show streaming content as it arrives */}
+          {isTyping && streamingContent ? (
+            <Animated.View entering={FadeInDown.duration(200)}>
+              <MessageBubble
+                message={{
+                  id: "streaming",
+                  type: "ai",
+                  content: streamingContent,
+                  timestamp: new Date().toISOString(),
+                }}
+                delay={0}
+                onQuickReply={() => {}}
+              />
+            </Animated.View>
+          ) : isTyping ? (
             <Animated.View
               entering={FadeInDown.duration(300)}
               style={{ marginBottom: 16, marginLeft: 40 }}
             >
               <TypingIndicator size="large" />
             </Animated.View>
-          )}
+          ) : null}
 
           {messages.length === 1 && !isTyping && (
             <Animated.View
@@ -725,7 +790,7 @@ export default function AICoachScreen() {
                         lineHeight: 20,
                       }}
                     >
-                      ✓ Analyser les performances de vos enfants
+                      {"\u2713"} Analyser les performances de vos enfants
                     </Text>
                     <Text
                       selectable
@@ -736,7 +801,7 @@ export default function AICoachScreen() {
                         lineHeight: 20,
                       }}
                     >
-                      ✓ Identifier forces et faiblesses
+                      {"\u2713"} Identifier forces et faiblesses
                     </Text>
                     <Text
                       selectable
@@ -747,7 +812,7 @@ export default function AICoachScreen() {
                         lineHeight: 20,
                       }}
                     >
-                      ✓ Recommandations personnalisées
+                      {"\u2713"} Recommandations personnalisées
                     </Text>
                     <Text
                       selectable
@@ -758,7 +823,7 @@ export default function AICoachScreen() {
                         lineHeight: 20,
                       }}
                     >
-                      ✓ Suivre la progression mensuelle
+                      {"\u2713"} Suivre la progression mensuelle
                     </Text>
                     <View
                       style={{
@@ -777,7 +842,7 @@ export default function AICoachScreen() {
                           fontStyle: "italic",
                         }}
                       >
-                        💡 Sélectionnez un enfant pour commencer
+                        Sélectionnez un enfant pour commencer
                       </Text>
                     </View>
                   </>
@@ -792,7 +857,7 @@ export default function AICoachScreen() {
                         lineHeight: 20,
                       }}
                     >
-                      ✓ Créer des plans de leçons
+                      {"\u2713"} Créer des plans de leçons
                     </Text>
                     <Text
                       selectable
@@ -803,7 +868,7 @@ export default function AICoachScreen() {
                         lineHeight: 20,
                       }}
                     >
-                      ✓ Générer des exercices variés
+                      {"\u2713"} Générer des exercices variés
                     </Text>
                     <Text
                       selectable
@@ -814,7 +879,7 @@ export default function AICoachScreen() {
                         lineHeight: 20,
                       }}
                     >
-                      ✓ Concevoir des quiz et évaluations
+                      {"\u2713"} Concevoir des quiz et évaluations
                     </Text>
                     <Text
                       selectable
@@ -825,7 +890,7 @@ export default function AICoachScreen() {
                         lineHeight: 20,
                       }}
                     >
-                      ✓ Trouver des ressources pédagogiques
+                      {"\u2713"} Trouver des ressources pédagogiques
                     </Text>
                     <View
                       style={{
@@ -844,7 +909,7 @@ export default function AICoachScreen() {
                           fontStyle: "italic",
                         }}
                       >
-                        💡 Spécifiez le niveau et la matière
+                        Spécifiez le niveau et la matière
                       </Text>
                     </View>
                   </>
@@ -859,7 +924,7 @@ export default function AICoachScreen() {
                         lineHeight: 20,
                       }}
                     >
-                      ✓ Expliquer les concepts difficiles
+                      {"\u2713"} Expliquer les concepts difficiles
                     </Text>
                     <Text
                       selectable
@@ -870,7 +935,7 @@ export default function AICoachScreen() {
                         lineHeight: 20,
                       }}
                     >
-                      ✓ Aide pour tes devoirs
+                      {"\u2713"} Aide pour tes devoirs
                     </Text>
                     <Text
                       selectable
@@ -881,7 +946,7 @@ export default function AICoachScreen() {
                         lineHeight: 20,
                       }}
                     >
-                      ✓ Répondre à tes questions
+                      {"\u2713"} Répondre à tes questions
                     </Text>
                     <Text
                       selectable
@@ -892,7 +957,7 @@ export default function AICoachScreen() {
                         lineHeight: 20,
                       }}
                     >
-                      ✓ Toutes les matières
+                      {"\u2713"} Toutes les matières
                     </Text>
                     <View
                       style={{
@@ -911,7 +976,7 @@ export default function AICoachScreen() {
                           fontStyle: "italic",
                         }}
                       >
-                        💡 Pose-moi n&apos;importe quelle question
+                        Pose-moi n&apos;importe quelle question
                       </Text>
                     </View>
                   </>
@@ -986,7 +1051,9 @@ export default function AICoachScreen() {
                 ? "Créez du contenu pédagogique..."
                 : "Pose ta question..."
           }
-          disabled={user?.role === "parent" ? !context.childId : false}
+          disabled={
+            isTyping || (user?.role === "parent" ? !context.childId : false)
+          }
           showContextBanner={user?.role === "parent" && !context.childId}
           contextBannerText="Sélectionnez un enfant pour poser des questions"
           onContextBannerPress={() => setShowChildSelector(true)}
