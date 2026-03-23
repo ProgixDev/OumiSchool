@@ -44,7 +44,7 @@ function resolveNotificationRoute(
     case "ORDER_REFUNDED":
     case "SUBSCRIPTION_EXPIRING":
     case "SUBSCRIPTION_EXPIRED":
-      return "/pricing";
+      return "/parent/profile/subscription";
 
     case "REVIEW_RECEIVED":
     case "TUTOR_APPROVED":

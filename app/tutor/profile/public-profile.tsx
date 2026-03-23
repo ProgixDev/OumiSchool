@@ -24,6 +24,8 @@ import {
 import { FONTS } from "@/config/fonts";
 import { useMySessions } from "@/hooks/api/tutors";
 import { resolveSubjectDisplayName } from "@/utils/sessionDisplay";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 
 function subjectMeta(subject: string) {
   const key = subject.toLowerCase();
@@ -47,6 +49,8 @@ function subjectMeta(subject: string) {
 
 export default function PublicProfileSettings() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { data: mySessionsData = [] } = useMySessions();
   const [profileActive, setProfileActive] = useState(true);
   const [showBio, setShowBio] = useState(true);
@@ -153,14 +157,14 @@ export default function PublicProfileSettings() {
           style={styles.backButton}
           onPress={() => router.back()}
         >
-          <ArrowLeft size={22} color="#1E293B" />
+          <ArrowLeft size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Profil public</Text>
         <TouchableOpacity
           style={styles.previewButton}
           onPress={() => router.push("/tutor/1")}
         >
-          <Eye size={18} color="#6366F1" />
+          <Eye size={18} color={colors.accent} />
         </TouchableOpacity>
       </View>
 
@@ -170,7 +174,7 @@ export default function PublicProfileSettings() {
       >
         {/* Info banner */}
         <View style={styles.infoBanner}>
-          <Sparkles size={16} color="#6366F1" />
+          <Sparkles size={16} color={colors.accent} />
           <Text style={styles.infoText}>
             Personnalisez ce que les parents voient sur votre profil
           </Text>
@@ -188,9 +192,9 @@ export default function PublicProfileSettings() {
                 </View>
               ) : (
                 <View
-                  style={[styles.statusIcon, { backgroundColor: "#F1F5F9" }]}
+                  style={[styles.statusIcon, { backgroundColor: colors.surfaceTertiary }]}
                 >
-                  <EyeOff size={18} color="#64748B" />
+                  <EyeOff size={18} color={colors.textSecondary} />
                 </View>
               )}
               <View>
@@ -207,7 +211,7 @@ export default function PublicProfileSettings() {
             <Switch
               value={profileActive}
               onValueChange={setProfileActive}
-              trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
+              trackColor={{ false: colors.switchTrack, true: colors.switchTrackActive }}
               thumbColor="white"
             />
           </View>
@@ -224,12 +228,12 @@ export default function PublicProfileSettings() {
             }
           >
             <View style={styles.sectionHeaderLeft}>
-              <BookOpen size={16} color="#6366F1" />
+              <BookOpen size={16} color={colors.accent} />
               <Text style={styles.sectionTitle}>Sections à afficher</Text>
             </View>
             <ChevronDown
               size={16}
-              color="#64748B"
+              color={colors.textSecondary}
               style={{
                 transform: [
                   {
@@ -266,7 +270,7 @@ export default function PublicProfileSettings() {
                     value={item.value}
                     onValueChange={item.setter}
                     disabled={!profileActive}
-                    trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
+                    trackColor={{ false: colors.switchTrack, true: colors.switchTrackActive }}
                     thumbColor="white"
                   />
                 </View>
@@ -286,12 +290,12 @@ export default function PublicProfileSettings() {
             }
           >
             <View style={styles.sectionHeaderLeft}>
-              <GraduationCap size={16} color="#6366F1" />
+              <GraduationCap size={16} color={colors.accent} />
               <Text style={styles.sectionTitle}>Matières</Text>
             </View>
             <ChevronDown
               size={16}
-              color="#64748B"
+              color={colors.textSecondary}
               style={{
                 transform: [
                   {
@@ -356,12 +360,12 @@ export default function PublicProfileSettings() {
             }
           >
             <View style={styles.sectionHeaderLeft}>
-              <BookOpen size={16} color="#6366F1" />
+              <BookOpen size={16} color={colors.accent} />
               <Text style={styles.sectionTitle}>Programmes</Text>
             </View>
             <ChevronDown
               size={16}
-              color="#64748B"
+              color={colors.textSecondary}
               style={{
                 transform: [
                   {
@@ -437,253 +441,254 @@ export default function PublicProfileSettings() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-    position: "relative",
-  },
-  purpleBlob: {
-    position: "absolute",
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: "#6366F1",
-    top: -100,
-    right: -100,
-    opacity: 0.1,
-    zIndex: 0,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
-    zIndex: 1,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  headerTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: "#1E293B",
-  },
-  previewButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#EEF2FF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 100,
-    zIndex: 1,
-  },
-  infoBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "#F8FAFC",
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  infoText: {
-    flex: 1,
-    fontSize: 13,
-    color: "#64748B",
-    lineHeight: 18,
-  },
-  section: {
-    marginBottom: 16,
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    overflow: "hidden",
-  },
-  activationCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 16,
-  },
-  activationLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  statusIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  activationTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  activationSubtitle: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 16,
-  },
-  sectionHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  sectionContent: {
-    padding: 16,
-    paddingTop: 0,
-  },
-  toggleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 10,
-  },
-  toggleLabel: {
-    fontSize: 14,
-    color: "#1E293B",
-  },
-  subjectsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-  },
-  subjectCard: {
-    width: "48%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 14,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    position: "relative",
-  },
-  subjectIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  subjectEmoji: {
-    fontSize: 20,
-  },
-  subjectName: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#1E293B",
-    textAlign: "center",
-  },
-  subjectCheck: {
-    position: "absolute",
-    top: 8,
-    right: 8,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  curriculumCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  curriculumLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    flex: 1,
-  },
-  curriculumIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  curriculumEmoji: {
-    fontSize: 20,
-  },
-  curriculumTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  curriculumMeta: {
-    fontSize: 11,
-    color: "#64748B",
-  },
-  curriculumCheck: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "#CBD5E1",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  bottomBar: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: "#FFFFFF",
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    zIndex: 2,
-  },
-  saveButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: "#6366F1",
-    borderRadius: 30,
-    paddingVertical: 14,
-  },
-  saveButtonText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "white",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      position: "relative",
+    },
+    purpleBlob: {
+      position: "absolute",
+      width: 300,
+      height: 300,
+      borderRadius: 150,
+      backgroundColor: colors.accent,
+      top: -100,
+      right: -100,
+      opacity: 0.1,
+      zIndex: 0,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      paddingTop: 20,
+      paddingBottom: 16,
+      zIndex: 1,
+    },
+    backButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textPrimary,
+    },
+    previewButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    scrollContent: {
+      paddingHorizontal: 20,
+      paddingBottom: 100,
+      zIndex: 1,
+    },
+    infoBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    infoText: {
+      flex: 1,
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 18,
+    },
+    section: {
+      marginBottom: 16,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      overflow: "hidden",
+    },
+    activationCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      padding: 16,
+    },
+    activationLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    statusIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 10,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    activationTitle: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    activationSubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      padding: 16,
+    },
+    sectionHeaderLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    sectionTitle: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    sectionContent: {
+      padding: 16,
+      paddingTop: 0,
+    },
+    toggleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: 10,
+    },
+    toggleLabel: {
+      fontSize: 14,
+      color: colors.textPrimary,
+    },
+    subjectsGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 10,
+    },
+    subjectCard: {
+      width: "48%",
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 14,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      position: "relative",
+    },
+    subjectIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    subjectEmoji: {
+      fontSize: 20,
+    },
+    subjectName: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      textAlign: "center",
+    },
+    subjectCheck: {
+      position: "absolute",
+      top: 8,
+      right: 8,
+    },
+    disabled: {
+      opacity: 0.5,
+    },
+    curriculumCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    curriculumLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      flex: 1,
+    },
+    curriculumIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    curriculumEmoji: {
+      fontSize: 20,
+    },
+    curriculumTitle: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    curriculumMeta: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
+    curriculumCheck: {
+      width: 24,
+      height: 24,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: colors.divider,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    bottomBar: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceTertiary,
+      paddingHorizontal: 20,
+      paddingVertical: 16,
+      zIndex: 2,
+    },
+    saveButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: colors.accent,
+      borderRadius: 30,
+      paddingVertical: 14,
+    },
+    saveButtonText: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: "white",
+    },
+  });

@@ -29,6 +29,8 @@ import {
   resolveSubjectDisplayName,
   resolveTutorDisplayName,
 } from "@/utils/sessionDisplay";
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 
 // ── Mois ──
 const MONTHS = [
@@ -108,6 +110,8 @@ const childImages = [
 
 export default function WeeklyPlanScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const children = useAppSelector((state) => state.children.children);
   const { data: sessionsData = [] } = useSessions();
 
@@ -246,10 +250,10 @@ export default function WeeklyPlanScreen() {
       {/* ── HEADER ── */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <ChevronLeft size={22} color="#1E293B" />
+          <ChevronLeft size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <CalendarDays size={16} color="#6366F1" />
+          <CalendarDays size={16} color={colors.accent} />
           <Text style={styles.headerTitle}>Planning</Text>
         </View>
         {/* Toggle vue */}
@@ -328,9 +332,11 @@ export default function WeeklyPlanScreen() {
 
         {/* ── STATS RAPIDES ── */}
         <View style={styles.statsRow}>
-          <View style={[styles.statCard, { backgroundColor: "#EEF2FF" }]}>
-            <Target size={16} color="#6366F1" />
-            <Text style={[styles.statValue, { color: "#6366F1" }]}>
+          <View
+            style={[styles.statCard, { backgroundColor: colors.accentLight }]}
+          >
+            <Target size={16} color={colors.accent} />
+            <Text style={[styles.statValue, { color: colors.accent }]}>
               {totalCount}
             </Text>
             <Text style={styles.statLabel}>séances</Text>
@@ -468,7 +474,7 @@ export default function WeeklyPlanScreen() {
                                       },
                                     !isSelected &&
                                       !isAllDone && {
-                                        backgroundColor: "#6366F1",
+                                        backgroundColor: colors.accent,
                                       },
                                   ]}
                                 />
@@ -533,7 +539,7 @@ export default function WeeklyPlanScreen() {
                             !isSelected &&
                               isAllDone && { backgroundColor: "#10B981" },
                             !isSelected &&
-                              !isAllDone && { backgroundColor: "#6366F1" },
+                              !isAllDone && { backgroundColor: colors.accent },
                           ]}
                         />
                       )}
@@ -556,7 +562,7 @@ export default function WeeklyPlanScreen() {
           <View style={styles.calLegend}>
             <View style={styles.legendItem}>
               <View
-                style={[styles.legendDot, { backgroundColor: "#6366F1" }]}
+                style={[styles.legendDot, { backgroundColor: colors.accent }]}
               />
               <Text style={styles.legendTxt}>À faire</Text>
             </View>
@@ -570,7 +576,7 @@ export default function WeeklyPlanScreen() {
               <View
                 style={[
                   styles.legendDot,
-                  { backgroundColor: "#6366F1", opacity: 0.2 },
+                  { backgroundColor: colors.accent, opacity: 0.2 },
                 ]}
               />
               <Text style={styles.legendTxt}>Aujourd&apos;hui</Text>
@@ -625,7 +631,7 @@ export default function WeeklyPlanScreen() {
                         </Text>
                         {item.isPaid && (
                           <View style={styles.paidBadge}>
-                            <Lock size={9} color="#6366F1" />
+                            <Lock size={9} color={colors.accent} />
                             <Text style={styles.paidBadgeText}>Payant</Text>
                           </View>
                         )}
@@ -636,7 +642,7 @@ export default function WeeklyPlanScreen() {
                         {item.topic}
                       </Text>
                       <View style={styles.sessionMeta}>
-                        <Clock size={11} color="#94A3B8" />
+                        <Clock size={11} color={colors.textMuted} />
                         <Text style={styles.sessionDuration}>
                           {item.duration}
                         </Text>
@@ -722,7 +728,7 @@ export default function WeeklyPlanScreen() {
                           {
                             width: `${pct}%` as any,
                             backgroundColor:
-                              pct === 100 ? "#10B981" : "#6366F1",
+                              pct === 100 ? "#10B981" : colors.accent,
                           },
                         ]}
                       />
@@ -743,340 +749,393 @@ export default function WeeklyPlanScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FAFBFF" },
-  scroll: { paddingBottom: 40 },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    scroll: { paddingBottom: 40 },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: "#FFFFFF",
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  headerCenter: { flexDirection: "row", alignItems: "center", gap: 6 },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#1E293B",
-    fontFamily: FONTS.fredoka,
-  },
+    // Header
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      paddingVertical: 14,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    backBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    headerCenter: { flexDirection: "row", alignItems: "center", gap: 6 },
+    headerTitle: {
+      fontSize: 18,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      fontFamily: FONTS.fredoka,
+    },
 
-  // View toggle
-  viewToggle: {
-    flexDirection: "row",
-    backgroundColor: "#F1F5F9",
-    borderRadius: 10,
-    padding: 2,
-  },
-  viewToggleBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
-  viewToggleBtnActive: { backgroundColor: "#6366F1" },
-  viewToggleTxt: { fontSize: 12, fontWeight: "600", color: "#94A3B8" },
-  viewToggleTxtActive: { color: "#FFFFFF" },
+    // View toggle
+    viewToggle: {
+      flexDirection: "row",
+      backgroundColor: colors.surfaceTertiary,
+      borderRadius: 10,
+      padding: 2,
+    },
+    viewToggleBtn: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 8,
+    },
+    viewToggleBtnActive: { backgroundColor: colors.accent },
+    viewToggleTxt: { fontSize: 12, fontWeight: "600", color: colors.textMuted },
+    viewToggleTxtActive: { color: "#FFFFFF" },
 
-  // Child selector
-  childSelector: { paddingHorizontal: 20, paddingVertical: 14, gap: 10 },
-  childPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 30,
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    backgroundColor: "#FFFFFF",
-  },
-  childPillActive: { backgroundColor: "#EEF2FF", borderColor: "#6366F1" },
-  childPillAvatar: { width: 26, height: 26, borderRadius: 13 },
-  childPillName: { fontSize: 13, fontWeight: "600", color: "#64748B" },
-  childPillNameActive: { color: "#6366F1" },
+    // Child selector
+    childSelector: { paddingHorizontal: 20, paddingVertical: 14, gap: 10 },
+    childPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 30,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    childPillActive: {
+      backgroundColor: colors.accentLight,
+      borderColor: colors.accent,
+    },
+    childPillAvatar: { width: 26, height: 26, borderRadius: 13 },
+    childPillName: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    childPillNameActive: { color: colors.accent },
 
-  // Stats rapides
-  statsRow: {
-    flexDirection: "row",
-    gap: 10,
-    paddingHorizontal: 20,
-    marginBottom: 16,
-  },
-  statCard: {
-    flex: 1,
-    borderRadius: 14,
-    padding: 12,
-    alignItems: "center",
-    gap: 4,
-  },
-  statValue: { fontSize: 20, fontWeight: "800", fontFamily: FONTS.fredoka },
-  statLabel: { fontSize: 10, fontWeight: "600", color: "#94A3B8" },
+    // Stats rapides
+    statsRow: {
+      flexDirection: "row",
+      gap: 10,
+      paddingHorizontal: 20,
+      marginBottom: 16,
+    },
+    statCard: {
+      flex: 1,
+      borderRadius: 14,
+      padding: 12,
+      alignItems: "center",
+      gap: 4,
+    },
+    statValue: { fontSize: 20, fontWeight: "800", fontFamily: FONTS.fredoka },
+    statLabel: { fontSize: 10, fontWeight: "600", color: colors.textMuted },
 
-  // ── Calendrier ──
-  calendarCard: {
-    marginHorizontal: 16,
-    marginBottom: 20,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 22,
-    padding: 16,
-    shadowColor: "#6366F1",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
+    // ── Calendrier ──
+    calendarCard: {
+      marginHorizontal: 16,
+      marginBottom: 20,
+      backgroundColor: colors.surface,
+      borderRadius: 22,
+      padding: 16,
+      shadowColor: colors.accent,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 16,
+      elevation: 4,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
 
-  // Navigation mois
-  calNav: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
-  calNavBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  calNavCenter: { alignItems: "center" },
-  calMonth: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#1E293B",
-    fontFamily: FONTS.fredoka,
-  },
-  calYear: { fontSize: 11, color: "#94A3B8", fontWeight: "600" },
+    // Navigation mois
+    calNav: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 12,
+    },
+    calNavBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    calNavCenter: { alignItems: "center" },
+    calMonth: {
+      fontSize: 17,
+      fontWeight: "800",
+      color: colors.textPrimary,
+      fontFamily: FONTS.fredoka,
+    },
+    calYear: { fontSize: 11, color: colors.textMuted, fontWeight: "600" },
 
-  // Strip mois
-  monthStrip: { paddingVertical: 4, gap: 6, marginBottom: 14 },
-  monthChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    backgroundColor: "#F8FAFC",
-  },
-  monthChipActive: { backgroundColor: "#6366F1", borderColor: "#6366F1" },
-  monthChipTxt: { fontSize: 11, fontWeight: "700", color: "#64748B" },
-  monthChipTxtActive: { color: "#FFFFFF" },
+    // Strip mois
+    monthStrip: { paddingVertical: 4, gap: 6, marginBottom: 14 },
+    monthChip: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 20,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceSecondary,
+    },
+    monthChipActive: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    monthChipTxt: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.textSecondary,
+    },
+    monthChipTxtActive: { color: "#FFFFFF" },
 
-  // Grille
-  calDayHeaders: {
-    flexDirection: "row",
-    marginBottom: 6,
-  },
-  calDayHeader: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#94A3B8",
-  },
-  calGrid: { gap: 2 },
-  calWeekRow: { flexDirection: "row", gap: 2 },
-  calCell: {
-    flex: 1,
-    aspectRatio: 1,
-    borderRadius: 10,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  weekCell: { aspectRatio: undefined, paddingVertical: 10 },
-  calCellSelected: { backgroundColor: "#6366F1" },
-  calCellToday: {
-    backgroundColor: "#EEF2FF",
-    borderWidth: 1.5,
-    borderColor: "#6366F1",
-  },
-  calCellDone: { backgroundColor: "#F0FDF4" },
-  calCellTxt: { fontSize: 13, fontWeight: "600", color: "#1E293B" },
-  calCellTxtSelected: { color: "#FFFFFF", fontWeight: "800" },
-  calCellTxtToday: { color: "#6366F1", fontWeight: "800" },
-  calCellTxtDone: { color: "#10B981" },
-  calDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    marginTop: 1,
-  },
+    // Grille
+    calDayHeaders: {
+      flexDirection: "row",
+      marginBottom: 6,
+    },
+    calDayHeader: {
+      flex: 1,
+      textAlign: "center",
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.textMuted,
+    },
+    calGrid: { gap: 2 },
+    calWeekRow: { flexDirection: "row", gap: 2 },
+    calCell: {
+      flex: 1,
+      aspectRatio: 1,
+      borderRadius: 10,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    weekCell: { aspectRatio: undefined, paddingVertical: 10 },
+    calCellSelected: { backgroundColor: colors.accent },
+    calCellToday: {
+      backgroundColor: colors.accentLight,
+      borderWidth: 1.5,
+      borderColor: colors.accent,
+    },
+    calCellDone: { backgroundColor: "#F0FDF4" },
+    calCellTxt: { fontSize: 13, fontWeight: "600", color: colors.textPrimary },
+    calCellTxtSelected: { color: "#FFFFFF", fontWeight: "800" },
+    calCellTxtToday: { color: colors.accent, fontWeight: "800" },
+    calCellTxtDone: { color: "#10B981" },
+    calDot: {
+      width: 4,
+      height: 4,
+      borderRadius: 2,
+      marginTop: 1,
+    },
 
-  // Vue semaine
-  weekView: {},
-  weekIndicator: { alignItems: "center", paddingTop: 8 },
-  weekIndicatorTxt: { fontSize: 11, color: "#94A3B8", fontWeight: "600" },
+    // Vue semaine
+    weekView: {},
+    weekIndicator: { alignItems: "center", paddingTop: 8 },
+    weekIndicatorTxt: {
+      fontSize: 11,
+      color: colors.textMuted,
+      fontWeight: "600",
+    },
 
-  // Légende
-  calLegend: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 16,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-    marginTop: 10,
-  },
-  legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
-  legendDot: { width: 7, height: 7, borderRadius: 3.5 },
-  legendTxt: { fontSize: 10, fontWeight: "600", color: "#94A3B8" },
+    // Légende
+    calLegend: {
+      flexDirection: "row",
+      justifyContent: "center",
+      gap: 16,
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceTertiary,
+      marginTop: 10,
+    },
+    legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
+    legendDot: { width: 7, height: 7, borderRadius: 3.5 },
+    legendTxt: { fontSize: 10, fontWeight: "600", color: colors.textMuted },
 
-  // Progress bar
-  progressBar: {
-    height: 6,
-    backgroundColor: "#E2E8F0",
-    borderRadius: 3,
-    overflow: "hidden",
-  },
-  progressFill: { height: "100%", backgroundColor: "#6366F1", borderRadius: 3 },
+    // Progress bar
+    progressBar: {
+      height: 6,
+      backgroundColor: colors.border,
+      borderRadius: 3,
+      overflow: "hidden",
+    },
+    progressFill: {
+      height: "100%",
+      backgroundColor: colors.accent,
+      borderRadius: 3,
+    },
 
-  // Sessions
-  sessionsSection: { paddingHorizontal: 20, marginBottom: 28 },
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#94A3B8",
-    letterSpacing: 1.4,
-    marginBottom: 14,
-  },
-  emptyDay: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    padding: 32,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  emptyDayEmoji: { fontSize: 32, marginBottom: 8 },
-  emptyDayTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#1E293B",
-    marginBottom: 4,
-  },
-  emptyDayText: { fontSize: 13, color: "#94A3B8" },
+    // Sessions
+    sessionsSection: { paddingHorizontal: 20, marginBottom: 28 },
+    sectionLabel: {
+      fontSize: 11,
+      fontWeight: "800",
+      color: colors.textMuted,
+      letterSpacing: 1.4,
+      marginBottom: 14,
+    },
+    emptyDay: {
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: 32,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    emptyDayEmoji: { fontSize: 32, marginBottom: 8 },
+    emptyDayTitle: {
+      fontSize: 16,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      marginBottom: 4,
+    },
+    emptyDayText: { fontSize: 13, color: colors.textMuted },
 
-  sessionCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 14,
-    borderLeftWidth: 4,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    marginBottom: 10,
-    gap: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
-  },
-  sessionCardDone: { opacity: 0.5 },
-  sessionLeft: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
-  sessionIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  sessionInfo: { flex: 1 },
-  sessionTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 2,
-  },
-  sessionSubject: { fontSize: 14, fontWeight: "700", color: "#1E293B" },
-  textDone: { textDecorationLine: "line-through", color: "#94A3B8" },
-  sessionTopic: { fontSize: 12, color: "#475569", marginBottom: 5 },
-  sessionMeta: { flexDirection: "row", alignItems: "center", gap: 4 },
-  sessionDuration: { fontSize: 11, color: "#94A3B8" },
-  metaDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: "#CBD5E1" },
-  sessionTutor: { fontSize: 11, color: "#F59E0B", fontWeight: "600" },
-  paidBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    backgroundColor: "#EEF2FF",
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  paidBadgeText: { fontSize: 9, color: "#6366F1", fontWeight: "700" },
-  checkBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: "#CBD5E1",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  checkBtnDone: { backgroundColor: "#10B981", borderColor: "#10B981" },
+    sessionCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 14,
+      borderLeftWidth: 4,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      marginBottom: 10,
+      gap: 12,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.04,
+      shadowRadius: 6,
+      elevation: 1,
+    },
+    sessionCardDone: { opacity: 0.5 },
+    sessionLeft: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    sessionIconBox: {
+      width: 38,
+      height: 38,
+      borderRadius: 10,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    sessionInfo: { flex: 1 },
+    sessionTopRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginBottom: 2,
+    },
+    sessionSubject: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    textDone: { textDecorationLine: "line-through", color: colors.textMuted },
+    sessionTopic: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginBottom: 5,
+    },
+    sessionMeta: { flexDirection: "row", alignItems: "center", gap: 4 },
+    sessionDuration: { fontSize: 11, color: colors.textMuted },
+    metaDot: {
+      width: 3,
+      height: 3,
+      borderRadius: 2,
+      backgroundColor: colors.divider,
+    },
+    sessionTutor: { fontSize: 11, color: "#F59E0B", fontWeight: "600" },
+    paidBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      backgroundColor: colors.accentLight,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    paidBadgeText: { fontSize: 9, color: colors.accent, fontWeight: "700" },
+    checkBtn: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      borderWidth: 2,
+      borderColor: colors.divider,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    checkBtnDone: { backgroundColor: "#10B981", borderColor: "#10B981" },
 
-  // Summary mensuel
-  summarySection: { paddingHorizontal: 20, marginBottom: 10 },
-  monthProgressCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
-  },
-  monthProgressHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  monthProgressTitle: { fontSize: 14, fontWeight: "700", color: "#1E293B" },
-  monthProgressCount: { fontSize: 13, fontWeight: "600", color: "#6366F1" },
-  weeksSummary: { marginTop: 14, gap: 8 },
-  weekSummaryItem: { flexDirection: "row", alignItems: "center", gap: 10 },
-  weekSummaryLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#94A3B8",
-    width: 46,
-  },
-  weekSummaryBar: {
-    flex: 1,
-    height: 6,
-    backgroundColor: "#E2E8F0",
-    borderRadius: 3,
-    overflow: "hidden",
-  },
-  weekSummaryFill: { height: "100%", borderRadius: 3 },
-  weekSummaryCount: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#475569",
-    width: 28,
-    textAlign: "right",
-  },
-});
+    // Summary mensuel
+    summarySection: { paddingHorizontal: 20, marginBottom: 10 },
+    monthProgressCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.04,
+      shadowRadius: 6,
+      elevation: 1,
+    },
+    monthProgressHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 10,
+    },
+    monthProgressTitle: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    monthProgressCount: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.accent,
+    },
+    weeksSummary: { marginTop: 14, gap: 8 },
+    weekSummaryItem: { flexDirection: "row", alignItems: "center", gap: 10 },
+    weekSummaryLabel: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.textMuted,
+      width: 46,
+    },
+    weekSummaryBar: {
+      flex: 1,
+      height: 6,
+      backgroundColor: colors.border,
+      borderRadius: 3,
+      overflow: "hidden",
+    },
+    weekSummaryFill: { height: "100%", borderRadius: 3 },
+    weekSummaryCount: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.textSecondary,
+      width: 28,
+      textAlign: "right",
+    },
+  });

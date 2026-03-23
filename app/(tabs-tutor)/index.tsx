@@ -20,6 +20,8 @@ import {
 import { useMySessions, useMyStudents } from "@/hooks/api/tutors";
 import { useAppSelector } from "@/store/hooks";
 import { resolveSubjectDisplayName } from "@/utils/sessionDisplay";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 
 const STUDENT_IMAGES = [
   "https://cdn-icons-png.flaticon.com/512/4140/4140048.png",
@@ -122,6 +124,8 @@ const DAYS_OF_WEEK = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
 export default function TutorDashboardScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const user = useAppSelector((state) => state.auth.user);
   const userName = user?.name || "Tuteur";
   const { data: myStudentsData = [] } = useMyStudents();
@@ -275,8 +279,8 @@ export default function TutorDashboardScreen() {
 
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
-            <View style={[styles.statIcon, { backgroundColor: "#EEF2FF" }]}>
-              <Calendar size={20} color="#6366F1" />
+            <View style={[styles.statIcon, { backgroundColor: colors.accentLight }]}>
+              <Calendar size={20} color={colors.accent} />
             </View>
             <View style={styles.statContent}>
               <Text style={styles.statValue}>
@@ -394,7 +398,7 @@ export default function TutorDashboardScreen() {
 
           {displaySessions.length === 0 ? (
             <View style={styles.emptyState}>
-              <Calendar size={48} color="#E2E8F0" />
+              <Calendar size={48} color={colors.border} />
               <Text style={styles.emptyTitle}>Aucune session prévue</Text>
               <Text style={styles.emptySubtitle}>
                 Vos sessions apparaissent ici une fois planifiées
@@ -501,7 +505,7 @@ export default function TutorDashboardScreen() {
               <Text style={styles.quickActionTitle}>Ressources</Text>
               <Text style={styles.quickActionSub}>Gérer mes fichiers</Text>
             </View>
-            <ChevronRight size={20} color="#CBD5E1" />
+            <ChevronRight size={20} color={colors.divider} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -517,7 +521,7 @@ export default function TutorDashboardScreen() {
               <Text style={styles.quickActionTitle}>Élèves</Text>
               <Text style={styles.quickActionSub}>Voir mes élèves</Text>
             </View>
-            <ChevronRight size={20} color="#CBD5E1" />
+            <ChevronRight size={20} color={colors.divider} />
           </TouchableOpacity>
         </View>
 
@@ -527,297 +531,298 @@ export default function TutorDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F8FAFC",
-  },
-  scrollContent: {
-    paddingBottom: 140,
-  },
-  header: {
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 20,
-  },
-  headerLeft: {},
-  headerLabel: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: "#6366F1",
-    letterSpacing: 2,
-    marginBottom: 4,
-  },
-  headerNameRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    flexWrap: "wrap",
-  },
-  headerGreeting: { fontSize: 26, fontWeight: "300", color: "#64748B" },
-  headerName: { fontSize: 26, fontWeight: "800", color: "#1E293B" },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surfaceSecondary,
+    },
+    scrollContent: {
+      paddingBottom: 140,
+    },
+    header: {
+      paddingHorizontal: 24,
+      paddingTop: 20,
+      paddingBottom: 20,
+    },
+    headerLeft: {},
+    headerLabel: {
+      fontSize: 10,
+      fontWeight: "800",
+      color: colors.accent,
+      letterSpacing: 2,
+      marginBottom: 4,
+    },
+    headerNameRow: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      flexWrap: "wrap",
+    },
+    headerGreeting: { fontSize: 26, fontWeight: "300", color: colors.textSecondary },
+    headerName: { fontSize: 26, fontWeight: "800", color: colors.textPrimary },
 
-  statsRow: {
-    flexDirection: "row",
-    paddingHorizontal: 20,
-    gap: 10,
-    marginBottom: 24,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: "white",
-    borderRadius: 16,
-    padding: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  statIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 10,
-  },
-  statContent: {},
-  statValue: { fontSize: 18, fontWeight: "bold", color: "#1E293B" },
-  statLabel: { fontSize: 10, color: "#64748B" },
+    statsRow: {
+      flexDirection: "row",
+      paddingHorizontal: 20,
+      gap: 10,
+      marginBottom: 24,
+    },
+    statCard: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 14,
+      flexDirection: "row",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    statIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 10,
+    },
+    statContent: {},
+    statValue: { fontSize: 18, fontWeight: "bold", color: colors.textPrimary },
+    statLabel: { fontSize: 10, color: colors.textSecondary },
 
-  section: {
-    paddingHorizontal: 24,
-    marginBottom: 24,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#1E293B",
-  },
-  viewToggle: {
-    flexDirection: "row",
-    backgroundColor: "#F1F5F9",
-    borderRadius: 10,
-    padding: 4,
-  },
-  viewToggleBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  viewToggleBtnActive: {
-    backgroundColor: "white",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  viewToggleText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#64748B",
-  },
-  viewToggleTextActive: {
-    color: "#1E293B",
-  },
+    section: {
+      paddingHorizontal: 24,
+      marginBottom: 24,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 16,
+    },
+    sectionTitle: {
+      fontSize: 18,
+      fontWeight: "bold",
+      color: colors.textPrimary,
+    },
+    viewToggle: {
+      flexDirection: "row",
+      backgroundColor: colors.surfaceTertiary,
+      borderRadius: 10,
+      padding: 4,
+    },
+    viewToggleBtn: {
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      borderRadius: 8,
+    },
+    viewToggleBtnActive: {
+      backgroundColor: colors.surface,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.1,
+      shadowRadius: 2,
+      elevation: 2,
+    },
+    viewToggleText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    viewToggleTextActive: {
+      color: colors.textPrimary,
+    },
 
-  weekGrid: {
-    flexDirection: "row",
-    backgroundColor: "white",
-    borderRadius: 16,
-    padding: 12,
-    marginBottom: 16,
-  },
-  dayColumn: {
-    flex: 1,
-    alignItems: "center",
-    paddingVertical: 8,
-    borderRadius: 12,
-  },
-  dayColumnToday: {
-    backgroundColor: "#EEF2FF",
-  },
-  dayLabel: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: "#64748B",
-    marginBottom: 4,
-  },
-  dayLabelToday: {
-    color: "#6366F1",
-  },
-  dayDate: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#1E293B",
-  },
-  dayDateToday: {
-    color: "#6366F1",
-  },
-  sessionDots: {
-    flexDirection: "row",
-    gap: 3,
-    marginTop: 6,
-  },
-  sessionDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
+    weekGrid: {
+      flexDirection: "row",
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 12,
+      marginBottom: 16,
+    },
+    dayColumn: {
+      flex: 1,
+      alignItems: "center",
+      paddingVertical: 8,
+      borderRadius: 12,
+    },
+    dayColumnToday: {
+      backgroundColor: colors.accentLight,
+    },
+    dayLabel: {
+      fontSize: 10,
+      fontWeight: "600",
+      color: colors.textSecondary,
+      marginBottom: 4,
+    },
+    dayLabelToday: {
+      color: colors.accent,
+    },
+    dayDate: {
+      fontSize: 16,
+      fontWeight: "bold",
+      color: colors.textPrimary,
+    },
+    dayDateToday: {
+      color: colors.accent,
+    },
+    sessionDots: {
+      flexDirection: "row",
+      gap: 3,
+      marginTop: 6,
+    },
+    sessionDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
 
-  sessionsList: {
-    gap: 10,
-  },
-  sessionCard: {
-    backgroundColor: "white",
-    borderRadius: 14,
-    padding: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    borderLeftWidth: 4,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  sessionTime: {
-    marginRight: 14,
-    alignItems: "center",
-  },
-  sessionTimeText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  sessionDuration: {
-    fontSize: 11,
-    color: "#64748B",
-  },
-  sessionInfo: {
-    flex: 1,
-  },
-  sessionStudent: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1E293B",
-    marginBottom: 4,
-  },
-  sessionSubjectBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    alignSelf: "flex-start",
-  },
-  sessionSubjectText: {
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  sessionAvatar: {
-    marginLeft: 10,
-  },
-  avatarImg: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-  },
+    sessionsList: {
+      gap: 10,
+    },
+    sessionCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      padding: 14,
+      flexDirection: "row",
+      alignItems: "center",
+      borderLeftWidth: 4,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    sessionTime: {
+      marginRight: 14,
+      alignItems: "center",
+    },
+    sessionTimeText: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    sessionDuration: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
+    sessionInfo: {
+      flex: 1,
+    },
+    sessionStudent: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 4,
+    },
+    sessionSubjectBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 6,
+      alignSelf: "flex-start",
+    },
+    sessionSubjectText: {
+      fontSize: 11,
+      fontWeight: "600",
+    },
+    sessionAvatar: {
+      marginLeft: 10,
+    },
+    avatarImg: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+    },
 
-  emptyState: {
-    backgroundColor: "white",
-    borderRadius: 16,
-    padding: 40,
-    alignItems: "center",
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#64748B",
-    marginTop: 16,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: "#94A3B8",
-    marginTop: 4,
-    textAlign: "center",
-  },
+    emptyState: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 40,
+      alignItems: "center",
+    },
+    emptyTitle: {
+      fontSize: 16,
+      fontWeight: "600",
+      color: colors.textSecondary,
+      marginTop: 16,
+    },
+    emptySubtitle: {
+      fontSize: 13,
+      color: colors.textMuted,
+      marginTop: 4,
+      textAlign: "center",
+    },
 
-  studentsScroll: {
-    marginHorizontal: -24,
-    paddingHorizontal: 24,
-  },
-  studentCard: {
-    backgroundColor: "white",
-    borderRadius: 16,
-    padding: 16,
-    alignItems: "center",
-    marginRight: 12,
-    width: 110,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  studentAvatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    marginBottom: 10,
-  },
-  studentName: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#1E293B",
-    textAlign: "center",
-  },
-  studentGrade: {
-    fontSize: 11,
-    color: "#64748B",
-    marginTop: 2,
-  },
-  studentSubjectBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    marginTop: 8,
-  },
-  studentSubjectText: {
-    fontSize: 10,
-    fontWeight: "600",
-  },
+    studentsScroll: {
+      marginHorizontal: -24,
+      paddingHorizontal: 24,
+    },
+    studentCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 16,
+      alignItems: "center",
+      marginRight: 12,
+      width: 110,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    studentAvatar: {
+      width: 50,
+      height: 50,
+      borderRadius: 25,
+      marginBottom: 10,
+    },
+    studentName: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      textAlign: "center",
+    },
+    studentGrade: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    studentSubjectBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 6,
+      marginTop: 8,
+    },
+    studentSubjectText: {
+      fontSize: 10,
+      fontWeight: "600",
+    },
 
-  quickActions: {
-    paddingHorizontal: 24,
-    gap: 12,
-  },
-  quickActionCard: {
-    backgroundColor: "white",
-    borderRadius: 16,
-    padding: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  quickActionIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 14,
-  },
-  quickActionContent: {
-    flex: 1,
-  },
-  quickActionTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  quickActionSub: {
-    fontSize: 12,
-    color: "#64748B",
-    marginTop: 2,
-  },
-});
+    quickActions: {
+      paddingHorizontal: 24,
+      gap: 12,
+    },
+    quickActionCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 16,
+      flexDirection: "row",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    quickActionIcon: {
+      width: 48,
+      height: 48,
+      borderRadius: 14,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 14,
+    },
+    quickActionContent: {
+      flex: 1,
+    },
+    quickActionTitle: {
+      fontSize: 16,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    quickActionSub: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+  });

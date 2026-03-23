@@ -22,6 +22,8 @@ import {
   Filter,
 } from "lucide-react-native";
 
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 import { FONTS } from "@/config/fonts";
 
 interface AvailableLesson {
@@ -118,6 +120,9 @@ export default function AssignLessonModal({
   childStrengths = [],
   childGrade,
 }: AssignLessonModalProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubject, setSelectedSubject] = useState<string>("Tous");
   const [selectedLessons, setSelectedLessons] = useState<string[]>([]);
@@ -233,7 +238,7 @@ export default function AssignLessonModal({
       case "popular":
         return "#3B82F6";
       default:
-        return "#6366F1";
+        return colors.accent;
     }
   };
 
@@ -255,7 +260,7 @@ export default function AssignLessonModal({
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Assigner des leçons</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <X size={20} color="#64748B" />
+              <X size={20} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -267,14 +272,14 @@ export default function AssignLessonModal({
             {recommendations.length > 0 && showRecommendations && (
               <View style={styles.recommendationsSection}>
                 <View style={styles.recommendationsHeader}>
-                  <Sparkles size={16} color="#6366F1" />
+                  <Sparkles size={16} color={colors.accent} />
                   <Text style={styles.recommendationsTitle}>
                     Recommandé pour vous
                   </Text>
                   <TouchableOpacity
                     onPress={() => setShowRecommendations(false)}
                   >
-                    <X size={14} color="#94A3B8" />
+                    <X size={14} color={colors.textMuted} />
                   </TouchableOpacity>
                 </View>
 
@@ -309,13 +314,13 @@ export default function AssignLessonModal({
                             {rec.lesson.subject}
                           </Text>
                           <Text style={styles.recommendationDot}>•</Text>
-                          <Clock size={10} color="#94A3B8" />
+                          <Clock size={10} color={colors.textMuted} />
                           <Text style={styles.recommendationDuration}>
                             {rec.lesson.duration}min
                           </Text>
                         </View>
                       </View>
-                      <ChevronRight size={16} color="#CBD5E1" />
+                      <ChevronRight size={16} color={colors.divider} />
                     </TouchableOpacity>
                   </Animated.View>
                 ))}
@@ -324,15 +329,15 @@ export default function AssignLessonModal({
 
             {/* Barre de recherche */}
             <View style={styles.searchContainer}>
-              <Search size={16} color="#94A3B8" />
+              <Search size={16} color={colors.textMuted} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Rechercher une leçon..."
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={colors.textMuted}
               />
-              <Filter size={16} color="#94A3B8" />
+              <Filter size={16} color={colors.textMuted} />
             </View>
 
             {/* Filtres */}
@@ -388,11 +393,11 @@ export default function AssignLessonModal({
                   >
                     <View style={styles.lessonCheckbox}>
                       {isSelected ? (
-                        <CheckCircle2 size={20} color="#6366F1" />
+                        <CheckCircle2 size={20} color={colors.accent} />
                       ) : (
                         <Circle
                           size={20}
-                          color={isDisabled ? "#E2E8F0" : "#CBD5E1"}
+                          color={isDisabled ? colors.border : colors.divider}
                         />
                       )}
                     </View>
@@ -446,7 +451,7 @@ export default function AssignLessonModal({
                               {lesson.difficulty}
                             </Text>
                           </View>
-                          <Clock size={12} color="#94A3B8" />
+                          <Clock size={12} color={colors.textMuted} />
                           <Text style={styles.durationText}>
                             {lesson.duration}min
                           </Text>
@@ -490,290 +495,291 @@ export default function AssignLessonModal({
   );
 }
 
-const styles = StyleSheet.create({
-  modalContainer: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-  },
-  modalContent: {
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: "90%",
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  modalTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: "#1E293B",
-  },
-  closeButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  scrollContent: {
-    padding: 20,
-    paddingBottom: 100,
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    modalContainer: {
+      flex: 1,
+      justifyContent: "flex-end",
+    },
+    backdrop: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: "rgba(0, 0, 0, 0.5)",
+    },
+    modalContent: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      maxHeight: "90%",
+    },
+    modalHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: 20,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    modalTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textPrimary,
+    },
+    closeButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    scrollContent: {
+      padding: 20,
+      paddingBottom: 100,
+    },
 
-  // Recommandations
-  recommendationsSection: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  recommendationsHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 12,
-  },
-  recommendationsTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  recommendationCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 8,
-    borderLeftWidth: 4,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  recommendationContent: {
-    flex: 1,
-  },
-  recommendationHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 4,
-  },
-  recommendationTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  recommendationMatch: {
-    backgroundColor: "#EEF2FF",
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  matchScore: {
-    fontSize: 11,
-    color: "#6366F1",
-    fontWeight: "600",
-  },
-  recommendationReason: {
-    fontSize: 12,
-    color: "#64748B",
-    marginBottom: 6,
-  },
-  recommendationMeta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  recommendationSubject: {
-    fontSize: 11,
-    color: "#64748B",
-  },
-  recommendationDot: {
-    fontSize: 11,
-    color: "#CBD5E1",
-  },
-  recommendationDuration: {
-    fontSize: 11,
-    color: "#64748B",
-  },
+    // Recommandations
+    recommendationsSection: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    recommendationsHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 12,
+    },
+    recommendationsTitle: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    recommendationCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 8,
+      borderLeftWidth: 4,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    recommendationContent: {
+      flex: 1,
+    },
+    recommendationHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 4,
+    },
+    recommendationTitle: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    recommendationMatch: {
+      backgroundColor: colors.accentLight,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    matchScore: {
+      fontSize: 11,
+      color: colors.accent,
+      fontWeight: "600",
+    },
+    recommendationReason: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginBottom: 6,
+    },
+    recommendationMeta: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    recommendationSubject: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
+    recommendationDot: {
+      fontSize: 11,
+      color: colors.divider,
+    },
+    recommendationDuration: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
 
-  // Search
-  searchContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F8FAFC",
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    gap: 10,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: "#1E293B",
-  },
+    // Search
+    searchContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      marginBottom: 16,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      gap: 10,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 14,
+      color: colors.textPrimary,
+    },
 
-  // Filters
-  filtersContainer: {
-    marginBottom: 20,
-  },
-  filtersContent: {
-    gap: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  filterChipActive: {
-    backgroundColor: "#6366F1",
-    borderColor: "#6366F1",
-  },
-  filterChipText: {
-    fontSize: 13,
-    color: "#64748B",
-  },
-  filterChipTextActive: {
-    color: "white",
-  },
+    // Filters
+    filtersContainer: {
+      marginBottom: 20,
+    },
+    filtersContent: {
+      gap: 8,
+    },
+    filterChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    filterChipActive: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    filterChipText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    filterChipTextActive: {
+      color: "white",
+    },
 
-  // Lessons
-  lessonsSection: {
-    marginBottom: 20,
-  },
-  lessonsCount: {
-    fontSize: 13,
-    color: "#64748B",
-    marginBottom: 12,
-  },
-  lessonCard: {
-    flexDirection: "row",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  lessonCardDisabled: {
-    backgroundColor: "#F8FAFC",
-    opacity: 0.7,
-  },
-  lessonCardSelected: {
-    borderColor: "#6366F1",
-  },
-  lessonCheckbox: {
-    marginRight: 12,
-    justifyContent: "center",
-  },
-  lessonContent: {
-    flex: 1,
-  },
-  lessonTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1E293B",
-    marginBottom: 4,
-  },
-  lessonTitleDisabled: {
-    color: "#94A3B8",
-  },
-  lessonDescription: {
-    fontSize: 12,
-    color: "#64748B",
-    marginBottom: 8,
-    lineHeight: 16,
-  },
-  lessonDescriptionDisabled: {
-    color: "#CBD5E1",
-  },
-  lessonFooter: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  lessonMeta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  difficultyBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  difficultyText: {
-    fontSize: 10,
-    fontWeight: "600",
-  },
-  durationText: {
-    fontSize: 11,
-    color: "#64748B",
-  },
-  subjectText: {
-    fontSize: 11,
-    color: "#94A3B8",
-  },
-  assignedBadge: {
-    position: "absolute",
-    top: 8,
-    right: 8,
-    backgroundColor: "#F1F5F9",
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  assignedBadgeText: {
-    fontSize: 9,
-    color: "#64748B",
-    fontWeight: "600",
-  },
+    // Lessons
+    lessonsSection: {
+      marginBottom: 20,
+    },
+    lessonsCount: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginBottom: 12,
+    },
+    lessonCard: {
+      flexDirection: "row",
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    lessonCardDisabled: {
+      backgroundColor: colors.surfaceSecondary,
+      opacity: 0.7,
+    },
+    lessonCardSelected: {
+      borderColor: colors.accent,
+    },
+    lessonCheckbox: {
+      marginRight: 12,
+      justifyContent: "center",
+    },
+    lessonContent: {
+      flex: 1,
+    },
+    lessonTitle: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 4,
+    },
+    lessonTitleDisabled: {
+      color: colors.textMuted,
+    },
+    lessonDescription: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginBottom: 8,
+      lineHeight: 16,
+    },
+    lessonDescriptionDisabled: {
+      color: colors.divider,
+    },
+    lessonFooter: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    lessonMeta: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    difficultyBadge: {
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 4,
+    },
+    difficultyText: {
+      fontSize: 10,
+      fontWeight: "600",
+    },
+    durationText: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
+    subjectText: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    assignedBadge: {
+      position: "absolute",
+      top: 8,
+      right: 8,
+      backgroundColor: colors.surfaceTertiary,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 4,
+    },
+    assignedBadgeText: {
+      fontSize: 9,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
 
-  // Action Bar
-  actionBar: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 16,
-    backgroundColor: "#FFFFFF",
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-  },
-  assignButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#6366F1",
-    borderRadius: 30,
-    padding: 14,
-    gap: 8,
-  },
-  assignButtonText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "white",
-  },
-});
+    // Action Bar
+    actionBar: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      padding: 16,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceTertiary,
+    },
+    assignButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.accent,
+      borderRadius: 30,
+      padding: 14,
+      gap: 8,
+    },
+    assignButtonText: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: "white",
+    },
+  });

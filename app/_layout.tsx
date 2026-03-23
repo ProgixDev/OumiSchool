@@ -64,15 +64,15 @@ export default function RootLayout() {
   });
   const [isSplashFinished, setSplashFinished] = useState(false);
 
+  useEffect(() => {
+    if (loaded && !isSplashFinished) {
+      SplashScreen.hideAsync();
+    }
+  }, [loaded, isSplashFinished]);
+
   if (!loaded) {
     // Native splash screen remains visible while fonts load
     return null;
-  }
-
-  if (!isSplashFinished) {
-    // Hide native splash right as we show the animated one — no gap
-    SplashScreen.hideAsync();
-    return <AnimatedSplashScreen onFinish={() => setSplashFinished(true)} />;
   }
 
   return (
@@ -89,6 +89,9 @@ export default function RootLayout() {
           </MessagingSocketProvider>
         </StripeProvider>
       </QueryClientProvider>
+      {!isSplashFinished && (
+        <AnimatedSplashScreen onFinish={() => setSplashFinished(true)} />
+      )}
     </Provider>
   );
 }
@@ -125,10 +128,6 @@ function RootLayoutWithTheme() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="(tabs-child)" />
         <Stack.Screen name="(tabs-tutor)" />
-        <Stack.Screen
-          name="modal"
-          options={{ presentation: "modal", title: "Modal" }}
-        />
       </StackWithBackHandler>
       <StatusBar style="auto" />
     </ThemeProvider>

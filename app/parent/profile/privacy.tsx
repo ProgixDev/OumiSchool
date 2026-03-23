@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View,
   Text,
@@ -6,9 +6,9 @@ import {
   ScrollView,
   TouchableOpacity,
   Switch,
-  Alert,
   ActivityIndicator,
 } from "react-native";
+import { FeedbackModal } from "@/components/ui";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -32,14 +32,37 @@ import {
 import { useLogout } from "@/hooks/api/auth";
 import { useAppDispatch } from "@/store/hooks";
 import { logout } from "@/store/slices/authSlice";
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 
 export default function ParentPrivacyScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { data: parentProfile } = useParentMe();
   const updateParentProfile = useUpdateParentProfile();
   const requestDeletion = useRequestDeletion();
   const logoutMutation = useLogout();
+
+  const [feedback, setFeedback] = useState<{
+    visible: boolean;
+    type: "error" | "success" | "info" | "warning";
+    title: string;
+    message: string;
+    primaryLabel?: string;
+    onPrimaryPress?: () => void;
+  } | null>(null);
+
+  const showFeedback = (
+    type: "error" | "success" | "info" | "warning",
+    title: string,
+    message: string,
+    opts?: { primaryLabel?: string; onPrimaryPress?: () => void },
+  ) => {
+    setFeedback({ visible: true, type, title, message, ...opts });
+  };
+  const closeFeedback = () => setFeedback(null);
 
   const [profileVisibility, setProfileVisibility] = useState(true);
   const [showEmail, setShowEmail] = useState(false);
@@ -80,73 +103,66 @@ export default function ParentPrivacyScreen() {
   };
 
   const handleDownloadData = () => {
-    Alert.alert(
+    showFeedback(
+      "info",
       "Télécharger mes données",
       "Nous allons préparer une archive de toutes vos données. Vous recevrez un email avec le lien de téléchargement dans les 24h.",
-      [
-        { text: "Annuler", style: "cancel" },
-        {
-          text: "Confirmer",
-          onPress: () => {
-            Alert.alert(
-              "Demande enregistrée",
-              "Vous recevrez un email sous peu",
-            );
-          },
+      {
+        primaryLabel: "Confirmer",
+        onPrimaryPress: () => {
+          showFeedback(
+            "success",
+            "Demande enregistrée",
+            "Vous recevrez un email sous peu",
+          );
         },
-      ],
+      },
     );
   };
 
   const handleDeleteAccount = () => {
-    Alert.alert(
+    showFeedback(
+      "warning",
       "Supprimer mon compte",
       "Cette action est irréversible. Toutes vos données seront définitivement supprimées. Êtes-vous sûr de vouloir continuer ?",
-      [
-        { text: "Annuler", style: "cancel" },
-        {
-          text: "Supprimer",
-          style: "destructive",
-          onPress: () => {
-            Alert.alert(
-              "Confirmation finale",
-              "Tapez 'SUPPRIMER' pour confirmer la suppression de votre compte",
-              [
-                { text: "Annuler", style: "cancel" },
-                {
-                  text: "Confirmer",
-                  style: "destructive",
-                  onPress: async () => {
-                    try {
-                      await requestDeletion.mutateAsync(
-                        "Demande initiée depuis l'application",
-                      );
-                      Alert.alert(
-                        "Demande enregistrée",
-                        "Votre demande de suppression a été enregistrée. Notre équipe traitera votre demande sous 30 jours.",
-                        [
-                          {
-                            text: "OK",
-                            onPress: async () => {
-                              await logoutMutation.mutateAsync();
-                              dispatch(logout());
-                            },
-                          },
-                        ],
-                      );
-                    } catch {
-                      Alert.alert(
-                        "Erreur",
-                        "Impossible d'enregistrer votre demande. Veuillez réessayer.",
-                      );
-                    }
-                  },
-                },
-              ],
-            );
-          },
+      {
+        primaryLabel: "Supprimer",
+        onPrimaryPress: () => {
+          showFeedback(
+            "warning",
+            "Confirmation finale",
+            "Tapez 'SUPPRIMER' pour confirmer la suppression de votre compte",
+            {
+              primaryLabel: "Confirmer",
+              onPrimaryPress: async () => {
+                try {
+                  await requestDeletion.mutateAsync(
+                    "Demande initiée depuis l'application",
+                  );
+                  showFeedback(
+                    "success",
+                    "Demande enregistrée",
+                    "Votre demande de suppression a été enregistrée. Notre équipe traitera votre demande sous 30 jours.",
+                    {
+                      primaryLabel: "OK",
+                      onPrimaryPress: async () => {
+                        await logoutMutation.mutateAsync();
+                        dispatch(logout());
+                      },
+                    },
+                  );
+                } catch {
+                  showFeedback(
+                    "error",
+                    "Erreur",
+                    "Impossible d'enregistrer votre demande. Veuillez réessayer.",
+                  );
+                }
+              },
+            },
+          );
         },
-      ],
+      },
     );
   };
 
@@ -161,11 +177,11 @@ export default function ParentPrivacyScreen() {
           onPress={() => router.back()}
           style={styles.backButton}
         >
-          <ArrowLeft size={22} color="#1E293B" />
+          <ArrowLeft size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Confidentialité</Text>
         <View style={styles.headerRight}>
-          <Shield size={16} color="#6366F1" />
+          <Shield size={16} color={colors.accent} />
         </View>
       </View>
 
@@ -177,7 +193,7 @@ export default function ParentPrivacyScreen() {
         <View style={styles.protectionCard}>
           <View style={styles.protectionHeader}>
             <View style={styles.protectionIcon}>
-              <Shield size={20} color="#6366F1" />
+              <Shield size={20} color={colors.accent} />
             </View>
             <Text style={styles.protectionTitle}>Données protégées</Text>
           </View>
@@ -185,7 +201,7 @@ export default function ParentPrivacyScreen() {
             Vos informations sont sécurisées et conformes au RGPD.
           </Text>
           <View style={styles.protectionBadge}>
-            <Sparkles size={12} color="#6366F1" />
+            <Sparkles size={12} color={colors.accent} />
             <Text style={styles.protectionBadgeText}>Chiffrement SSL</Text>
           </View>
         </View>
@@ -193,7 +209,7 @@ export default function ParentPrivacyScreen() {
         {/* Visibilité du profil */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Eye size={16} color="#6366F1" />
+            <Eye size={16} color={colors.accent} />
             <Text style={styles.sectionTitle}>Visibilité du profil</Text>
           </View>
           <View style={styles.card}>
@@ -213,14 +229,14 @@ export default function ParentPrivacyScreen() {
                     setProfileVisibility,
                   )
                 }
-                trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
+                trackColor={{ false: colors.switchTrack, true: colors.accent }}
                 thumbColor="white"
               />
             </View>
             <View style={styles.divider} />
             <View style={styles.settingRow}>
               <View style={styles.settingLeft}>
-                <Text style={styles.settingTitle}>Afficher l’email</Text>
+                <Text style={styles.settingTitle}>Afficher l'email</Text>
                 <Text style={styles.settingDescription}>
                   Visible par les tuteurs
                 </Text>
@@ -230,7 +246,7 @@ export default function ParentPrivacyScreen() {
                 onValueChange={(v) =>
                   handlePrivacyToggle("showEmail", v, setShowEmail)
                 }
-                trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
+                trackColor={{ false: colors.switchTrack, true: colors.accent }}
                 thumbColor="white"
               />
             </View>
@@ -247,7 +263,7 @@ export default function ParentPrivacyScreen() {
                 onValueChange={(v) =>
                   handlePrivacyToggle("showPhone", v, setShowPhone)
                 }
-                trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
+                trackColor={{ false: colors.switchTrack, true: colors.accent }}
                 thumbColor="white"
               />
             </View>
@@ -257,7 +273,7 @@ export default function ParentPrivacyScreen() {
         {/* Gestion des données */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Lock size={16} color="#6366F1" />
+            <Lock size={16} color={colors.accent} />
             <Text style={styles.sectionTitle}>Gestion des données</Text>
           </View>
           <View style={styles.card}>
@@ -273,7 +289,7 @@ export default function ParentPrivacyScreen() {
                 onValueChange={(v) =>
                   handlePrivacyToggle("dataCollection", v, setDataCollection)
                 }
-                trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
+                trackColor={{ false: colors.switchTrack, true: colors.accent }}
                 thumbColor="white"
               />
             </View>
@@ -294,7 +310,7 @@ export default function ParentPrivacyScreen() {
                     setThirdPartySharing,
                   )
                 }
-                trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
+                trackColor={{ false: colors.switchTrack, true: colors.accent }}
                 thumbColor="white"
               />
             </View>
@@ -311,7 +327,7 @@ export default function ParentPrivacyScreen() {
                 onValueChange={(v) =>
                   handlePrivacyToggle("marketingEmails", v, setMarketingEmails)
                 }
-                trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
+                trackColor={{ false: colors.switchTrack, true: colors.accent }}
                 thumbColor="white"
               />
             </View>
@@ -321,7 +337,7 @@ export default function ParentPrivacyScreen() {
         {/* Télécharger mes données */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Download size={16} color="#6366F1" />
+            <Download size={16} color={colors.accent} />
             <Text style={styles.sectionTitle}>Vos droits</Text>
           </View>
           <TouchableOpacity
@@ -330,7 +346,7 @@ export default function ParentPrivacyScreen() {
           >
             <View style={styles.actionLeft}>
               <View style={styles.actionIcon}>
-                <Download size={18} color="#6366F1" />
+                <Download size={18} color={colors.accent} />
               </View>
               <View>
                 <Text style={styles.actionTitle}>Télécharger mes données</Text>
@@ -339,7 +355,7 @@ export default function ParentPrivacyScreen() {
                 </Text>
               </View>
             </View>
-            <ChevronRight size={16} color="#94A3B8" />
+            <ChevronRight size={16} color={colors.textMuted} />
           </TouchableOpacity>
         </View>
 
@@ -373,7 +389,7 @@ export default function ParentPrivacyScreen() {
                 </Text>
               </View>
             </View>
-            <ChevronRight size={16} color="#94A3B8" />
+            <ChevronRight size={16} color={colors.textMuted} />
           </TouchableOpacity>
         </View>
 
@@ -381,7 +397,7 @@ export default function ParentPrivacyScreen() {
         <View style={styles.policyCard}>
           <Text style={styles.policyTitle}>Politique de confidentialité</Text>
           <Text style={styles.policyText}>
-            En utilisant Oumi’School, vous acceptez notre politique de
+            En utilisant Oumi'School, vous acceptez notre politique de
             confidentialité. Nous nous engageons à protéger vos données
             personnelles conformément au RGPD.
           </Text>
@@ -397,244 +413,264 @@ export default function ParentPrivacyScreen() {
           <Text style={styles.sourceButtonText}>+ Contacter le DPO</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      {feedback && (
+        <FeedbackModal
+          visible={feedback.visible}
+          type={feedback.type}
+          title={feedback.title}
+          message={feedback.message}
+          primaryLabel={feedback.primaryLabel}
+          onPrimaryPress={
+            feedback.onPrimaryPress
+              ? () => {
+                  feedback.onPrimaryPress?.();
+                  closeFeedback();
+                }
+              : undefined
+          }
+          onDismiss={closeFeedback}
+        />
+      )}
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-    position: "relative",
-  },
-  purpleBlob: {
-    position: "absolute",
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: "#6366F1",
-    top: -100,
-    right: -100,
-    opacity: 0.1,
-    zIndex: 0,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
-    zIndex: 1,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  headerTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: "#1E293B",
-  },
-  headerRight: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#EEF2FF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 40,
-    zIndex: 1,
-  },
-  protectionCard: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  protectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 8,
-  },
-  protectionIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: "#EEF2FF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  protectionTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  protectionText: {
-    fontSize: 13,
-    color: "#64748B",
-    marginBottom: 12,
-    lineHeight: 18,
-  },
-  protectionBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#EEF2FF",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    alignSelf: "flex-start",
-  },
-  protectionBadgeText: {
-    fontSize: 11,
-    color: "#6366F1",
-    fontWeight: "600",
-  },
-  section: {
-    marginBottom: 20,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 10,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  dangerTitle: {
-    color: "#EF4444",
-  },
-  card: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  settingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 10,
-  },
-  settingLeft: {
-    flex: 1,
-    marginRight: 12,
-  },
-  settingTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  settingDescription: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  divider: {
-    height: 1,
-    backgroundColor: "#F1F5F9",
-    marginVertical: 4,
-  },
-  actionCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  dangerCard: {
-    borderColor: "#FEE2E2",
-  },
-  actionLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-    gap: 12,
-  },
-  actionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#EEF2FF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  dangerIcon: {
-    backgroundColor: "#FEF2F2",
-  },
-  actionTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  dangerText: {
-    color: "#EF4444",
-  },
-  actionDescription: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  policyCard: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    padding: 16,
-    marginTop: 4,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  policyTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1E293B",
-    marginBottom: 8,
-  },
-  policyText: {
-    fontSize: 13,
-    color: "#64748B",
-    lineHeight: 18,
-    marginBottom: 12,
-  },
-  policyLink: {
-    alignSelf: "flex-start",
-  },
-  policyLinkText: {
-    fontSize: 13,
-    color: "#6366F1",
-    fontWeight: "600",
-  },
-  sourceButton: {
-    backgroundColor: "#F1F5F9",
-    paddingVertical: 14,
-    borderRadius: 30,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  sourceButtonText: {
-    fontSize: 15,
-    color: "#64748B",
-    fontWeight: "600",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      position: "relative",
+    },
+    purpleBlob: {
+      position: "absolute",
+      width: 300,
+      height: 300,
+      borderRadius: 150,
+      backgroundColor: colors.accent,
+      top: -100,
+      right: -100,
+      opacity: 0.1,
+      zIndex: 0,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      paddingTop: 20,
+      paddingBottom: 16,
+      zIndex: 1,
+    },
+    backButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textPrimary,
+    },
+    headerRight: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    scrollContent: {
+      paddingHorizontal: 20,
+      paddingBottom: 40,
+      zIndex: 1,
+    },
+    protectionCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    protectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 8,
+    },
+    protectionIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: 8,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    protectionTitle: {
+      fontSize: 16,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    protectionText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginBottom: 12,
+      lineHeight: 18,
+    },
+    protectionBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: colors.accentLight,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 12,
+      alignSelf: "flex-start",
+    },
+    protectionBadgeText: {
+      fontSize: 11,
+      color: colors.accent,
+      fontWeight: "600",
+    },
+    section: {
+      marginBottom: 20,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 10,
+    },
+    sectionTitle: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    dangerTitle: {
+      color: "#EF4444",
+    },
+    card: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    settingRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: 10,
+    },
+    settingLeft: {
+      flex: 1,
+      marginRight: 12,
+    },
+    settingTitle: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    settingDescription: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.surfaceTertiary,
+      marginVertical: 4,
+    },
+    actionCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    dangerCard: {
+      borderColor: "#FEE2E2",
+    },
+    actionLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      flex: 1,
+      gap: 12,
+    },
+    actionIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    dangerIcon: {
+      backgroundColor: "#FEF2F2",
+    },
+    actionTitle: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    dangerText: {
+      color: "#EF4444",
+    },
+    actionDescription: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    policyCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
+      marginTop: 4,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    policyTitle: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 8,
+    },
+    policyText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 18,
+      marginBottom: 12,
+    },
+    policyLink: {
+      alignSelf: "flex-start",
+    },
+    policyLinkText: {
+      fontSize: 13,
+      color: colors.accent,
+      fontWeight: "600",
+    },
+    sourceButton: {
+      backgroundColor: colors.surfaceTertiary,
+      paddingVertical: 14,
+      borderRadius: 30,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    sourceButtonText: {
+      fontSize: 15,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+  });

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View,
   TextInput,
@@ -15,6 +15,9 @@ import {
 } from "lucide-react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
+
 interface MessageComposerProps {
   onSend: (message: string) => void;
   onAttachment?: () => void;
@@ -28,6 +31,9 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   onImagePick,
   placeholder = "Écrire un message...",
 }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [message, setMessage] = useState("");
   const [isFocused, setIsFocused] = useState(false);
 
@@ -61,7 +67,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
                   onPress={onImagePick}
                   activeOpacity={0.7}
                 >
-                  <ImageIcon size={18} color="#94A3B8" />
+                  <ImageIcon size={18} color={colors.textMuted} />
                 </TouchableOpacity>
               )}
 
@@ -71,7 +77,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
                   onPress={onAttachment}
                   activeOpacity={0.7}
                 >
-                  <Paperclip size={18} color="#94A3B8" />
+                  <Paperclip size={18} color={colors.textMuted} />
                 </TouchableOpacity>
               )}
             </View>
@@ -82,7 +88,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
               value={message}
               onChangeText={setMessage}
               placeholder={placeholder}
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={colors.textMuted}
               multiline
               maxLength={1000}
               onFocus={() => setIsFocused(true)}
@@ -91,7 +97,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
 
             {/* Bouton emoji */}
             <TouchableOpacity style={styles.emojiButton} activeOpacity={0.7}>
-              <Smile size={18} color="#94A3B8" />
+              <Smile size={18} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
@@ -102,7 +108,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
             disabled={!canSend}
             activeOpacity={0.7}
           >
-            <Send size={18} color={canSend ? "white" : "#CBD5E1"} />
+            <Send size={18} color={canSend ? "white" : colors.divider} />
           </TouchableOpacity>
         </View>
       </Animated.View>
@@ -110,71 +116,72 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: "#FFFFFF",
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  inputWrapper: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 8,
-  },
-  inputContainer: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F8FAFC",
-    borderRadius: 24,
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  inputContainerFocused: {
-    borderColor: "#6366F1",
-  },
-  leftActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingLeft: 4,
-  },
-  iconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    color: "#1E293B",
-    maxHeight: 100,
-    minHeight: 36,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-  },
-  emojiButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  sendButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "#F1F5F9",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 2,
-  },
-  sendButtonActive: {
-    backgroundColor: "#6366F1",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceTertiary,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+    },
+    inputWrapper: {
+      flexDirection: "row",
+      alignItems: "flex-end",
+      gap: 8,
+    },
+    inputContainer: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 24,
+      paddingHorizontal: 4,
+      paddingVertical: 4,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    inputContainerFocused: {
+      borderColor: colors.accent,
+    },
+    leftActions: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingLeft: 4,
+    },
+    iconButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    input: {
+      flex: 1,
+      fontSize: 14,
+      color: colors.textPrimary,
+      maxHeight: 100,
+      minHeight: 36,
+      paddingVertical: 8,
+      paddingHorizontal: 4,
+    },
+    emojiButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    sendButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: colors.surfaceTertiary,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 2,
+    },
+    sendButtonActive: {
+      backgroundColor: colors.accent,
+    },
+  });

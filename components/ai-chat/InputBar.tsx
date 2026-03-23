@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import Animated, {
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { Send, Mic, Paperclip, Smile, Sparkles } from "lucide-react-native";
+import { useTheme } from "@/hooks/use-theme";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 
@@ -43,6 +44,7 @@ export function InputBar({
   onContextBannerPress,
   mode = "child",
 }: InputBarProps) {
+  const { colors } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
   const sendButtonScale = useSharedValue(1);
 
@@ -205,7 +207,7 @@ export function InputBar({
             flex: 1,
             fontFamily: FONTS.secondary,
             fontSize: 15,
-            color: "#FFFFFF",
+            color: "white",
             maxHeight: 100,
             paddingVertical: 8,
             paddingHorizontal: 8,
@@ -263,7 +265,7 @@ export function InputBar({
             <Send
               size={18}
               color={
-                value.trim() && !disabled ? "#FFFFFF" : "rgba(255,255,255,0.3)"
+                value.trim() && !disabled ? "white" : "rgba(255,255,255,0.3)"
               }
             />
           </AnimatedTouchable>

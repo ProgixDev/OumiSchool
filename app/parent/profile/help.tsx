@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View,
   Text,
@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   Linking,
-  Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -26,15 +25,25 @@ import {
 import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { FONTS } from "@/config/fonts";
+import { FeedbackModal } from "@/components/ui";
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 
 interface FAQItemProps {
   question: string;
   answer: string;
   delay: number;
+  colors: ThemeColors;
 }
 
-const FAQItem: React.FC<FAQItemProps> = ({ question, answer, delay }) => {
+const FAQItem: React.FC<FAQItemProps> = ({
+  question,
+  answer,
+  delay,
+  colors,
+}) => {
   const [isExpanded, setIsExpanded] = useState(false);
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
     <Animated.View entering={FadeInDown.delay(delay).duration(400)}>
@@ -46,9 +55,9 @@ const FAQItem: React.FC<FAQItemProps> = ({ question, answer, delay }) => {
           <Text style={styles.faqQuestion}>{question}</Text>
           <View style={styles.faqChevron}>
             {isExpanded ? (
-              <ChevronUp size={16} color="#6366F1" />
+              <ChevronUp size={16} color={colors.accent} />
             ) : (
-              <ChevronDown size={16} color="#64748B" />
+              <ChevronDown size={16} color={colors.textSecondary} />
             )}
           </View>
         </View>
@@ -60,7 +69,27 @@ const FAQItem: React.FC<FAQItemProps> = ({ question, answer, delay }) => {
 
 export default function ParentHelpScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState<{
+    visible: boolean;
+    type: "error" | "success" | "info" | "warning";
+    title: string;
+    message: string;
+    primaryLabel?: string;
+    onPrimaryPress?: () => void;
+  } | null>(null);
+
+  const showFeedback = (
+    type: "error" | "success" | "info" | "warning",
+    title: string,
+    message: string,
+    opts?: { primaryLabel?: string; onPrimaryPress?: () => void },
+  ) => {
+    setFeedback({ visible: true, type, title, message, ...opts });
+  };
+  const closeFeedback = () => setFeedback(null);
 
   const faqs = [
     {
@@ -92,10 +121,14 @@ export default function ParentHelpScreen() {
 
   const handleSendMessage = () => {
     if (!message.trim()) {
-      Alert.alert("Erreur", "Veuillez entrer un message");
+      showFeedback("error", "Erreur", "Veuillez entrer un message");
       return;
     }
-    Alert.alert("Message envoyé", "Nous vous répondrons dans les 24h");
+    showFeedback(
+      "success",
+      "Message envoyé",
+      "Nous vous répondrons dans les 24h",
+    );
     setMessage("");
   };
 
@@ -118,11 +151,11 @@ export default function ParentHelpScreen() {
           onPress={() => router.back()}
           style={styles.backButton}
         >
-          <ArrowLeft size={22} color="#1E293B" />
+          <ArrowLeft size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Aide & Support</Text>
         <View style={styles.headerRight}>
-          <Headphones size={16} color="#6366F1" />
+          <Headphones size={16} color={colors.accent} />
         </View>
       </View>
 
@@ -133,7 +166,7 @@ export default function ParentHelpScreen() {
         {/* Carte d'accueil */}
         <View style={styles.welcomeCard}>
           <View style={styles.welcomeIcon}>
-            <Sparkles size={20} color="#6366F1" />
+            <Sparkles size={20} color={colors.accent} />
           </View>
           <Text style={styles.welcomeTitle}>
             Comment pouvons-nous vous aider ?
@@ -144,7 +177,7 @@ export default function ParentHelpScreen() {
         {/* Contact rapide */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Phone size={16} color="#6366F1" />
+            <Phone size={16} color={colors.accent} />
             <Text style={styles.sectionTitle}>Contactez-nous</Text>
           </View>
           <View style={styles.contactRow}>
@@ -153,9 +186,12 @@ export default function ParentHelpScreen() {
               onPress={() => handleContact("email")}
             >
               <View
-                style={[styles.contactIcon, { backgroundColor: "#EEF2FF" }]}
+                style={[
+                  styles.contactIcon,
+                  { backgroundColor: colors.accentLight },
+                ]}
               >
-                <Mail size={18} color="#6366F1" />
+                <Mail size={18} color={colors.accent} />
               </View>
               <Text style={styles.contactLabel}>Email</Text>
               <Text style={styles.contactValue} numberOfLines={1}>
@@ -180,12 +216,17 @@ export default function ParentHelpScreen() {
         {/* FAQ */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <HelpCircle size={16} color="#6366F1" />
+            <HelpCircle size={16} color={colors.accent} />
             <Text style={styles.sectionTitle}>Questions fréquentes</Text>
           </View>
           <View style={styles.faqCard}>
             {faqs.map((faq, index) => (
-              <FAQItem key={index} {...faq} delay={200 + index * 50} />
+              <FAQItem
+                key={index}
+                {...faq}
+                delay={200 + index * 50}
+                colors={colors}
+              />
             ))}
           </View>
         </View>
@@ -193,7 +234,7 @@ export default function ParentHelpScreen() {
         {/* Formulaire de contact */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <MessageCircle size={16} color="#6366F1" />
+            <MessageCircle size={16} color={colors.accent} />
             <Text style={styles.sectionTitle}>Envoyez-nous un message</Text>
           </View>
           <View style={styles.formCard}>
@@ -203,7 +244,7 @@ export default function ParentHelpScreen() {
               value={message}
               onChangeText={setMessage}
               placeholder="Décrivez votre problème..."
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={colors.textMuted}
               multiline
               numberOfLines={4}
               textAlignVertical="top"
@@ -221,7 +262,7 @@ export default function ParentHelpScreen() {
         {/* Horaires */}
         <View style={styles.hoursCard}>
           <View style={styles.hoursHeader}>
-            <Headphones size={16} color="#6366F1" />
+            <Headphones size={16} color={colors.accent} />
             <Text style={styles.hoursTitle}>Horaires du support</Text>
           </View>
           <View style={styles.hoursContent}>
@@ -245,283 +286,296 @@ export default function ParentHelpScreen() {
           </Text>
         </TouchableOpacity>
       </ScrollView>
+
+      {feedback && (
+        <FeedbackModal
+          visible={feedback.visible}
+          type={feedback.type}
+          title={feedback.title}
+          message={feedback.message}
+          primaryLabel={feedback.primaryLabel}
+          onPrimaryPress={feedback.onPrimaryPress}
+          onDismiss={closeFeedback}
+        />
+      )}
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-    position: "relative",
-  },
-  purpleBlob: {
-    position: "absolute",
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: "#6366F1",
-    top: -100,
-    right: -100,
-    opacity: 0.1,
-    zIndex: 0,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
-    zIndex: 1,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  headerTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: "#1E293B",
-  },
-  headerRight: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#EEF2FF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 40,
-    zIndex: 1,
-  },
-  welcomeCard: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  welcomeIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#EEF2FF",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  welcomeTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#1E293B",
-    marginBottom: 4,
-  },
-  welcomeText: {
-    fontSize: 14,
-    color: "#64748B",
-  },
-  section: {
-    marginBottom: 20,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 10,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  contactRow: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  contactCard: {
-    flex: 1,
-    backgroundColor: "#F8FAFC",
-    borderRadius: 16,
-    padding: 14,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  contactIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  contactLabel: {
-    fontSize: 11,
-    color: "#64748B",
-    marginBottom: 2,
-  },
-  contactValue: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#1E293B",
-    textAlign: "center",
-  },
-  faqCard: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    overflow: "hidden",
-  },
-  faqItem: {
-    padding: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  faqItemExpanded: {
-    backgroundColor: "#FFFFFF",
-  },
-  faqHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  faqChevron: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: "#FFFFFF",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  faqQuestion: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#1E293B",
-    flex: 1,
-    marginRight: 10,
-  },
-  faqAnswer: {
-    fontSize: 12,
-    color: "#64748B",
-    lineHeight: 18,
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-  },
-  formCard: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  formLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#1E293B",
-    marginBottom: 8,
-  },
-  textArea: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 12,
-    fontSize: 13,
-    color: "#1E293B",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    minHeight: 100,
-    marginBottom: 12,
-    textAlignVertical: "top",
-  },
-  sendButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: "#6366F1",
-    borderRadius: 30,
-    padding: 12,
-  },
-  sendButtonText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "white",
-  },
-  hoursCard: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  hoursHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 12,
-  },
-  hoursTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  hoursContent: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 10,
-  },
-  hoursRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 6,
-  },
-  hoursDivider: {
-    height: 1,
-    backgroundColor: "#F1F5F9",
-    marginVertical: 2,
-  },
-  hoursDay: {
-    fontSize: 13,
-    color: "#64748B",
-  },
-  hoursTime: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  hoursNote: {
-    fontSize: 12,
-    color: "#6366F1",
-    fontWeight: "500",
-  },
-  sourceButton: {
-    backgroundColor: "#F1F5F9",
-    paddingVertical: 14,
-    borderRadius: 30,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  sourceButtonText: {
-    fontSize: 15,
-    color: "#64748B",
-    fontWeight: "600",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      position: "relative",
+    },
+    purpleBlob: {
+      position: "absolute",
+      width: 300,
+      height: 300,
+      borderRadius: 150,
+      backgroundColor: colors.accent,
+      top: -100,
+      right: -100,
+      opacity: 0.1,
+      zIndex: 0,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      paddingTop: 20,
+      paddingBottom: 16,
+      zIndex: 1,
+    },
+    backButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textPrimary,
+    },
+    headerRight: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    scrollContent: {
+      paddingHorizontal: 20,
+      paddingBottom: 40,
+      zIndex: 1,
+    },
+    welcomeCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 20,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    welcomeIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 12,
+    },
+    welcomeTitle: {
+      fontSize: 18,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 4,
+    },
+    welcomeText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    section: {
+      marginBottom: 20,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 10,
+    },
+    sectionTitle: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    contactRow: {
+      flexDirection: "row",
+      gap: 12,
+    },
+    contactCard: {
+      flex: 1,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 14,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    contactIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    contactLabel: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      marginBottom: 2,
+    },
+    contactValue: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      textAlign: "center",
+    },
+    faqCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      overflow: "hidden",
+    },
+    faqItem: {
+      padding: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    faqItemExpanded: {
+      backgroundColor: colors.surface,
+    },
+    faqHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    faqChevron: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      backgroundColor: colors.surface,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    faqQuestion: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      flex: 1,
+      marginRight: 10,
+    },
+    faqAnswer: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      lineHeight: 18,
+      marginTop: 10,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceTertiary,
+    },
+    formCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    formLabel: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 8,
+    },
+    textArea: {
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      padding: 12,
+      fontSize: 13,
+      color: colors.textPrimary,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      minHeight: 100,
+      marginBottom: 12,
+      textAlignVertical: "top",
+    },
+    sendButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: colors.accent,
+      borderRadius: 30,
+      padding: 12,
+    },
+    sendButtonText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: "white",
+    },
+    hoursCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    hoursHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 12,
+    },
+    hoursTitle: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    hoursContent: {
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      padding: 12,
+      marginBottom: 10,
+    },
+    hoursRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingVertical: 6,
+    },
+    hoursDivider: {
+      height: 1,
+      backgroundColor: colors.surfaceTertiary,
+      marginVertical: 2,
+    },
+    hoursDay: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    hoursTime: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    hoursNote: {
+      fontSize: 12,
+      color: colors.accent,
+      fontWeight: "500",
+    },
+    sourceButton: {
+      backgroundColor: colors.surfaceTertiary,
+      paddingVertical: 14,
+      borderRadius: 30,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    sourceButtonText: {
+      fontSize: 15,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+  });

@@ -40,6 +40,19 @@ export type ThemeColors = {
   infoCardBg: string;
   infoCardBorder: string;
   infoCardText: string;
+  // Accent (indigo)
+  accent: string;
+  accentLight: string;
+  accentText: string;
+  // Surfaces
+  surface: string;
+  surfaceSecondary: string;
+  surfaceTertiary: string;
+  // Switch
+  switchTrack: string;
+  switchTrackActive: string;
+  // Overlay
+  overlay: string;
 };
 
 export const Colors = {
@@ -91,7 +104,24 @@ export const Colors = {
     infoCardBg: "#FEF3C7",
     infoCardBorder: "#F59E0B",
     infoCardText: COLORS.secondary[700],
-  },
+
+    // Accent (indigo)
+    accent: "#6366F1",
+    accentLight: "#EEF2FF",
+    accentText: "#6366F1",
+
+    // Surfaces
+    surface: COLORS.neutral.white,
+    surfaceSecondary: "#F8FAFC",
+    surfaceTertiary: "#F1F5F9",
+
+    // Switch
+    switchTrack: "#E2E8F0",
+    switchTrackActive: "#6366F1",
+
+    // Overlay
+    overlay: "rgba(0,0,0,0.5)",
+  } as ThemeColors,
   dark: {
     // Basic colors
     text: COLORS.neutral.white,
@@ -140,6 +170,23 @@ export const Colors = {
     infoCardBg: "#422006",
     infoCardBorder: "#F59E0B",
     infoCardText: "#FCD34D",
+
+    // Accent (indigo — lighter in dark mode for contrast)
+    accent: "#818CF8",
+    accentLight: "#312E81",
+    accentText: "#A5B4FC",
+
+    // Surfaces
+    surface: COLORS.neutral[900],
+    surfaceSecondary: COLORS.neutral[800],
+    surfaceTertiary: COLORS.neutral[700],
+
+    // Switch
+    switchTrack: COLORS.neutral[600],
+    switchTrackActive: "#818CF8",
+
+    // Overlay
+    overlay: "rgba(0,0,0,0.7)",
   } as ThemeColors,
 } as const;
 

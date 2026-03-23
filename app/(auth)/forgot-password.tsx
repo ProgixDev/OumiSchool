@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View,
   Text,
@@ -18,10 +18,14 @@ import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { ErrorAlert } from "@/components/ui";
 import { useForgotPassword } from "@/hooks/api/auth";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   const forgotMutation = useForgotPassword();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [email, setEmail] = useState("");
   const [isSuccess, setIsSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +50,7 @@ export default function ForgotPasswordScreen() {
             style={styles.successCard}
           >
             <View style={styles.successIcon}>
-              <CheckCircle size={48} color="#6366F1" />
+              <CheckCircle size={48} color={colors.accent} />
             </View>
             <Text style={styles.successTitle}>Email envoyé !</Text>
             <Text style={styles.successMessage}>
@@ -94,7 +98,7 @@ export default function ForgotPasswordScreen() {
               style={styles.backButton}
               onPress={() => router.back()}
             >
-              <ArrowLeft size={22} color="#1E293B" />
+              <ArrowLeft size={22} color={colors.textPrimary} />
             </TouchableOpacity>
           </Animated.View>
 
@@ -122,7 +126,7 @@ export default function ForgotPasswordScreen() {
               onChangeText={setEmail}
               keyboardType="email-address"
               autoCapitalize="none"
-              icon={<Mail size={18} color="#94A3B8" />}
+              icon={<Mail size={18} color={colors.textMuted} />}
               containerStyle={styles.inputContainer}
             />
 
@@ -149,7 +153,7 @@ export default function ForgotPasswordScreen() {
             entering={FadeInUp.delay(500).duration(600)}
             style={styles.tipCard}
           >
-            <Sparkles size={14} color="#6366F1" />
+            <Sparkles size={14} color={colors.accent} />
             <Text style={styles.tipText}>
               Vérifiez vos spams si vous ne trouvez pas l&apos;email
             </Text>
@@ -160,159 +164,160 @@ export default function ForgotPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 40,
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      paddingHorizontal: 24,
+      paddingTop: 20,
+      paddingBottom: 40,
+    },
 
-  // Bouton retour
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    marginBottom: 24,
-  },
+    // Bouton retour
+    backButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      marginBottom: 24,
+    },
 
-  // Header
-  header: {
-    marginBottom: 24,
-  },
-  headerLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 12,
-    color: "#6366F1",
-    letterSpacing: 1.2,
-    fontWeight: "700",
-    marginBottom: 8,
-  },
-  headerTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 28,
-    color: "#1E293B",
-    marginBottom: 8,
-  },
-  headerSubtitle: {
-    fontSize: 15,
-    color: "#64748B",
-    lineHeight: 22,
-  },
+    // Header
+    header: {
+      marginBottom: 24,
+    },
+    headerLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      color: colors.accent,
+      letterSpacing: 1.2,
+      fontWeight: "700",
+      marginBottom: 8,
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 28,
+      color: colors.textPrimary,
+      marginBottom: 8,
+    },
+    headerSubtitle: {
+      fontSize: 15,
+      color: colors.textSecondary,
+      lineHeight: 22,
+    },
 
-  // Formulaire
-  formCard: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 24,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    marginBottom: 16,
-  },
-  inputContainer: {
-    marginBottom: 20,
-  },
-  sendButton: {
-    height: 52,
-    borderRadius: 30,
-    backgroundColor: "#6366F1",
-    marginBottom: 16,
-  },
-  sendButtonDisabled: {
-    backgroundColor: "#CBD5E1",
-  },
-  helpText: {
-    fontSize: 13,
-    color: "#64748B",
-    textAlign: "center",
-  },
+    // Formulaire
+    formCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 24,
+      padding: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      marginBottom: 16,
+    },
+    inputContainer: {
+      marginBottom: 20,
+    },
+    sendButton: {
+      height: 52,
+      borderRadius: 30,
+      backgroundColor: colors.accent,
+      marginBottom: 16,
+    },
+    sendButtonDisabled: {
+      backgroundColor: colors.divider,
+    },
+    helpText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
 
-  // Tip
-  tipCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "#EEF2FF",
-    padding: 14,
-    borderRadius: 16,
-    marginTop: 8,
-  },
-  tipText: {
-    flex: 1,
-    fontSize: 13,
-    color: "#1E293B",
-  },
+    // Tip
+    tipCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: colors.accentLight,
+      padding: 14,
+      borderRadius: 16,
+      marginTop: 8,
+    },
+    tipText: {
+      flex: 1,
+      fontSize: 13,
+      color: colors.textPrimary,
+    },
 
-  // Success State
-  successContainer: {
-    flex: 1,
-    justifyContent: "center",
-    paddingHorizontal: 24,
-  },
-  successCard: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 24,
-    padding: 24,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  successIcon: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
-    backgroundColor: "#EEF2FF",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  successTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    color: "#1E293B",
-    marginBottom: 12,
-    textAlign: "center",
-  },
-  successMessage: {
-    fontSize: 15,
-    color: "#64748B",
-    textAlign: "center",
-    marginBottom: 4,
-  },
-  successEmail: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#6366F1",
-    textAlign: "center",
-    marginBottom: 16,
-  },
-  successHelp: {
-    fontSize: 13,
-    color: "#94A3B8",
-    textAlign: "center",
-    marginBottom: 24,
-  },
-  successButton: {
-    height: 52,
-    borderRadius: 30,
-    backgroundColor: "#6366F1",
-    marginBottom: 16,
-  },
-  resendButton: {
-    padding: 8,
-  },
-  resendText: {
-    fontSize: 14,
-    color: "#6366F1",
-    fontWeight: "600",
-  },
-});
+    // Success State
+    successContainer: {
+      flex: 1,
+      justifyContent: "center",
+      paddingHorizontal: 24,
+    },
+    successCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 24,
+      padding: 24,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    successIcon: {
+      width: 80,
+      height: 80,
+      borderRadius: 24,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 20,
+    },
+    successTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      color: colors.textPrimary,
+      marginBottom: 12,
+      textAlign: "center",
+    },
+    successMessage: {
+      fontSize: 15,
+      color: colors.textSecondary,
+      textAlign: "center",
+      marginBottom: 4,
+    },
+    successEmail: {
+      fontSize: 16,
+      fontWeight: "600",
+      color: colors.accent,
+      textAlign: "center",
+      marginBottom: 16,
+    },
+    successHelp: {
+      fontSize: 13,
+      color: colors.textMuted,
+      textAlign: "center",
+      marginBottom: 24,
+    },
+    successButton: {
+      height: 52,
+      borderRadius: 30,
+      backgroundColor: colors.accent,
+      marginBottom: 16,
+    },
+    resendButton: {
+      padding: 8,
+    },
+    resendText: {
+      fontSize: 14,
+      color: colors.accent,
+      fontWeight: "600",
+    },
+  });

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authApi, LoginPayload, RegisterPayload } from "./api";
 import { authKeys } from "./keys";
+import { parentKeys } from "../parent/keys";
 import { setToken, setRefreshToken, clearTokens } from "../client";
 
 export function useLogin() {
@@ -83,6 +84,7 @@ export function useUpdateProfile() {
     mutationFn: authApi.updateProfile,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: authKeys.profile() });
+      qc.invalidateQueries({ queryKey: parentKeys.me() });
     },
   });
 }

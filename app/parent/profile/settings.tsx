@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View,
   Text,
@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Switch,
   TextInput,
-  Alert,
   Image,
   ActivityIndicator,
 } from "react-native";
@@ -27,14 +26,16 @@ import {
   CreditCard,
   HelpCircle,
   Clock,
-  Ruler,
   Camera,
   Edit,
   Settings,
   Sparkles,
   ChevronRight,
+  Calendar,
+  MessageSquare,
 } from "lucide-react-native";
 
+import { FeedbackModal, BottomSheet } from "@/components/ui";
 import { FONTS } from "@/config/fonts";
 import { useAppSelector, useAppDispatch } from "@/store/hooks";
 import { updateUser } from "@/store/slices/authSlice";
@@ -43,37 +44,65 @@ import {
   useParentMe,
   useUploadAvatar,
   useUpdateParentProfile,
+  useChildren,
 } from "@/hooks/api/parent";
+import { useCurrentSubscription } from "@/hooks/api/subscriptions";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 
 export default function ParentSettingsScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.auth.user);
-  const children = useAppSelector((state) => state.children.children);
+  const { data: children = [] } = useChildren();
+  const { colors, colorScheme, setTheme } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const { data: parentProfile } = useParentMe();
+  const { data: subscription } = useCurrentSubscription();
   const updateProfile = useUpdateProfile();
   const changePasswordMutation = useChangePassword();
   const uploadAvatar = useUploadAvatar();
   const updateParentProfile = useUpdateParentProfile();
 
-  const [editMode, setEditMode] = useState(false);
-  const [securityEditMode, setSecurityEditMode] = useState(false);
-  const [avatarUri, setAvatarUri] = useState(user?.avatar || "");
+  const [profileSheetVisible, setProfileSheetVisible] = useState(false);
+  const [securitySheetVisible, setSecuritySheetVisible] = useState(false);
+  const resolvedAvatar = user?.avatar || parentProfile?.avatarUrl || "";
+  const [avatarUri, setAvatarUri] = useState(resolvedAvatar);
   const [name, setName] = useState(user?.name || "");
   const [email, setEmail] = useState(user?.email || "");
   const [phone, setPhone] = useState(user?.phoneNumber || "");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [language] = useState("Français");
-  const [pushNotifications, setPushNotifications] = useState(true);
-  const [emailNotifications, setEmailNotifications] = useState(true);
-  const [inAppNotifications, setInAppNotifications] = useState(true);
+  const language = parentProfile?.preferredLanguage ?? "Français";
+  const [sessionReminders, setSessionReminders] = useState(true);
+  const [sessionConfirmations, setSessionConfirmations] = useState(true);
+  const [sessionCancellations, setSessionCancellations] = useState(true);
+  const [messages, setMessages] = useState(true);
+  const [payments, setPayments] = useState(true);
   const [dataSharing, setDataSharing] = useState(false);
   const [analytics, setAnalytics] = useState(true);
-  const [timezone] = useState("Europe/Paris");
-  const [units] = useState("Métrique");
+  const timezone = parentProfile?.timezone ?? "Europe/Paris";
+
+  const [feedback, setFeedback] = useState<{
+    visible: boolean;
+    type: "error" | "success" | "info" | "warning";
+    title: string;
+    message: string;
+    primaryLabel?: string;
+    onPrimaryPress?: () => void;
+  } | null>(null);
+
+  const showFeedback = (
+    type: "error" | "success" | "info" | "warning",
+    title: string,
+    message: string,
+    opts?: { primaryLabel?: string; onPrimaryPress?: () => void },
+  ) => {
+    setFeedback({ visible: true, type, title, message, ...opts });
+  };
+  const closeFeedback = () => setFeedback(null);
 
   const notifPrefsInitialized = useRef(false);
 
@@ -81,14 +110,22 @@ export default function ParentSettingsScreen() {
   useEffect(() => {
     if (parentProfile && !notifPrefsInitialized.current) {
       notifPrefsInitialized.current = true;
+      if (parentProfile.avatarUrl && !avatarUri) {
+        setAvatarUri(parentProfile.avatarUrl);
+      }
       const np = parentProfile.notificationPreferences as Record<
         string,
         boolean
       > | null;
       if (np) {
-        if (np.push !== undefined) setPushNotifications(np.push);
-        if (np.email !== undefined) setEmailNotifications(np.email);
-        if (np.inApp !== undefined) setInAppNotifications(np.inApp);
+        if (np.sessionReminders !== undefined)
+          setSessionReminders(np.sessionReminders);
+        if (np.sessionConfirmations !== undefined)
+          setSessionConfirmations(np.sessionConfirmations);
+        if (np.sessionCancellations !== undefined)
+          setSessionCancellations(np.sessionCancellations);
+        if (np.messages !== undefined) setMessages(np.messages);
+        if (np.payments !== undefined) setPayments(np.payments);
       }
       const ps = parentProfile.privacySettings as Record<
         string,
@@ -104,7 +141,8 @@ export default function ParentSettingsScreen() {
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert(
+      showFeedback(
+        "error",
         "Permission refusée",
         "Nous avons besoin de l'accès à la galerie.",
       );
@@ -112,7 +150,7 @@ export default function ParentSettingsScreen() {
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.8,
@@ -124,8 +162,13 @@ export default function ParentSettingsScreen() {
       const fileName = asset.uri.split("/").pop() ?? "avatar.jpg";
       try {
         await uploadAvatar.mutateAsync({ uri: asset.uri, fileName });
-      } catch {
-        Alert.alert("Erreur", "Impossible de mettre à jour la photo de profil");
+      } catch (err) {
+        console.error("[avatar upload]", err);
+        showFeedback(
+          "error",
+          "Erreur",
+          err instanceof Error ? err.message : "Impossible de mettre à jour la photo de profil",
+        );
       }
     }
   };
@@ -139,10 +182,11 @@ export default function ParentSettingsScreen() {
       dispatch(
         updateUser({ name, email, phoneNumber: phone, avatar: avatarUri }),
       );
-      setEditMode(false);
-      Alert.alert("Succès", "Profil mis à jour");
+      setProfileSheetVisible(false);
+      showFeedback("success", "Succès", "Profil mis à jour");
     } catch (err) {
-      Alert.alert(
+      showFeedback(
+        "error",
         "Erreur",
         err instanceof Error
           ? err.message
@@ -151,32 +195,43 @@ export default function ParentSettingsScreen() {
     }
   };
 
-  const handleEditToggle = () => {
-    if (editMode) {
-      setName(user?.name || "");
-      setEmail(user?.email || "");
-      setPhone(user?.phoneNumber || "");
-      setAvatarUri(user?.avatar || "");
-    }
-    setEditMode(!editMode);
+  const openProfileSheet = () => {
+    setName(user?.name || "");
+    setEmail(user?.email || "");
+    setPhone(user?.phoneNumber || "");
+    setAvatarUri(user?.avatar || "");
+    setProfileSheetVisible(true);
   };
 
-  const handleSecurityEditToggle = () => {
-    if (securityEditMode) {
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-    }
-    setSecurityEditMode(!securityEditMode);
+  const closeProfileSheet = () => {
+    setName(user?.name || "");
+    setEmail(user?.email || "");
+    setPhone(user?.phoneNumber || "");
+    setAvatarUri(user?.avatar || "");
+    setProfileSheetVisible(false);
+  };
+
+  const openSecuritySheet = () => {
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setSecuritySheetVisible(true);
+  };
+
+  const closeSecuritySheet = () => {
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setSecuritySheetVisible(false);
   };
 
   const handleChangePassword = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
-      Alert.alert("Erreur", "Veuillez remplir tous les champs");
+      showFeedback("error", "Erreur", "Veuillez remplir tous les champs");
       return;
     }
     if (newPassword !== confirmPassword) {
-      Alert.alert("Erreur", "Les mots de passe ne correspondent pas");
+      showFeedback("error", "Erreur", "Les mots de passe ne correspondent pas");
       return;
     }
     try {
@@ -184,13 +239,14 @@ export default function ParentSettingsScreen() {
         currentPassword,
         newPassword,
       });
-      Alert.alert("Succès", "Mot de passe modifié");
+      showFeedback("success", "Succès", "Mot de passe modifié");
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setSecurityEditMode(false);
+      setSecuritySheetVisible(false);
     } catch (err) {
-      Alert.alert(
+      showFeedback(
+        "error",
         "Erreur",
         err instanceof Error
           ? err.message
@@ -233,11 +289,11 @@ export default function ParentSettingsScreen() {
           style={styles.backButton}
           onPress={() => router.back()}
         >
-          <ArrowLeft size={22} color="#1E293B" />
+          <ArrowLeft size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Paramètres</Text>
         <View style={styles.headerRight}>
-          <Settings size={20} color="#6366F1" />
+          <Settings size={20} color={colors.accent} />
         </View>
       </View>
 
@@ -283,7 +339,7 @@ export default function ParentSettingsScreen() {
               </View>
             </View>
             <View style={styles.userBadge}>
-              <Sparkles size={12} color="#6366F1" />
+              <Sparkles size={12} color={colors.accent} />
               <Text style={styles.userBadgeText}>
                 {children.length} enfant{children.length > 1 ? "s" : ""}
               </Text>
@@ -297,160 +353,87 @@ export default function ParentSettingsScreen() {
           <View style={styles.section}>
             <TouchableOpacity
               style={styles.sectionHeader}
-              onPress={handleEditToggle}
+              onPress={openProfileSheet}
             >
               <View style={styles.sectionTitleContainer}>
-                <User size={16} color="#6366F1" />
+                <User size={16} color={colors.accent} />
                 <Text style={styles.sectionTitle}>Profil</Text>
               </View>
-              <Edit size={16} color="#94A3B8" />
+              <Edit size={16} color={colors.textMuted} />
             </TouchableOpacity>
 
-            {!editMode ? (
-              <View style={styles.profileDisplay}>
-                <Text style={styles.profileName}>{name}</Text>
-                <Text style={styles.profileEmail}>{email}</Text>
-                {phone ? (
-                  <Text style={styles.profilePhone}>{phone}</Text>
-                ) : null}
-              </View>
-            ) : (
-              <View style={styles.editForm}>
-                <TextInput
-                  style={styles.input}
-                  value={name}
-                  onChangeText={setName}
-                  placeholder="Nom"
-                  placeholderTextColor="#94A3B8"
-                />
-                <TextInput
-                  style={styles.input}
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="Email"
-                  keyboardType="email-address"
-                  placeholderTextColor="#94A3B8"
-                  editable={false}
-                />
-                <TextInput
-                  style={styles.input}
-                  value={phone}
-                  onChangeText={setPhone}
-                  placeholder="Téléphone"
-                  keyboardType="phone-pad"
-                  placeholderTextColor="#94A3B8"
-                />
-                <TouchableOpacity
-                  style={[
-                    styles.saveButton,
-                    updateProfile.isPending && styles.buttonLoading,
-                  ]}
-                  onPress={handleSaveProfile}
-                  disabled={updateProfile.isPending}
-                >
-                  {updateProfile.isPending ? (
-                    <ActivityIndicator size="small" color="white" />
-                  ) : (
-                    <>
-                      <Save size={16} color="white" />
-                      <Text style={styles.saveButtonText}>Enregistrer</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-            )}
+            <View style={styles.profileDisplay}>
+              <Text style={styles.profileName}>{user?.name || ""}</Text>
+              <Text style={styles.profileEmail}>{user?.email || ""}</Text>
+              {user?.phoneNumber ? (
+                <Text style={styles.profilePhone}>{user.phoneNumber}</Text>
+              ) : null}
+            </View>
           </View>
 
           {/* Sécurité */}
           <View style={styles.section}>
             <TouchableOpacity
               style={styles.sectionHeader}
-              onPress={handleSecurityEditToggle}
+              onPress={openSecuritySheet}
             >
               <View style={styles.sectionTitleContainer}>
-                <Lock size={16} color="#6366F1" />
+                <Lock size={16} color={colors.accent} />
                 <Text style={styles.sectionTitle}>Sécurité</Text>
               </View>
-              <Edit size={16} color="#94A3B8" />
+              <Edit size={16} color={colors.textMuted} />
             </TouchableOpacity>
 
-            {!securityEditMode ? (
-              <View style={styles.securityDisplay}>
-                <Text style={styles.securityLabel}>Mot de passe</Text>
-                <Text style={styles.securityValue}>••••••••</Text>
-              </View>
-            ) : (
-              <View style={styles.editForm}>
-                <TextInput
-                  style={styles.input}
-                  value={currentPassword}
-                  onChangeText={setCurrentPassword}
-                  placeholder="Mot de passe actuel"
-                  secureTextEntry
-                  placeholderTextColor="#94A3B8"
-                />
-                <TextInput
-                  style={styles.input}
-                  value={newPassword}
-                  onChangeText={setNewPassword}
-                  placeholder="Nouveau mot de passe"
-                  secureTextEntry
-                  placeholderTextColor="#94A3B8"
-                />
-                <TextInput
-                  style={styles.input}
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  placeholder="Confirmer"
-                  secureTextEntry
-                  placeholderTextColor="#94A3B8"
-                />
-                <TouchableOpacity
-                  style={[
-                    styles.saveButton,
-                    changePasswordMutation.isPending && styles.buttonLoading,
-                  ]}
-                  onPress={handleChangePassword}
-                  disabled={changePasswordMutation.isPending}
-                >
-                  {changePasswordMutation.isPending ? (
-                    <ActivityIndicator size="small" color="white" />
-                  ) : (
-                    <>
-                      <Lock size={16} color="white" />
-                      <Text style={styles.saveButtonText}>Changer</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-            )}
+            <View style={styles.securityDisplay}>
+              <Text style={styles.securityLabel}>Mot de passe</Text>
+              <Text style={styles.securityValue}>••••••••</Text>
+            </View>
           </View>
 
           {/* Préférences */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleContainer}>
-                <Globe size={16} color="#6366F1" />
+                <Globe size={16} color={colors.accent} />
                 <Text style={styles.sectionTitle}>Préférences</Text>
               </View>
             </View>
 
             <View style={styles.preferenceRow}>
               <View style={styles.preferenceLeft}>
-                <Moon size={16} color="#64748B" />
-                <Text style={styles.preferenceLabel}>Mode sombre</Text>
+                <Moon size={16} color={colors.textSecondary} />
+                <Text style={styles.preferenceLabel}>Thème</Text>
               </View>
-              <Switch
-                value={false}
-                onValueChange={() => {}}
-                trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
-                thumbColor="white"
-              />
+            </View>
+            <View style={styles.themeSelector}>
+              {[
+                { value: "light" as const, label: "Clair" },
+                { value: "dark" as const, label: "Sombre" },
+                { value: "system" as const, label: "Système" },
+              ].map((opt) => (
+                <TouchableOpacity
+                  key={opt.value}
+                  style={[
+                    styles.themeOption,
+                    colorScheme === opt.value && styles.themeOptionActive,
+                  ]}
+                  onPress={() => setTheme(opt.value)}
+                >
+                  <Text
+                    style={[
+                      styles.themeOptionText,
+                      colorScheme === opt.value && styles.themeOptionTextActive,
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
             </View>
 
             <View style={styles.preferenceRow}>
               <View style={styles.preferenceLeft}>
-                <Globe size={16} color="#64748B" />
+                <Globe size={16} color={colors.textSecondary} />
                 <Text style={styles.preferenceLabel}>Langue</Text>
               </View>
               <Text style={styles.preferenceValue}>{language}</Text>
@@ -458,18 +441,10 @@ export default function ParentSettingsScreen() {
 
             <View style={styles.preferenceRow}>
               <View style={styles.preferenceLeft}>
-                <Clock size={16} color="#64748B" />
+                <Clock size={16} color={colors.textSecondary} />
                 <Text style={styles.preferenceLabel}>Fuseau horaire</Text>
               </View>
               <Text style={styles.preferenceValue}>{timezone}</Text>
-            </View>
-
-            <View style={styles.preferenceRow}>
-              <View style={styles.preferenceLeft}>
-                <Ruler size={16} color="#64748B" />
-                <Text style={styles.preferenceLabel}>Unités</Text>
-              </View>
-              <Text style={styles.preferenceValue}>{units}</Text>
             </View>
           </View>
 
@@ -477,43 +452,108 @@ export default function ParentSettingsScreen() {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleContainer}>
-                <Bell size={16} color="#6366F1" />
+                <Bell size={16} color={colors.accent} />
                 <Text style={styles.sectionTitle}>Notifications</Text>
               </View>
             </View>
 
+            <Text style={styles.notifGroupLabel}>Sessions</Text>
             <View style={styles.preferenceRow}>
-              <Text style={styles.preferenceLabel}>Push</Text>
+              <View style={styles.preferenceLeft}>
+                <Calendar size={14} color={colors.accent} />
+                <Text style={styles.preferenceLabel}>Rappels</Text>
+              </View>
               <Switch
-                value={pushNotifications}
+                value={sessionReminders}
                 onValueChange={(v) =>
-                  handleNotifToggle("push", v, setPushNotifications)
+                  handleNotifToggle("sessionReminders", v, setSessionReminders)
                 }
-                trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
+                trackColor={{
+                  false: colors.switchTrack,
+                  true: colors.switchTrackActive,
+                }}
+                thumbColor="white"
+              />
+            </View>
+            <View style={styles.preferenceRow}>
+              <View style={styles.preferenceLeft}>
+                <Calendar size={14} color={colors.accent} />
+                <Text style={styles.preferenceLabel}>Confirmations</Text>
+              </View>
+              <Switch
+                value={sessionConfirmations}
+                onValueChange={(v) =>
+                  handleNotifToggle(
+                    "sessionConfirmations",
+                    v,
+                    setSessionConfirmations,
+                  )
+                }
+                trackColor={{
+                  false: colors.switchTrack,
+                  true: colors.switchTrackActive,
+                }}
+                thumbColor="white"
+              />
+            </View>
+            <View style={styles.preferenceRow}>
+              <View style={styles.preferenceLeft}>
+                <Calendar size={14} color={colors.accent} />
+                <Text style={styles.preferenceLabel}>Annulations</Text>
+              </View>
+              <Switch
+                value={sessionCancellations}
+                onValueChange={(v) =>
+                  handleNotifToggle(
+                    "sessionCancellations",
+                    v,
+                    setSessionCancellations,
+                  )
+                }
+                trackColor={{
+                  false: colors.switchTrack,
+                  true: colors.switchTrackActive,
+                }}
                 thumbColor="white"
               />
             </View>
 
+            <Text style={styles.notifGroupLabel}>Messages</Text>
             <View style={styles.preferenceRow}>
-              <Text style={styles.preferenceLabel}>Email</Text>
+              <View style={styles.preferenceLeft}>
+                <MessageSquare size={14} color="#10B981" />
+                <Text style={styles.preferenceLabel}>Nouveaux messages</Text>
+              </View>
               <Switch
-                value={emailNotifications}
+                value={messages}
                 onValueChange={(v) =>
-                  handleNotifToggle("email", v, setEmailNotifications)
+                  handleNotifToggle("messages", v, setMessages)
                 }
-                trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
+                trackColor={{
+                  false: colors.switchTrack,
+                  true: colors.switchTrackActive,
+                }}
                 thumbColor="white"
               />
             </View>
 
+            <Text style={styles.notifGroupLabel}>Paiements</Text>
             <View style={styles.preferenceRow}>
-              <Text style={styles.preferenceLabel}>In-app</Text>
+              <View style={styles.preferenceLeft}>
+                <CreditCard size={14} color="#8B5CF6" />
+                <Text style={styles.preferenceLabel}>
+                  Confirmations de paiement
+                </Text>
+              </View>
               <Switch
-                value={inAppNotifications}
+                value={payments}
                 onValueChange={(v) =>
-                  handleNotifToggle("inApp", v, setInAppNotifications)
+                  handleNotifToggle("payments", v, setPayments)
                 }
-                trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
+                trackColor={{
+                  false: colors.switchTrack,
+                  true: colors.switchTrackActive,
+                }}
                 thumbColor="white"
               />
             </View>
@@ -523,7 +563,7 @@ export default function ParentSettingsScreen() {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleContainer}>
-                <Shield size={16} color="#6366F1" />
+                <Shield size={16} color={colors.accent} />
                 <Text style={styles.sectionTitle}>Confidentialité</Text>
               </View>
             </View>
@@ -535,7 +575,10 @@ export default function ParentSettingsScreen() {
                 onValueChange={(v) =>
                   handlePrivacyToggle("dataSharing", v, setDataSharing)
                 }
-                trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
+                trackColor={{
+                  false: colors.switchTrack,
+                  true: colors.switchTrackActive,
+                }}
                 thumbColor="white"
               />
             </View>
@@ -547,7 +590,10 @@ export default function ParentSettingsScreen() {
                 onValueChange={(v) =>
                   handlePrivacyToggle("analytics", v, setAnalytics)
                 }
-                trackColor={{ false: "#E2E8F0", true: "#6366F1" }}
+                trackColor={{
+                  false: colors.switchTrack,
+                  true: colors.switchTrackActive,
+                }}
                 thumbColor="white"
               />
             </View>
@@ -560,10 +606,10 @@ export default function ParentSettingsScreen() {
               onPress={() => router.push("/(tabs)/children-tab")}
             >
               <View style={styles.sectionTitleContainer}>
-                <Users size={16} color="#6366F1" />
+                <Users size={16} color={colors.accent} />
                 <Text style={styles.sectionTitle}>Enfants</Text>
               </View>
-              <ChevronRight size={16} color="#94A3B8" />
+              <ChevronRight size={16} color={colors.textMuted} />
             </TouchableOpacity>
 
             {children.length > 0 ? (
@@ -591,12 +637,16 @@ export default function ParentSettingsScreen() {
           >
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleContainer}>
-                <CreditCard size={16} color="#6366F1" />
+                <CreditCard size={16} color={colors.accent} />
                 <Text style={styles.sectionTitle}>Abonnement</Text>
               </View>
-              <ChevronRight size={16} color="#94A3B8" />
+              <ChevronRight size={16} color={colors.textMuted} />
             </View>
-            <Text style={styles.subscriptionText}>Premium • 69€/mois</Text>
+            <Text style={styles.subscriptionText}>
+              {subscription?.plan
+                ? `${subscription.plan.name} \u2022 ${subscription.plan.price}\u20AC/mois`
+                : "Aucun abonnement"}
+            </Text>
           </TouchableOpacity>
 
           {/* Aide */}
@@ -606,10 +656,10 @@ export default function ParentSettingsScreen() {
           >
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleContainer}>
-                <HelpCircle size={16} color="#6366F1" />
+                <HelpCircle size={16} color={colors.accent} />
                 <Text style={styles.sectionTitle}>Aide & support</Text>
               </View>
-              <ChevronRight size={16} color="#94A3B8" />
+              <ChevronRight size={16} color={colors.textMuted} />
             </View>
           </TouchableOpacity>
         </View>
@@ -617,262 +667,471 @@ export default function ParentSettingsScreen() {
         {/* Version */}
         <Text style={styles.versionText}>Version 1.0.0</Text>
       </ScrollView>
+
+      {/* Profile Edit BottomSheet */}
+      <BottomSheet
+        visible={profileSheetVisible}
+        onClose={closeProfileSheet}
+        title="Modifier le profil"
+        footer={
+          <>
+            <TouchableOpacity
+              style={styles.cancelButton}
+              onPress={closeProfileSheet}
+            >
+              <Text style={styles.cancelButtonText}>Annuler</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.saveButton,
+                updateProfile.isPending && styles.buttonLoading,
+              ]}
+              onPress={handleSaveProfile}
+              disabled={updateProfile.isPending}
+            >
+              {updateProfile.isPending ? (
+                <ActivityIndicator size="small" color="white" />
+              ) : (
+                <>
+                  <Save size={16} color="white" />
+                  <Text style={styles.saveButtonText}>Enregistrer</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </>
+        }
+      >
+        <View style={styles.editForm}>
+          <TextInput
+            style={styles.input}
+            value={name}
+            onChangeText={setName}
+            placeholder="Nom"
+            placeholderTextColor={colors.textMuted}
+          />
+          <TextInput
+            style={styles.input}
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="Téléphone"
+            keyboardType="phone-pad"
+            placeholderTextColor={colors.textMuted}
+          />
+          <TouchableOpacity
+            style={styles.avatarPickerButton}
+            onPress={pickImage}
+            disabled={uploadAvatar.isPending}
+          >
+            {uploadAvatar.isPending ? (
+              <ActivityIndicator size="small" color={colors.accent} />
+            ) : (
+              <>
+                <Camera size={16} color={colors.accent} />
+                <Text style={styles.avatarPickerText}>
+                  Changer la photo de profil
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
+      </BottomSheet>
+
+      {/* Security BottomSheet */}
+      <BottomSheet
+        visible={securitySheetVisible}
+        onClose={closeSecuritySheet}
+        title="Changer le mot de passe"
+        footer={
+          <>
+            <TouchableOpacity
+              style={styles.cancelButton}
+              onPress={closeSecuritySheet}
+            >
+              <Text style={styles.cancelButtonText}>Annuler</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.saveButton,
+                changePasswordMutation.isPending && styles.buttonLoading,
+              ]}
+              onPress={handleChangePassword}
+              disabled={changePasswordMutation.isPending}
+            >
+              {changePasswordMutation.isPending ? (
+                <ActivityIndicator size="small" color="white" />
+              ) : (
+                <>
+                  <Lock size={16} color="white" />
+                  <Text style={styles.saveButtonText}>Changer</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </>
+        }
+      >
+        <View style={styles.editForm}>
+          <TextInput
+            style={styles.input}
+            value={currentPassword}
+            onChangeText={setCurrentPassword}
+            placeholder="Mot de passe actuel"
+            secureTextEntry
+            placeholderTextColor={colors.textMuted}
+          />
+          <TextInput
+            style={styles.input}
+            value={newPassword}
+            onChangeText={setNewPassword}
+            placeholder="Nouveau mot de passe"
+            secureTextEntry
+            placeholderTextColor={colors.textMuted}
+          />
+          <TextInput
+            style={styles.input}
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            placeholder="Confirmer"
+            secureTextEntry
+            placeholderTextColor={colors.textMuted}
+          />
+        </View>
+      </BottomSheet>
+
+      {feedback && (
+        <FeedbackModal
+          visible={feedback.visible}
+          type={feedback.type}
+          title={feedback.title}
+          message={feedback.message}
+          primaryLabel={feedback.primaryLabel}
+          onPrimaryPress={
+            feedback.onPrimaryPress
+              ? () => {
+                  feedback.onPrimaryPress?.();
+                  closeFeedback();
+                }
+              : undefined
+          }
+          onDismiss={closeFeedback}
+        />
+      )}
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-    position: "relative",
-  },
-  purpleBlob: {
-    position: "absolute",
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: "#6366F1",
-    top: -100,
-    right: -100,
-    opacity: 0.1,
-    zIndex: 0,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
-    zIndex: 1,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  headerTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: "#1E293B",
-  },
-  headerRight: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#EEF2FF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 40,
-    zIndex: 1,
-  },
-  userCard: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 24,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  userCardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  userInfo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  avatarContainer: {
-    position: "relative",
-  },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-  },
-  cameraButton: {
-    position: "absolute",
-    bottom: 0,
-    right: 0,
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    backgroundColor: "#6366F1",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 2,
-    borderColor: "#F8FAFC",
-  },
-  userName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  userEmail: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  userBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#EEF2FF",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  userBadgeText: {
-    fontSize: 10,
-    color: "#6366F1",
-    fontWeight: "600",
-  },
-  sectionsContainer: {
-    gap: 12,
-  },
-  section: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  sectionTitleContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  profileDisplay: {
-    paddingVertical: 4,
-  },
-  profileName: {
-    fontSize: 15,
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  profileEmail: {
-    fontSize: 13,
-    color: "#64748B",
-    marginBottom: 2,
-  },
-  profilePhone: {
-    fontSize: 13,
-    color: "#64748B",
-  },
-  editForm: {
-    gap: 12,
-  },
-  input: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 12,
-    fontSize: 14,
-    color: "#1E293B",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  saveButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: "#6366F1",
-    borderRadius: 30,
-    padding: 12,
-    marginTop: 4,
-  },
-  buttonLoading: {
-    opacity: 0.7,
-  },
-  saveButtonText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "white",
-  },
-  securityDisplay: {
-    paddingVertical: 4,
-  },
-  securityLabel: {
-    fontSize: 13,
-    color: "#64748B",
-    marginBottom: 4,
-  },
-  securityValue: {
-    fontSize: 14,
-    color: "#1E293B",
-    letterSpacing: 2,
-  },
-  preferenceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 10,
-  },
-  preferenceLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  preferenceLabel: {
-    fontSize: 14,
-    color: "#1E293B",
-  },
-  preferenceValue: {
-    fontSize: 13,
-    color: "#64748B",
-  },
-  childRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 10,
-  },
-  childName: {
-    fontSize: 14,
-    color: "#1E293B",
-    fontWeight: "500",
-  },
-  childGrade: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  emptyText: {
-    fontSize: 13,
-    color: "#94A3B8",
-    textAlign: "center",
-    paddingVertical: 12,
-  },
-  subscriptionText: {
-    fontSize: 14,
-    color: "#1E293B",
-    marginTop: 4,
-  },
-  versionText: {
-    fontSize: 12,
-    color: "#CBD5E1",
-    textAlign: "center",
-    marginTop: 24,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      position: "relative",
+    },
+    purpleBlob: {
+      position: "absolute",
+      width: 300,
+      height: 300,
+      borderRadius: 150,
+      backgroundColor: colors.accent,
+      top: -100,
+      right: -100,
+      opacity: 0.1,
+      zIndex: 0,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      paddingTop: 20,
+      paddingBottom: 16,
+      zIndex: 1,
+    },
+    backButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textPrimary,
+    },
+    headerRight: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    scrollContent: {
+      paddingHorizontal: 20,
+      paddingBottom: 40,
+      zIndex: 1,
+    },
+    userCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
+      marginBottom: 24,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    userCardHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    userInfo: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    avatarContainer: {
+      position: "relative",
+    },
+    avatar: {
+      width: 56,
+      height: 56,
+      borderRadius: 16,
+    },
+    cameraButton: {
+      position: "absolute",
+      bottom: 0,
+      right: 0,
+      width: 22,
+      height: 22,
+      borderRadius: 6,
+      backgroundColor: colors.accent,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 2,
+      borderColor: colors.surfaceSecondary,
+    },
+    userName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    userEmail: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    userBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: colors.accentLight,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 12,
+    },
+    userBadgeText: {
+      fontSize: 10,
+      color: colors.accent,
+      fontWeight: "600",
+    },
+    sectionsContainer: {
+      gap: 12,
+    },
+    section: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 12,
+    },
+    sectionTitleContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    sectionTitle: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    profileDisplay: {
+      paddingVertical: 4,
+    },
+    profileName: {
+      fontSize: 15,
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    profileEmail: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginBottom: 2,
+    },
+    profilePhone: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    editForm: {
+      gap: 12,
+    },
+    input: {
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      padding: 12,
+      fontSize: 14,
+      color: colors.textPrimary,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    saveButton: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: colors.accent,
+      borderRadius: 30,
+      padding: 12,
+    },
+    buttonLoading: {
+      opacity: 0.7,
+    },
+    saveButtonText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: "white",
+    },
+    cancelButton: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceTertiary,
+      borderRadius: 30,
+      padding: 12,
+    },
+    cancelButtonText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    avatarPickerButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: colors.accentLight,
+      borderRadius: 12,
+      padding: 12,
+    },
+    avatarPickerText: {
+      fontSize: 14,
+      fontWeight: "500",
+      color: colors.accent,
+    },
+    securityDisplay: {
+      paddingVertical: 4,
+    },
+    securityLabel: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginBottom: 4,
+    },
+    securityValue: {
+      fontSize: 14,
+      color: colors.textPrimary,
+      letterSpacing: 2,
+    },
+    preferenceRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: 10,
+    },
+    preferenceLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
+    preferenceLabel: {
+      fontSize: 14,
+      color: colors.textPrimary,
+    },
+    notifGroupLabel: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.textMuted,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      marginTop: 8,
+      marginBottom: 2,
+    },
+    preferenceValue: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    themeSelector: {
+      flexDirection: "row",
+      gap: 8,
+      marginTop: 4,
+    },
+    themeOption: {
+      flex: 1,
+      paddingVertical: 8,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceTertiary,
+      alignItems: "center",
+    },
+    themeOptionActive: {
+      backgroundColor: colors.accent,
+    },
+    themeOptionText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    themeOptionTextActive: {
+      color: "white",
+    },
+    childRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingVertical: 10,
+    },
+    childName: {
+      fontSize: 14,
+      color: colors.textPrimary,
+      fontWeight: "500",
+    },
+    childGrade: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    emptyText: {
+      fontSize: 13,
+      color: colors.textMuted,
+      textAlign: "center",
+      paddingVertical: 12,
+    },
+    subscriptionText: {
+      fontSize: 14,
+      color: colors.textPrimary,
+      marginTop: 4,
+    },
+    versionText: {
+      fontSize: 12,
+      color: colors.divider,
+      textAlign: "center",
+      marginTop: 24,
+    },
+  });

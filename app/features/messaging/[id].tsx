@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import {
   View,
   Text,
@@ -32,6 +32,8 @@ import {
 } from "@/hooks/api/messaging";
 import { useAppSelector } from "@/store/hooks";
 import { useMessagingSocket } from "@/components/providers/MessagingSocketProvider";
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 
 interface Message {
   id: string;
@@ -66,6 +68,8 @@ function avatarFor(id: string): string {
 
 export default function MessageThreadScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const rawConversationId = Array.isArray(params.id) ? params.id[0] : params.id;
   const conversationId = isValidConversationId(rawConversationId)
@@ -167,7 +171,7 @@ export default function MessageThreadScreen() {
           style={styles.backButton}
           onPress={() => router.back()}
         >
-          <ArrowLeft size={22} color="#1E293B" />
+          <ArrowLeft size={22} color={colors.textPrimary} />
         </TouchableOpacity>
 
         <View style={styles.participantInfo}>
@@ -190,13 +194,13 @@ export default function MessageThreadScreen() {
 
         <View style={styles.headerActions}>
           <TouchableOpacity style={styles.actionButton}>
-            <Phone size={18} color="#64748B" />
+            <Phone size={18} color={colors.textSecondary} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.actionButton}>
-            <Video size={18} color="#64748B" />
+            <Video size={18} color={colors.textSecondary} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.actionButton}>
-            <MoreVertical size={18} color="#64748B" />
+            <MoreVertical size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
       </View>
@@ -241,111 +245,112 @@ export default function MessageThreadScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: "#FFFFFF",
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  participantInfo: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginLeft: 8,
-  },
-  avatarWrapper: {
-    position: "relative",
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-  },
-  onlineDot: {
-    position: "absolute",
-    bottom: 2,
-    right: 2,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: "#10B981",
-    borderWidth: 2,
-    borderColor: "#FFFFFF",
-  },
-  participantName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  participantStatus: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  headerActions: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  actionButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
+    // Header
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    backButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    participantInfo: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      marginLeft: 8,
+    },
+    avatarWrapper: {
+      position: "relative",
+    },
+    avatar: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+    },
+    onlineDot: {
+      position: "absolute",
+      bottom: 2,
+      right: 2,
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: "#10B981",
+      borderWidth: 2,
+      borderColor: colors.surface,
+    },
+    participantName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    participantStatus: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    headerActions: {
+      flexDirection: "row",
+      gap: 8,
+    },
+    actionButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
 
-  // Security Badge
-  securityBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    backgroundColor: "#D1FAE5",
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    marginHorizontal: 16,
-    marginTop: 8,
-    marginBottom: 4,
-    borderRadius: 20,
-    alignSelf: "center",
-  },
-  securityText: {
-    fontSize: 11,
-    color: "#065F46",
-    fontWeight: "500",
-  },
+    // Security Badge
+    securityBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      backgroundColor: "#D1FAE5",
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+      marginHorizontal: 16,
+      marginTop: 8,
+      marginBottom: 4,
+      borderRadius: 20,
+      alignSelf: "center",
+    },
+    securityText: {
+      fontSize: 11,
+      color: "#065F46",
+      fontWeight: "500",
+    },
 
-  // Content
-  content: {
-    flex: 1,
-  },
-  messagesList: {
-    paddingVertical: 16,
-    paddingHorizontal: 8,
-  },
-});
+    // Content
+    content: {
+      flex: 1,
+    },
+    messagesList: {
+      paddingVertical: 16,
+      paddingHorizontal: 8,
+    },
+  });

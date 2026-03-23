@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { ArrowLeft, CheckCircle, ArrowRight, Clock } from "lucide-react-native";
@@ -7,6 +7,8 @@ import { LinearGradient } from "expo-linear-gradient";
 
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
+import { type ThemeColors } from "@/constants/theme";
 
 const LESSON_STEPS = [
   {
@@ -61,6 +63,8 @@ const LESSON_STEPS = [
 
 export default function FrenchTensesLesson() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [currentStep, setCurrentStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
 
@@ -241,240 +245,241 @@ export default function FrenchTensesLesson() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FDF2F8",
-  },
-  header: {
-    paddingTop: 56,
-    paddingBottom: 24,
-    paddingHorizontal: 24,
-  },
-  backButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  headerContent: {
-    gap: 16,
-  },
-  title: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 28,
-    color: "white",
-  },
-  progressContainer: {
-    gap: 8,
-  },
-  progressText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    color: "white",
-  },
-  progressBar: {
-    height: 8,
-    backgroundColor: "rgba(255,255,255,0.3)",
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    backgroundColor: "#10B981",
-    borderRadius: 4,
-  },
-  content: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 24,
-    paddingBottom: 40,
-  },
-  lessonCard: {
-    backgroundColor: "white",
-    borderRadius: 24,
-    padding: 32,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
-    gap: 20,
-  },
-  visualEmoji: {
-    fontSize: 64,
-    textAlign: "center",
-  },
-  stepTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 26,
-    color: COLORS.secondary[900],
-    textAlign: "center",
-  },
-  stepContent: {
-    fontFamily: FONTS.secondary,
-    fontSize: 18,
-    color: COLORS.secondary[700],
-    lineHeight: 28,
-    textAlign: "center",
-  },
-  examplesContainer: {
-    gap: 12,
-    marginTop: 8,
-  },
-  examplesHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 8,
-  },
-  examplesTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: "#EC4899",
-  },
-  exampleCard: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-    backgroundColor: "#FDF2F8",
-    padding: 16,
-    borderRadius: 16,
-  },
-  exampleBullet: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#EC4899",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  exampleBulletText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: "white",
-  },
-  exampleContent: {
-    flex: 1,
-    gap: 8,
-  },
-  exampleText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    color: COLORS.secondary[800],
-    lineHeight: 24,
-  },
-  highlightBadge: {
-    backgroundColor: "#FEE2E2",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    alignSelf: "flex-start",
-  },
-  highlightText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 14,
-    color: "#DC2626",
-    fontStyle: "italic",
-  },
-  tipCard: {
-    backgroundColor: "#FEF3C7",
-    padding: 20,
-    borderRadius: 16,
-    gap: 8,
-    marginTop: 8,
-  },
-  tipTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: COLORS.secondary[900],
-  },
-  tipText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    color: COLORS.secondary[700],
-    lineHeight: 24,
-  },
-  comparisonCard: {
-    backgroundColor: "#DBEAFE",
-    padding: 20,
-    borderRadius: 16,
-    gap: 12,
-  },
-  comparisonTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: COLORS.secondary[900],
-    marginBottom: 8,
-  },
-  comparisonRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: "white",
-    padding: 16,
-    borderRadius: 12,
-  },
-  comparisonLabel: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: COLORS.secondary[700],
-  },
-  comparisonExample: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "#3B82F6",
-  },
-  navigation: {
-    flexDirection: "row",
-    gap: 12,
-    marginTop: 24,
-  },
-  navButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 20,
-    justifyContent: "center",
-  },
-  navButtonPressed: {
-    transform: [{ scale: 0.95 }],
-  },
-  prevButton: {
-    flex: 1,
-    backgroundColor: "white",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  nextButton: {
-    flex: 1,
-    backgroundColor: "#EC4899",
-    shadowColor: "#EC4899",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  nextButtonFullWidth: {
-    flex: 1,
-  },
-  prevButtonText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: COLORS.secondary[700],
-  },
-  nextButtonText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "white",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: "#FDF2F8",
+    },
+    header: {
+      paddingTop: 56,
+      paddingBottom: 24,
+      paddingHorizontal: 24,
+    },
+    backButton: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: "rgba(255,255,255,0.2)",
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 16,
+    },
+    headerContent: {
+      gap: 16,
+    },
+    title: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 28,
+      color: "white",
+    },
+    progressContainer: {
+      gap: 8,
+    },
+    progressText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      color: "white",
+    },
+    progressBar: {
+      height: 8,
+      backgroundColor: "rgba(255,255,255,0.3)",
+      borderRadius: 4,
+      overflow: "hidden",
+    },
+    progressFill: {
+      height: "100%",
+      backgroundColor: "#10B981",
+      borderRadius: 4,
+    },
+    content: {
+      flex: 1,
+    },
+    scrollContent: {
+      padding: 24,
+      paddingBottom: 40,
+    },
+    lessonCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      padding: 32,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 12,
+      elevation: 4,
+      gap: 20,
+    },
+    visualEmoji: {
+      fontSize: 64,
+      textAlign: "center",
+    },
+    stepTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 26,
+      color: colors.textPrimary,
+      textAlign: "center",
+    },
+    stepContent: {
+      fontFamily: FONTS.secondary,
+      fontSize: 18,
+      color: colors.textSecondary,
+      lineHeight: 28,
+      textAlign: "center",
+    },
+    examplesContainer: {
+      gap: 12,
+      marginTop: 8,
+    },
+    examplesHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 8,
+    },
+    examplesTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: "#EC4899",
+    },
+    exampleCard: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 12,
+      backgroundColor: "#FDF2F8",
+      padding: 16,
+      borderRadius: 16,
+    },
+    exampleBullet: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: "#EC4899",
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    exampleBulletText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: "white",
+    },
+    exampleContent: {
+      flex: 1,
+      gap: 8,
+    },
+    exampleText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      color: colors.textPrimary,
+      lineHeight: 24,
+    },
+    highlightBadge: {
+      backgroundColor: "#FEE2E2",
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 12,
+      alignSelf: "flex-start",
+    },
+    highlightText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      color: "#DC2626",
+      fontStyle: "italic",
+    },
+    tipCard: {
+      backgroundColor: "#FEF3C7",
+      padding: 20,
+      borderRadius: 16,
+      gap: 8,
+      marginTop: 8,
+    },
+    tipTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+    },
+    tipText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      color: colors.textSecondary,
+      lineHeight: 24,
+    },
+    comparisonCard: {
+      backgroundColor: "#DBEAFE",
+      padding: 20,
+      borderRadius: 16,
+      gap: 12,
+    },
+    comparisonTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textPrimary,
+      marginBottom: 8,
+    },
+    comparisonRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      padding: 16,
+      borderRadius: 12,
+    },
+    comparisonLabel: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textSecondary,
+    },
+    comparisonExample: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: "#3B82F6",
+    },
+    navigation: {
+      flexDirection: "row",
+      gap: 12,
+      marginTop: 24,
+    },
+    navButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingVertical: 16,
+      paddingHorizontal: 24,
+      borderRadius: 20,
+      justifyContent: "center",
+    },
+    navButtonPressed: {
+      transform: [{ scale: 0.95 }],
+    },
+    prevButton: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      elevation: 3,
+    },
+    nextButton: {
+      flex: 1,
+      backgroundColor: "#EC4899",
+      shadowColor: "#EC4899",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    nextButtonFullWidth: {
+      flex: 1,
+    },
+    prevButtonText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textSecondary,
+    },
+    nextButtonText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: "white",
+    },
+  });

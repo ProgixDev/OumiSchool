@@ -58,6 +58,8 @@ import {
   type ResourceActivity,
 } from "@/hooks/api/resources";
 import { useMyTutorProfile } from "@/hooks/api/tutors";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 import * as DocumentPicker from "expo-document-picker";
 import { VideoView, useVideoPlayer } from "expo-video";
 
@@ -814,6 +816,8 @@ interface Resource {
 }
 
 export default function TutorResourcesScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { data: tutorProfile } = useMyTutorProfile();
   const {
     data: apiResources = [],
@@ -1938,7 +1942,7 @@ export default function TutorResourcesScreen() {
                             {
                               backgroundColor: isSelected
                                 ? color + "28"
-                                : "#F1F5F9",
+                                : colors.surfaceTertiary,
                             },
                           ]}
                         >
@@ -2420,58 +2424,59 @@ export default function TutorResourcesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F8FAFC",
-  },
-  header: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
-  },
-  headerLabel: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#6366F1",
-    letterSpacing: 2,
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#1E293B",
-    marginTop: 4,
-  },
-  statsGrid: {
-    flexDirection: "row",
-    paddingHorizontal: 16,
-    gap: 10,
-    marginBottom: 16,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: "white",
-    borderRadius: 16,
-    padding: 14,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  statCardPrimary: {
-    backgroundColor: "#EEF2FF",
-    borderColor: "#6366F1",
-  },
-  statNumber: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#1E293B",
-    marginTop: 8,
-  },
-  statLabel: {
-    fontSize: 11,
-    color: "#64748B",
-    marginTop: 2,
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surfaceSecondary,
+    },
+    header: {
+      paddingHorizontal: 20,
+      paddingTop: 20,
+      paddingBottom: 16,
+    },
+    headerLabel: {
+      fontSize: 11,
+      fontWeight: "800",
+      color: colors.accent,
+      letterSpacing: 2,
+    },
+    headerTitle: {
+      fontSize: 28,
+      fontWeight: "bold",
+      color: colors.textPrimary,
+      marginTop: 4,
+    },
+    statsGrid: {
+      flexDirection: "row",
+      paddingHorizontal: 16,
+      gap: 10,
+      marginBottom: 16,
+    },
+    statCard: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 14,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    statCardPrimary: {
+      backgroundColor: colors.accentLight,
+      borderColor: colors.accent,
+    },
+    statNumber: {
+      fontSize: 22,
+      fontWeight: "bold",
+      color: colors.textPrimary,
+      marginTop: 8,
+    },
+    statLabel: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
   revenueCard: {
     marginHorizontal: 20,
     backgroundColor: "#10B981",
@@ -2507,11 +2512,11 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 12,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
     marginBottom: 12,
   },
   searchInput: {
@@ -2519,7 +2524,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 10,
     fontSize: 15,
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   filterRow: {
     marginBottom: 8,
@@ -2528,9 +2533,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 20,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
     marginRight: 8,
   },
   filterChipSmall: {
@@ -2538,19 +2543,19 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   filterChipActive: {
-    backgroundColor: "#EEF2FF",
-    borderColor: "#6366F1",
+    backgroundColor: colors.accentLight,
+    borderColor: colors.accent,
   },
   filterChipText: {
     fontSize: 13,
     fontWeight: "500",
-    color: "#64748B",
+    color: colors.textSecondary,
   },
   filterChipTextSmall: {
     fontSize: 12,
   },
   filterChipTextActive: {
-    color: "#6366F1",
+    color: colors.accent,
   },
   filterDropdownRow: {
     flexDirection: "row",
@@ -2562,30 +2567,30 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
     gap: 6,
   },
   filterDropdownActive: {
-    backgroundColor: "#EEF2FF",
-    borderColor: "#6366F1",
+    backgroundColor: colors.accentLight,
+    borderColor: colors.accent,
   },
   filterDropdownText: {
     flex: 1,
     fontSize: 13,
     fontWeight: "500",
-    color: "#64748B",
+    color: colors.textSecondary,
   },
   filterDropdownTextActive: {
-    color: "#6366F1",
+    color: colors.accent,
   },
   filterDropdownCaret: {
     fontSize: 12,
-    color: "#94A3B8",
+    color: colors.textMuted,
   },
   bottomActionBar: {
     flexDirection: "row",
@@ -2598,7 +2603,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "#6366F1",
+    backgroundColor: colors.accent,
     borderRadius: 14,
     paddingVertical: 14,
   },
@@ -2611,7 +2616,7 @@ const styles = StyleSheet.create({
     width: 50,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#EEF2FF",
+    backgroundColor: colors.accentLight,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: "#C7D2FE",
@@ -2628,7 +2633,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   dropdownSheet: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingBottom: 32,
@@ -2641,13 +2646,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: colors.surfaceTertiary,
     marginBottom: 4,
   },
   dropdownTitle: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   dropdownOption: {
     flexDirection: "row",
@@ -2662,10 +2667,10 @@ const styles = StyleSheet.create({
   dropdownOptionText: {
     fontSize: 14,
     fontWeight: "500",
-    color: "#475569",
+    color: colors.textSecondary,
   },
   dropdownOptionTextActive: {
-    color: "#6366F1",
+    color: colors.accent,
     fontWeight: "700",
   },
   resourcesList: {
@@ -2673,12 +2678,12 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
   },
   resourceCard: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
   },
   cardHeader: {
     flexDirection: "row",
@@ -2698,7 +2703,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   cardMeta: {
     flexDirection: "row",
@@ -2717,7 +2722,7 @@ const styles = StyleSheet.create({
   },
   cardDate: {
     fontSize: 12,
-    color: "#94A3B8",
+    color: colors.textMuted,
   },
   moreBtn: {
     padding: 4,
@@ -2728,20 +2733,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   subjectBadge: {
-    backgroundColor: "#F1F5F9",
+    backgroundColor: colors.surfaceTertiary,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
   },
   subjectText: {
     fontSize: 12,
-    color: "#475569",
+    color: colors.textSecondary,
     fontWeight: "500",
   },
   priceBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#EEF2FF",
+    backgroundColor: colors.accentLight,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
@@ -2752,7 +2757,7 @@ const styles = StyleSheet.create({
   },
   priceText: {
     fontSize: 12,
-    color: "#6366F1",
+    color: colors.accent,
     fontWeight: "600",
   },
   freeText: {
@@ -2763,7 +2768,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: colors.surfaceTertiary,
   },
 
   statItem: {
@@ -2774,12 +2779,12 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   statDivider: {
     width: 1,
     height: 16,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: colors.border,
     marginHorizontal: 12,
   },
   cardActions: {
@@ -2787,7 +2792,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: colors.surfaceTertiary,
     gap: 8,
   },
   actionBtn: {
@@ -2798,12 +2803,12 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
   },
   actionText: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#6366F1",
+    color: colors.accent,
   },
   emptyState: {
     alignItems: "center",
@@ -2812,12 +2817,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: "600",
-    color: "#64748B",
+    color: colors.textSecondary,
     marginTop: 16,
   },
   emptySubtitle: {
     fontSize: 14,
-    color: "#94A3B8",
+    color: colors.textMuted,
     marginTop: 8,
     textAlign: "center",
   },
@@ -2834,7 +2839,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   statusModal: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 20,
     padding: 24,
     width: "85%",
@@ -2847,7 +2852,7 @@ const styles = StyleSheet.create({
   },
   statusLoadingText: {
     fontSize: 14,
-    color: "#64748B",
+    color: colors.textSecondary,
     fontWeight: "500",
   },
   modalHeader: {
@@ -2859,11 +2864,11 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: "bold",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   modalSubtitle: {
     fontSize: 14,
-    color: "#64748B",
+    color: colors.textSecondary,
     marginBottom: 20,
   },
   statusOptions: {
@@ -2876,11 +2881,11 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
   },
   statusOptionActive: {
-    backgroundColor: "#6366F1",
-    borderColor: "#6366F1",
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   statusOptionDanger: {
     borderColor: "#FEE2E2",
@@ -2888,7 +2893,7 @@ const styles = StyleSheet.create({
   statusOptionText: {
     fontSize: 15,
     fontWeight: "600",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   statusOptionTextDanger: {
     color: "#991B1B",
@@ -2897,12 +2902,12 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: "#6366F1",
+    backgroundColor: colors.accent,
     justifyContent: "center",
     alignItems: "center",
   },
   shareModalContent: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
     padding: 24,
@@ -2917,28 +2922,28 @@ const styles = StyleSheet.create({
   modalTitleText: {
     fontSize: 20,
     fontWeight: "bold",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   modalSubtitleText: {
     fontSize: 14,
-    color: "#64748B",
+    color: colors.textSecondary,
     marginBottom: 20,
   },
   inputLabelField: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#64748B",
+    color: colors.textSecondary,
     marginBottom: 10,
     marginTop: 12,
   },
   inputField: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
     fontSize: 15,
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   uploadZoneField: {
     borderWidth: 2,
@@ -2955,15 +2960,15 @@ const styles = StyleSheet.create({
     gap: 10,
     width: "100%",
   },
-  uploadedFileNameText: { fontSize: 13, color: "#1E293B", fontWeight: "600" },
-  uploadedFileSizeText: { fontSize: 11, color: "#94A3B8", marginTop: 2 },
+  uploadedFileNameText: { fontSize: 13, color: colors.textPrimary, fontWeight: "600" },
+  uploadedFileSizeText: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
   uploadLabelText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#6366F1",
+    color: colors.accent,
     marginTop: 6,
   },
-  uploadSubText: { fontSize: 11, color: "#94A3B8", marginTop: 2 },
+  uploadSubText: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
   fieldLabelRow: {
     flexDirection: "row" as const,
     alignItems: "center" as const,
@@ -2992,14 +2997,14 @@ const styles = StyleSheet.create({
   },
   modalHeaderSubtitle: {
     fontSize: 13,
-    color: "#94A3B8",
+    color: colors.textMuted,
     marginTop: 2,
   },
   modalCloseBtn: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: colors.surfaceTertiary,
     alignItems: "center" as const,
     justifyContent: "center" as const,
   },
@@ -3015,11 +3020,11 @@ const styles = StyleSheet.create({
   typeCard: {
     flex: 1,
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
     borderRadius: 14,
     padding: 12,
     alignItems: "flex-start",
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     gap: 6,
   },
   typeCardIcon: {
@@ -3032,11 +3037,11 @@ const styles = StyleSheet.create({
   typeCardLabel: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   typeCardHint: {
     fontSize: 10,
-    color: "#94A3B8",
+    color: colors.textMuted,
   },
   videoPreviewContainer: {
     marginTop: 10,
@@ -3087,9 +3092,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
     borderRadius: 12,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     paddingHorizontal: 12,
     paddingVertical: 10,
     minHeight: 44,
@@ -3110,7 +3115,7 @@ const styles = StyleSheet.create({
   },
   tagInputInline: {
     fontSize: 13,
-    color: "#1E293B",
+    color: colors.textPrimary,
     minWidth: 100,
     flex: 1,
     paddingVertical: 2,
@@ -3127,11 +3132,11 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
     gap: 8,
   },
-  chipActive: { backgroundColor: "#6366F1", borderColor: "#6366F1" },
-  chipText: { fontSize: 13, fontWeight: "600", color: "#1E293B" },
+  chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  chipText: { fontSize: 13, fontWeight: "600", color: colors.textPrimary },
   chipTextActive: { color: "white" },
   miniAvatarImg: { width: 24, height: 24, borderRadius: 12 },
   formatChip: {
@@ -3139,10 +3144,10 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
   },
-  formatChipActive: { backgroundColor: "#1E293B", borderColor: "#1E293B" },
-  formatChipText: { color: "#64748B", fontWeight: "600" },
+  formatChipActive: { backgroundColor: colors.textPrimary, borderColor: colors.textPrimary },
+  formatChipText: { color: colors.textSecondary, fontWeight: "600" },
   formatChipTextActive: { color: "white" },
   accessChip: {
     flex: 1,
@@ -3153,31 +3158,31 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
   },
   accessChipActiveGreen: { backgroundColor: "#10B981", borderColor: "#10B981" },
   accessChipActivePurple: {
     backgroundColor: "#6366F1",
     borderColor: "#6366F1",
   },
-  accessChipText: { fontSize: 14, fontWeight: "600", color: "#64748B" },
+  accessChipText: { fontSize: 14, fontWeight: "600", color: colors.textSecondary },
   accessChipTextActive: { color: "white" },
   priceRowField: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
     borderRadius: 12,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     paddingHorizontal: 14,
     marginTop: 12,
   },
-  priceSymbolText: { fontSize: 18, color: "#64748B", marginRight: 8 },
+  priceSymbolText: { fontSize: 18, color: colors.textSecondary, marginRight: 8 },
   priceInputField: {
     flex: 1,
     fontSize: 16,
     paddingVertical: 14,
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   buttonsRow: {
     flexDirection: "row",
@@ -3192,12 +3197,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   draftBtnField: {
-    backgroundColor: "#F1F5F9",
+    backgroundColor: colors.surfaceTertiary,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
   },
-  draftBtnTextField: { color: "#64748B", fontSize: 15, fontWeight: "600" },
-  publishBtnField: { backgroundColor: "#6366F1" },
+  draftBtnTextField: { color: colors.textSecondary, fontSize: 15, fontWeight: "600" },
+  publishBtnField: { backgroundColor: colors.accent },
   submitBtnTextField: { color: "white", fontSize: 15, fontWeight: "bold" },
   feedbackModalOverlay: {
     flex: 1,
@@ -3207,7 +3212,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   feedbackModalContent: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 24,
     padding: 28,
     width: "100%",
@@ -3235,13 +3240,13 @@ const styles = StyleSheet.create({
   feedbackModalTitle: {
     fontSize: 20,
     fontWeight: "700" as const,
-    color: "#1E293B",
+    color: colors.textPrimary,
     textAlign: "center" as const,
     marginBottom: 8,
   },
   feedbackModalMessage: {
     fontSize: 14,
-    color: "#64748B",
+    color: colors.textSecondary,
     textAlign: "center" as const,
     lineHeight: 20,
     marginBottom: 24,
@@ -3253,7 +3258,7 @@ const styles = StyleSheet.create({
     alignItems: "center" as const,
   },
   feedbackModalBtnSuccess: {
-    backgroundColor: "#6366F1",
+    backgroundColor: colors.accent,
   },
   feedbackModalBtnError: {
     backgroundColor: "#EF4444",
@@ -3263,4 +3268,4 @@ const styles = StyleSheet.create({
     fontWeight: "600" as const,
     color: "white",
   },
-});
+  });

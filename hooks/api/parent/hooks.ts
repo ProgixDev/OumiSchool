@@ -6,6 +6,7 @@ import {
   UpdateParentProfilePayload,
 } from "./api";
 import { parentKeys } from "./keys";
+import { authKeys } from "../auth/keys";
 
 export function useParentMe() {
   return useQuery({
@@ -21,6 +22,7 @@ export function useUpdateParentProfile() {
       parentApi.updateProfile(body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: parentKeys.me() });
+      qc.invalidateQueries({ queryKey: authKeys.profile() });
     },
   });
 }
@@ -32,6 +34,7 @@ export function useUploadAvatar() {
       parentApi.uploadAvatar(uri, fileName),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: parentKeys.me() });
+      qc.invalidateQueries({ queryKey: authKeys.profile() });
     },
   });
 }

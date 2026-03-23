@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { ArrowLeft, CheckCircle, ArrowRight } from "lucide-react-native";
@@ -7,6 +7,8 @@ import { LinearGradient } from "expo-linear-gradient";
 
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
+import { type ThemeColors } from "@/constants/theme";
 
 const LESSON_STEPS = [
   {
@@ -45,6 +47,8 @@ const LESSON_STEPS = [
 
 export default function MathFractionsLesson() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [currentStep, setCurrentStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
 
@@ -235,263 +239,264 @@ export default function MathFractionsLesson() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F0F9FF",
-  },
-  header: {
-    paddingTop: 56,
-    paddingBottom: 24,
-    paddingHorizontal: 24,
-  },
-  backButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  headerContent: {
-    gap: 16,
-  },
-  title: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 28,
-    color: "white",
-  },
-  progressContainer: {
-    gap: 8,
-  },
-  progressText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    color: "white",
-  },
-  progressBar: {
-    height: 8,
-    backgroundColor: "rgba(255,255,255,0.3)",
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    backgroundColor: "#10B981",
-    borderRadius: 4,
-  },
-  content: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 24,
-    paddingBottom: 40,
-  },
-  lessonCard: {
-    backgroundColor: "white",
-    borderRadius: 24,
-    padding: 32,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
-    gap: 20,
-  },
-  visualEmoji: {
-    fontSize: 64,
-    textAlign: "center",
-  },
-  stepTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 26,
-    color: COLORS.secondary[900],
-    textAlign: "center",
-  },
-  stepContent: {
-    fontFamily: FONTS.secondary,
-    fontSize: 18,
-    color: COLORS.secondary[700],
-    lineHeight: 28,
-    textAlign: "center",
-  },
-  exampleCard: {
-    backgroundColor: "#DBEAFE",
-    padding: 20,
-    borderRadius: 16,
-    alignItems: "center",
-    gap: 8,
-  },
-  exampleLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    color: COLORS.secondary[600],
-  },
-  exampleText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 28,
-    color: "#3B82F6",
-  },
-  visualExample: {
-    alignItems: "center",
-    gap: 16,
-    marginTop: 8,
-  },
-  pizzaContainer: {
-    gap: 4,
-  },
-  pizzaRow: {
-    flexDirection: "row",
-    gap: 4,
-  },
-  pizzaSlice: {
-    width: 80,
-    height: 80,
-    backgroundColor: COLORS.neutral[200],
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  pizzaSliceFilled: {
-    backgroundColor: "#FED7AA",
-  },
-  pizzaEmoji: {
-    fontSize: 36,
-  },
-  visualLabel: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: COLORS.secondary[700],
-  },
-  fractionDiagram: {
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "#DBEAFE",
-    padding: 24,
-    borderRadius: 16,
-  },
-  fractionPart: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  fractionNumber: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 48,
-    color: "#3B82F6",
-    width: 60,
-    textAlign: "center",
-  },
-  fractionLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    color: COLORS.secondary[600],
-  },
-  fractionLine: {
-    width: 80,
-    height: 4,
-    backgroundColor: "#3B82F6",
-    borderRadius: 2,
-  },
-  cakeRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  cakeSlice: {
-    fontSize: 36,
-  },
-  cakeSliceEmpty: {
-    fontSize: 36,
-    opacity: 0.3,
-  },
-  equivalentExample: {
-    alignItems: "center",
-    gap: 16,
-    backgroundColor: "#DBEAFE",
-    padding: 20,
-    borderRadius: 16,
-  },
-  equivalentRow: {
-    alignItems: "center",
-    gap: 12,
-  },
-  barContainer: {
-    flexDirection: "row",
-    gap: 2,
-  },
-  bar: {
-    width: 80,
-    height: 40,
-    borderRadius: 8,
-  },
-  barQuarter: {
-    width: 39,
-    height: 40,
-    borderRadius: 8,
-  },
-  barHalf: {
-    backgroundColor: "#3B82F6",
-  },
-  barEmpty: {
-    backgroundColor: COLORS.neutral[300],
-  },
-  equivalentText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    color: "#3B82F6",
-  },
-  equalsSign: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 32,
-    color: COLORS.secondary[600],
-  },
-  navigation: {
-    flexDirection: "row",
-    gap: 12,
-    marginTop: 24,
-  },
-  navButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 20,
-    justifyContent: "center",
-  },
-  navButtonPressed: {
-    transform: [{ scale: 0.95 }],
-  },
-  prevButton: {
-    flex: 1,
-    backgroundColor: "white",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  nextButton: {
-    flex: 1,
-    backgroundColor: "#3B82F6",
-    shadowColor: "#3B82F6",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  nextButtonFullWidth: {
-    flex: 1,
-  },
-  prevButtonText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: COLORS.secondary[700],
-  },
-  nextButtonText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "white",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: "#F0F9FF",
+    },
+    header: {
+      paddingTop: 56,
+      paddingBottom: 24,
+      paddingHorizontal: 24,
+    },
+    backButton: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: "rgba(255,255,255,0.2)",
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 16,
+    },
+    headerContent: {
+      gap: 16,
+    },
+    title: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 28,
+      color: "white",
+    },
+    progressContainer: {
+      gap: 8,
+    },
+    progressText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      color: "white",
+    },
+    progressBar: {
+      height: 8,
+      backgroundColor: "rgba(255,255,255,0.3)",
+      borderRadius: 4,
+      overflow: "hidden",
+    },
+    progressFill: {
+      height: "100%",
+      backgroundColor: "#10B981",
+      borderRadius: 4,
+    },
+    content: {
+      flex: 1,
+    },
+    scrollContent: {
+      padding: 24,
+      paddingBottom: 40,
+    },
+    lessonCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      padding: 32,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 12,
+      elevation: 4,
+      gap: 20,
+    },
+    visualEmoji: {
+      fontSize: 64,
+      textAlign: "center",
+    },
+    stepTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 26,
+      color: colors.textPrimary,
+      textAlign: "center",
+    },
+    stepContent: {
+      fontFamily: FONTS.secondary,
+      fontSize: 18,
+      color: colors.textSecondary,
+      lineHeight: 28,
+      textAlign: "center",
+    },
+    exampleCard: {
+      backgroundColor: "#DBEAFE",
+      padding: 20,
+      borderRadius: 16,
+      alignItems: "center",
+      gap: 8,
+    },
+    exampleLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      color: colors.textSecondary,
+    },
+    exampleText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 28,
+      color: "#3B82F6",
+    },
+    visualExample: {
+      alignItems: "center",
+      gap: 16,
+      marginTop: 8,
+    },
+    pizzaContainer: {
+      gap: 4,
+    },
+    pizzaRow: {
+      flexDirection: "row",
+      gap: 4,
+    },
+    pizzaSlice: {
+      width: 80,
+      height: 80,
+      backgroundColor: COLORS.neutral[200],
+      borderRadius: 12,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    pizzaSliceFilled: {
+      backgroundColor: "#FED7AA",
+    },
+    pizzaEmoji: {
+      fontSize: 36,
+    },
+    visualLabel: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textSecondary,
+    },
+    fractionDiagram: {
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: "#DBEAFE",
+      padding: 24,
+      borderRadius: 16,
+    },
+    fractionPart: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    fractionNumber: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 48,
+      color: "#3B82F6",
+      width: 60,
+      textAlign: "center",
+    },
+    fractionLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      color: colors.textSecondary,
+    },
+    fractionLine: {
+      width: 80,
+      height: 4,
+      backgroundColor: "#3B82F6",
+      borderRadius: 2,
+    },
+    cakeRow: {
+      flexDirection: "row",
+      gap: 8,
+    },
+    cakeSlice: {
+      fontSize: 36,
+    },
+    cakeSliceEmpty: {
+      fontSize: 36,
+      opacity: 0.3,
+    },
+    equivalentExample: {
+      alignItems: "center",
+      gap: 16,
+      backgroundColor: "#DBEAFE",
+      padding: 20,
+      borderRadius: 16,
+    },
+    equivalentRow: {
+      alignItems: "center",
+      gap: 12,
+    },
+    barContainer: {
+      flexDirection: "row",
+      gap: 2,
+    },
+    bar: {
+      width: 80,
+      height: 40,
+      borderRadius: 8,
+    },
+    barQuarter: {
+      width: 39,
+      height: 40,
+      borderRadius: 8,
+    },
+    barHalf: {
+      backgroundColor: "#3B82F6",
+    },
+    barEmpty: {
+      backgroundColor: COLORS.neutral[300],
+    },
+    equivalentText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      color: "#3B82F6",
+    },
+    equalsSign: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 32,
+      color: colors.textSecondary,
+    },
+    navigation: {
+      flexDirection: "row",
+      gap: 12,
+      marginTop: 24,
+    },
+    navButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingVertical: 16,
+      paddingHorizontal: 24,
+      borderRadius: 20,
+      justifyContent: "center",
+    },
+    navButtonPressed: {
+      transform: [{ scale: 0.95 }],
+    },
+    prevButton: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      elevation: 3,
+    },
+    nextButton: {
+      flex: 1,
+      backgroundColor: "#3B82F6",
+      shadowColor: "#3B82F6",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    nextButtonFullWidth: {
+      flex: 1,
+    },
+    prevButtonText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textSecondary,
+    },
+    nextButtonText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: "white",
+    },
+  });

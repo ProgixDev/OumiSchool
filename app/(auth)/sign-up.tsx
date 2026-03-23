@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View,
   Text,
@@ -59,6 +59,8 @@ import type { SubscriptionPlan } from "@/hooks/api/subscriptions";
 import { useSubjects } from "@/hooks/api/subjects";
 import { useUpdateTutorProfile } from "@/hooks/api/tutors";
 import { useCreateChild } from "@/hooks/api/parent";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 
 const ROLE_COLORS = {
   parent: { main: "#6366F1", light: "#EEF2FF", dark: "#4338CA" },
@@ -103,6 +105,8 @@ export default function SignUpScreen() {
   const createSubscriptionMutation = useCreateSubscription();
   const updateTutorMutation = useUpdateTutorProfile();
   const createChildMutation = useCreateChild();
+  const { colors: themeColors } = useTheme();
+  const styles = useMemo(() => createStyles(themeColors), [themeColors]);
 
   const [currentStep, setCurrentStep] = useState(0);
   const [role, setRole] = useState<Role | null>(null);
@@ -285,7 +289,7 @@ export default function SignUpScreen() {
         grade: childGrade,
         dateOfBirth: new Date(childDateOfBirth).toISOString(),
       });
-      router.replace("/parent/pricing");
+      router.replace("/parent/profile/subscription");
     } catch (err) {
       setError(
         err instanceof Error
@@ -428,7 +432,7 @@ export default function SignUpScreen() {
             style={styles.headerRow}
           >
             <TouchableOpacity style={styles.backButton} onPress={handleBack}>
-              <ArrowLeft size={22} color="#1E293B" />
+              <ArrowLeft size={22} color={themeColors.textPrimary} />
             </TouchableOpacity>
             <View style={{ flex: 1 }}>{renderProgressBar()}</View>
             <View style={{ width: 44 }} />
@@ -470,6 +474,8 @@ export default function SignUpScreen() {
 
 function RoleStep({ onSelect }: { onSelect: (role: Role) => void }) {
   const router = useRouter();
+  const { colors: themeColors } = useTheme();
+  const styles = useMemo(() => createStyles(themeColors), [themeColors]);
   return (
     <Animated.View entering={FadeInRight.duration(500)} exiting={FadeOutLeft}>
       <View style={styles.stepHeader}>
@@ -589,6 +595,8 @@ function AccountStep({
   colors: { main: string; light: string; dark: string };
 }) {
   const router = useRouter();
+  const { colors: themeColors } = useTheme();
+  const styles = useMemo(() => createStyles(themeColors), [themeColors]);
   return (
     <Animated.View entering={FadeInRight.duration(500)} exiting={FadeOutLeft}>
       <View style={styles.stepHeader}>
@@ -608,7 +616,7 @@ function AccountStep({
               placeholder="Votre prénom"
               value={firstName}
               onChangeText={setFirstName}
-              icon={<User size={18} color="#94A3B8" />}
+              icon={<User size={18} color={themeColors.textMuted} />}
               containerStyle={styles.inputContainer}
             />
           </View>
@@ -618,7 +626,7 @@ function AccountStep({
               placeholder="Votre nom"
               value={lastName}
               onChangeText={setLastName}
-              icon={<User size={18} color="#94A3B8" />}
+              icon={<User size={18} color={themeColors.textMuted} />}
               containerStyle={styles.inputContainer}
             />
           </View>
@@ -631,7 +639,7 @@ function AccountStep({
           onChangeText={setEmail}
           keyboardType="email-address"
           autoCapitalize="none"
-          icon={<Mail size={18} color="#94A3B8" />}
+          icon={<Mail size={18} color={themeColors.textMuted} />}
           containerStyle={styles.inputContainer}
         />
 
@@ -641,7 +649,7 @@ function AccountStep({
           value={password}
           onChangeText={setPassword}
           isPassword
-          icon={<Lock size={18} color="#94A3B8" />}
+          icon={<Lock size={18} color={themeColors.textMuted} />}
           containerStyle={styles.inputContainer}
         />
 
@@ -651,7 +659,7 @@ function AccountStep({
           value={confirmPassword}
           onChangeText={setConfirmPassword}
           isPassword
-          icon={<Lock size={18} color="#94A3B8" />}
+          icon={<Lock size={18} color={themeColors.textMuted} />}
           containerStyle={styles.inputContainer}
         />
 
@@ -723,6 +731,8 @@ function PlanStep({
   colors: { main: string; light: string; dark: string };
 }) {
   const { data: plans = [], isLoading } = useSubscriptionPlans();
+  const { colors: themeColors } = useTheme();
+  const styles = useMemo(() => createStyles(themeColors), [themeColors]);
 
   return (
     <Animated.View entering={FadeInRight.duration(500)} exiting={FadeOutLeft}>
@@ -808,6 +818,8 @@ function PlanOptionCard({
   delay: number;
 }) {
   const { width } = useWindowDimensions();
+  const { colors: themeColors } = useTheme();
+  const styles = useMemo(() => createStyles(themeColors), [themeColors]);
   return (
     <Animated.View entering={FadeInUp.delay(delay).duration(500)}>
       <TouchableOpacity
@@ -916,6 +928,8 @@ function TutorPrefsStep({
   colors: { main: string; light: string; dark: string };
 }) {
   const { data: subjects = [], isLoading: subjectsLoading } = useSubjects();
+  const { colors: themeColors } = useTheme();
+  const styles = useMemo(() => createStyles(themeColors), [themeColors]);
 
   const toggleSubject = (name: string) => {
     if (selectedSubjects.includes(name)) {
@@ -1233,6 +1247,8 @@ function ChildStep({
   colors: { main: string; light: string; dark: string };
 }) {
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const { colors: themeColors } = useTheme();
+  const styles = useMemo(() => createStyles(themeColors), [themeColors]);
 
   const formatDateForDisplay = (dateStr: string): string => {
     if (!dateStr) return "";
@@ -1286,7 +1302,7 @@ function ChildStep({
           placeholder="Ex: Adam, Sofia..."
           value={childName}
           onChangeText={setChildName}
-          icon={<Baby size={18} color="#94A3B8" />}
+          icon={<Baby size={18} color={themeColors.textMuted} />}
           containerStyle={styles.inputContainer}
         />
 
@@ -1301,7 +1317,7 @@ function ChildStep({
         >
           <Calendar
             size={18}
-            color={childDateOfBirth ? colors.main : "#94A3B8"}
+            color={childDateOfBirth ? colors.main : themeColors.textMuted}
           />
           <Text
             style={[
@@ -1425,6 +1441,8 @@ function TutorSummaryStep({
   onFinish: () => void;
   colors: { main: string; light: string; dark: string };
 }) {
+  const { colors: themeColors } = useTheme();
+  const styles = useMemo(() => createStyles(themeColors), [themeColors]);
   const modes = [
     sessionModes.online && "En ligne",
     sessionModes.presential && "En présentiel",
@@ -1541,33 +1559,34 @@ function TutorSummaryStep({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingTop: 40,
-    paddingBottom: 40,
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 16,
-    gap: 12,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      paddingHorizontal: 24,
+      paddingTop: 40,
+      paddingBottom: 40,
+    },
+    headerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: 16,
+      gap: 12,
+    },
+    backButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
   progressContainer: {
     height: 6,
     backgroundColor: COLORS.neutral[200],
@@ -1611,7 +1630,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   roleCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     borderRadius: 20,
     padding: 24,
     borderWidth: 2,
@@ -1655,11 +1674,11 @@ const styles = StyleSheet.create({
 
   // Form Card
   formCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 24,
     padding: 20,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
     borderTopWidth: 4,
     marginBottom: 20,
   },
@@ -1841,7 +1860,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderWidth: 1,
     borderColor: COLORS.neutral[200],
     borderRadius: RADIUS.md,
@@ -2012,11 +2031,11 @@ const styles = StyleSheet.create({
 
   // Summary Step
   summaryCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 24,
     padding: 20,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
     borderTopWidth: 4,
     marginBottom: 16,
   },
@@ -2089,4 +2108,4 @@ const styles = StyleSheet.create({
     color: COLORS.secondary[600],
     lineHeight: 18,
   },
-});
+  });

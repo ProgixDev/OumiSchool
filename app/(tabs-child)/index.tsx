@@ -24,6 +24,8 @@ import { useAppSelector } from "@/store/hooks";
 import { AnimatedSection } from "@/components/ui";
 import { useSessions } from "@/hooks/api/sessions";
 import { resolveSubjectDisplayName } from "@/utils/sessionDisplay";
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 
 const DAY_META = [
   { jour: "Dim", full: "Dimanche" },
@@ -66,6 +68,8 @@ function getLessonImage(seed: string): string {
 }
 
 export default function ChildDashboard() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const user = useAppSelector((state) => state.auth.user);
   const { data: sessionsData = [] } = useSessions();
   const [selectedDay, setSelectedDay] = useState(
@@ -154,10 +158,10 @@ export default function ChildDashboard() {
         </View>
         <View style={styles.headerActions}>
           <Pressable style={styles.iconBtn}>
-            <Search size={22} color="#64748B" />
+            <Search size={22} color={colors.textSecondary} />
           </Pressable>
           <Pressable style={styles.iconBtn}>
-            <Bell size={22} color="#64748B" />
+            <Bell size={22} color={colors.textSecondary} />
           </Pressable>
         </View>
       </View>
@@ -193,7 +197,7 @@ export default function ChildDashboard() {
               }
             >
               <Text style={styles.joinButtonText}>Rejoindre</Text>
-              <ChevronRight size={16} color="#6366F1" />
+              <ChevronRight size={16} color={colors.accent} />
             </Pressable>
           </View>
           <View style={styles.todayImageWrapper}>
@@ -215,7 +219,7 @@ export default function ChildDashboard() {
               <Target size={20} color="white" />
             </View>
             <Text style={styles.plannerText}>Organiser ma journée</Text>
-            <ChevronRight size={18} color="#6366F1" />
+            <ChevronRight size={18} color={colors.accent} />
           </Pressable>
         </View>
 
@@ -352,7 +356,7 @@ export default function ChildDashboard() {
                           </Text>
                           <Text style={styles.lessonTitle}>{lesson.title}</Text>
                           <View style={styles.durationRow}>
-                            <Clock size={12} color="#94A3B8" />
+                            <Clock size={12} color={colors.textMuted} />
                             <Text style={styles.durationText}>
                               {lesson.duration}
                             </Text>
@@ -390,7 +394,7 @@ export default function ChildDashboard() {
                 L&apos;assistant Oumi est là pour toi
               </Text>
             </View>
-            <ChevronRight size={18} color="#6366F1" />
+            <ChevronRight size={18} color={colors.accent} />
           </Pressable>
         </View>
       </ScrollView>
@@ -398,249 +402,275 @@ export default function ChildDashboard() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 24,
-    paddingTop: 60,
-    paddingBottom: 20,
-  },
-  welcomeRow: { flexDirection: "row", alignItems: "center" },
-  headerLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 11,
-    color: "#6366F1",
-    letterSpacing: 1.5,
-    fontWeight: "800",
-  },
-  userName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 22,
-    color: "#1E293B",
-    marginTop: 4,
-  },
-  headerActions: { flexDirection: "row", gap: 10 },
-  iconBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: "white",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  scrollBody: { paddingBottom: 100 },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.surfaceSecondary },
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 24,
+      paddingTop: 60,
+      paddingBottom: 20,
+    },
+    welcomeRow: { flexDirection: "row", alignItems: "center" },
+    headerLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 11,
+      color: colors.accent,
+      letterSpacing: 1.5,
+      fontWeight: "800",
+    },
+    userName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 22,
+      color: colors.textPrimary,
+      marginTop: 4,
+    },
+    headerActions: { flexDirection: "row", gap: 10 },
+    iconBtn: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    scrollBody: { paddingBottom: 100 },
 
-  // Rétablissement du style Today Card
-  todayCard: {
-    backgroundColor: "#6366F1",
-    marginHorizontal: 24,
-    borderRadius: 28,
-    padding: 24,
-    marginBottom: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    overflow: "hidden",
-  },
-  todayContent: { flex: 1.2, zIndex: 2 },
-  todayImageWrapper: { flex: 0.8, alignItems: "flex-end" },
-  todayImage: { width: 90, height: 90 },
-  tagLive: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.2)",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    alignSelf: "flex-start",
-    gap: 6,
-    marginBottom: 12,
-  },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#4ADE80" },
-  liveText: { color: "white", fontSize: 10, fontWeight: "800" },
-  classMain: {
-    color: "white",
-    fontSize: 22,
-    fontFamily: FONTS.fredoka,
-    marginBottom: 6,
-  },
-  batchContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 18,
-  },
-  batchText: { color: "rgba(255,255,255,0.8)", fontSize: 13 },
-  joinButton: {
-    backgroundColor: "white",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 8,
-  },
-  joinButtonText: { color: "#6366F1", fontSize: 14, fontWeight: "800" },
+    // Rétablissement du style Today Card
+    todayCard: {
+      backgroundColor: colors.accent,
+      marginHorizontal: 24,
+      borderRadius: 28,
+      padding: 24,
+      marginBottom: 20,
+      flexDirection: "row",
+      alignItems: "center",
+      overflow: "hidden",
+    },
+    todayContent: { flex: 1.2, zIndex: 2 },
+    todayImageWrapper: { flex: 0.8, alignItems: "flex-end" },
+    todayImage: { width: 90, height: 90 },
+    tagLive: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: "rgba(255,255,255,0.2)",
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 8,
+      alignSelf: "flex-start",
+      gap: 6,
+      marginBottom: 12,
+    },
+    liveDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: "#4ADE80",
+    },
+    liveText: { color: "white", fontSize: 10, fontWeight: "800" },
+    classMain: {
+      color: "white",
+      fontSize: 22,
+      fontFamily: FONTS.fredoka,
+      marginBottom: 6,
+    },
+    batchContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginBottom: 18,
+    },
+    batchText: { color: "rgba(255,255,255,0.8)", fontSize: 13 },
+    joinButton: {
+      backgroundColor: colors.surface,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 14,
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      gap: 8,
+    },
+    joinButtonText: { color: colors.accent, fontSize: 14, fontWeight: "800" },
 
-  plannerWrapper: { paddingHorizontal: 24, marginBottom: 25 },
-  plannerBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "white",
-    padding: 12,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    elevation: 2,
-  },
-  plannerIconBg: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#6366F1",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 15,
-  },
-  plannerText: {
-    flex: 1,
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: "#1E293B",
-  },
+    plannerWrapper: { paddingHorizontal: 24, marginBottom: 25 },
+    plannerBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      padding: 12,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      elevation: 2,
+    },
+    plannerIconBg: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.accent,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 15,
+    },
+    plannerText: {
+      flex: 1,
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textPrimary,
+    },
 
-  sectionContainer: { marginBottom: 20 },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 24,
-    marginBottom: 15,
-  },
-  sectionTitle: { fontFamily: FONTS.fredoka, fontSize: 18, color: "#1E293B" },
-  toggleContainer: {
-    flexDirection: "row",
-    backgroundColor: "#E2E8F0",
-    borderRadius: 10,
-    padding: 3,
-  },
-  toggleBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  toggleActive: { backgroundColor: "white", elevation: 2 },
-  toggleText: { fontSize: 12, fontWeight: "700", color: "#64748B" },
-  toggleTextActive: { color: "#6366F1" },
+    sectionContainer: { marginBottom: 20 },
+    sectionHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 24,
+      marginBottom: 15,
+    },
+    sectionTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+    },
+    toggleContainer: {
+      flexDirection: "row",
+      backgroundColor: colors.border,
+      borderRadius: 10,
+      padding: 3,
+    },
+    toggleBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+    toggleActive: { backgroundColor: colors.surface, elevation: 2 },
+    toggleText: { fontSize: 12, fontWeight: "700", color: colors.textSecondary },
+    toggleTextActive: { color: colors.accent },
 
-  calendarStrip: { paddingLeft: 24, paddingRight: 24, gap: 10 },
-  calCard: {
-    width: 55,
-    paddingVertical: 15,
-    backgroundColor: "white",
-    borderRadius: 18,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  calCardActive: { backgroundColor: "#6366F1", borderColor: "#6366F1" },
-  calDay: {
-    fontSize: 10,
-    color: "#94A3B8",
-    fontWeight: "700",
-    textTransform: "uppercase",
-  },
-  calDate: { fontSize: 18, fontWeight: "800", color: "#1E293B", marginTop: 4 },
-  calTextActive: { color: "white" },
+    calendarStrip: { paddingLeft: 24, paddingRight: 24, gap: 10 },
+    calCard: {
+      width: 55,
+      paddingVertical: 15,
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    calCardActive: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    calDay: {
+      fontSize: 10,
+      color: colors.textMuted,
+      fontWeight: "700",
+      textTransform: "uppercase",
+    },
+    calDate: {
+      fontSize: 18,
+      fontWeight: "800",
+      color: colors.textPrimary,
+      marginTop: 4,
+    },
+    calTextActive: { color: "white" },
 
-  timelineSection: { paddingHorizontal: 24 },
-  dayHeader: { marginTop: 15, marginBottom: 12, alignItems: "flex-start" },
-  dayBadge: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 10 },
-  dayBadgeText: {
-    color: "white",
-    fontWeight: "800",
-    fontSize: 11,
-    fontFamily: FONTS.fredoka,
-    textTransform: "uppercase",
-  },
+    timelineSection: { paddingHorizontal: 24 },
+    dayHeader: { marginTop: 15, marginBottom: 12, alignItems: "flex-start" },
+    dayBadge: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 10 },
+    dayBadgeText: {
+      color: "white",
+      fontWeight: "800",
+      fontSize: 11,
+      fontFamily: FONTS.fredoka,
+      textTransform: "uppercase",
+    },
 
-  timelineItem: { flexDirection: "row" },
-  timelineLeft: { width: 55, alignItems: "center" },
-  timeLabel: { fontSize: 13, fontWeight: "700", color: "#64748B" },
-  lineWrapper: { flex: 1, alignItems: "center", marginTop: 8 },
-  dot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: "white",
-    elevation: 3,
-  },
-  verticalLine: {
-    width: 2,
-    flex: 1,
-    backgroundColor: "#E2E8F0",
-    marginVertical: 4,
-  },
+    timelineItem: { flexDirection: "row" },
+    timelineLeft: { width: 55, alignItems: "center" },
+    timeLabel: { fontSize: 13, fontWeight: "700", color: colors.textSecondary },
+    lineWrapper: { flex: 1, alignItems: "center", marginTop: 8 },
+    dot: {
+      width: 12,
+      height: 12,
+      borderRadius: 6,
+      borderWidth: 2,
+      borderColor: colors.surface,
+      elevation: 3,
+    },
+    verticalLine: {
+      width: 2,
+      flex: 1,
+      backgroundColor: colors.border,
+      marginVertical: 4,
+    },
 
-  lessonCard: {
-    flex: 1,
-    backgroundColor: "white",
-    marginLeft: 10,
-    marginBottom: 20,
-    borderRadius: 20,
-    flexDirection: "row",
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    elevation: 1,
-  },
-  lessonColorBar: { width: 6 },
-  lessonContent: {
-    flex: 1,
-    padding: 15,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  subjectTag: {
-    fontSize: 10,
-    fontWeight: "800",
-    marginBottom: 4,
-    textTransform: "uppercase",
-  },
-  lessonTitle: { fontFamily: FONTS.fredoka, fontSize: 15, color: "#1E293B" },
-  durationRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    marginTop: 4,
-  },
-  durationText: { fontSize: 11, color: "#94A3B8", fontWeight: "600" },
-  lessonThumb: { width: 45, height: 45, borderRadius: 10 },
+    lessonCard: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      marginLeft: 10,
+      marginBottom: 20,
+      borderRadius: 20,
+      flexDirection: "row",
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      elevation: 1,
+    },
+    lessonColorBar: { width: 6 },
+    lessonContent: {
+      flex: 1,
+      padding: 15,
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    subjectTag: {
+      fontSize: 10,
+      fontWeight: "800",
+      marginBottom: 4,
+      textTransform: "uppercase",
+    },
+    lessonTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 15,
+      color: colors.textPrimary,
+    },
+    durationRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      marginTop: 4,
+    },
+    durationText: {
+      fontSize: 11,
+      color: colors.textMuted,
+      fontWeight: "600",
+    },
+    lessonThumb: { width: 45, height: 45, borderRadius: 10 },
 
-  emptyState: { padding: 40, alignItems: "center" },
-  emptyText: { color: "#94A3B8", fontFamily: FONTS.secondary },
+    emptyState: { padding: 40, alignItems: "center" },
+    emptyText: { color: colors.textMuted, fontFamily: FONTS.secondary },
 
-  aiWrapper: { paddingHorizontal: 24, marginTop: 10, paddingBottom: 40 },
-  aiCard: {
-    backgroundColor: "#F5F3FF",
-    borderRadius: 24,
-    padding: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#DDD6FE",
-  },
-  aiIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: "#6366F1",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 16,
-  },
-  aiTitle: { fontSize: 16, fontWeight: "800", color: "#1E293B" },
-  aiSubtitle: { fontSize: 12, color: "#64748B", marginTop: 2 },
-});
+    aiWrapper: { paddingHorizontal: 24, marginTop: 10, paddingBottom: 40 },
+    aiCard: {
+      backgroundColor: colors.accentLight,
+      borderRadius: 24,
+      padding: 20,
+      flexDirection: "row",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: "#DDD6FE",
+    },
+    aiIcon: {
+      width: 48,
+      height: 48,
+      borderRadius: 16,
+      backgroundColor: colors.accent,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 16,
+    },
+    aiTitle: { fontSize: 16, fontWeight: "800", color: colors.textPrimary },
+    aiSubtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  });

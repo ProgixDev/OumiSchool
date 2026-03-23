@@ -19,8 +19,12 @@ import { LinearGradient } from "expo-linear-gradient";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { useMyEarnings, useMyRevenue, useMyPayouts } from "@/hooks/api/tutors";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 
 export default function PaymentsScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [selectedPeriod, setSelectedPeriod] = useState("month");
   const { data: earningsData, isLoading: earningsLoading } = useMyEarnings();
   const { data: revenueData = [], isLoading: revenueLoading } = useMyRevenue();
@@ -349,253 +353,254 @@ export default function PaymentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.neutral[50],
-  },
-  scrollContent: {
-    paddingBottom: 24,
-    paddingTop: 16,
-  },
-  earningsCard: {
-    marginHorizontal: 24,
-    marginTop: 24,
-    marginBottom: 16,
-    borderRadius: 24,
-    overflow: "hidden",
-    shadowColor: "#8B5CF6",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  earningsGradient: {
-    padding: 24,
-  },
-  earningsHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 8,
-  },
-  earningsLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    color: "rgba(255,255,255,0.9)",
-    fontWeight: "500",
-  },
-  earningsAmount: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 42,
-    color: COLORS.neutral.white,
-    marginBottom: 20,
-  },
-  periodSelector: {
-    flexDirection: "row",
-    gap: 8,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderRadius: 12,
-    padding: 4,
-  },
-  periodButton: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
-    alignItems: "center",
-  },
-  periodButtonActive: {
-    backgroundColor: COLORS.neutral.white,
-  },
-  periodButtonText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 14,
-    color: "rgba(255,255,255,0.8)",
-    fontWeight: "600",
-  },
-  periodButtonTextActive: {
-    color: COLORS.secondary[700],
-  },
-  statsRow: {
-    flexDirection: "row",
-    gap: 12,
-    paddingHorizontal: 24,
-    marginBottom: 24,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: COLORS.neutral.white,
-    borderRadius: 16,
-    padding: 20,
-    alignItems: "center",
-    shadowColor: COLORS.secondary.DEFAULT,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: COLORS.neutral[100],
-  },
-  statValue: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 28,
-    color: COLORS.secondary[900],
-    marginTop: 8,
-    fontWeight: "700",
-  },
-  statLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 13,
-    color: COLORS.secondary[500],
-    marginTop: 4,
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 24,
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontFamily: FONTS.secondary,
-    fontSize: 18,
-    fontWeight: "600",
-    color: COLORS.secondary[900],
-  },
-  viewAllText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 14,
-    color: COLORS.secondary[600],
-    fontWeight: "500",
-  },
-  transactionsCard: {
-    backgroundColor: COLORS.neutral.white,
-    borderRadius: 16,
-    marginHorizontal: 24,
-    overflow: "hidden",
-    shadowColor: COLORS.secondary.DEFAULT,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: COLORS.neutral[100],
-  },
-  emptyTransactions: {
-    padding: 16,
-    alignItems: "center",
-  },
-  emptyTransactionsText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 14,
-    color: COLORS.secondary[500],
-  },
-  transactionItem: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 16,
-    backgroundColor: COLORS.neutral.white,
-  },
-  transactionItemBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.neutral[100],
-  },
-  transactionLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-    gap: 12,
-  },
-  transactionStatus: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  statusCompleted: {
-    backgroundColor: "#10B981",
-  },
-  statusPending: {
-    backgroundColor: "#F59E0B",
-  },
-  statusFailed: {
-    backgroundColor: "#EF4444",
-  },
-  transactionInfo: {
-    flex: 1,
-  },
-  transactionStudent: {
-    fontFamily: FONTS.secondary,
-    fontSize: 15,
-    fontWeight: "600",
-    color: COLORS.secondary[900],
-    marginBottom: 2,
-  },
-  transactionDate: {
-    fontFamily: FONTS.secondary,
-    fontSize: 13,
-    color: COLORS.secondary[500],
-  },
-  transactionAmount: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#10B981",
-  },
-  amountFailed: {
-    color: "#EF4444",
-  },
-  payoutRight: {
-    alignItems: "flex-end",
-    gap: 4,
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  badgePaid: {
-    backgroundColor: "#D1FAE5",
-  },
-  badgeFailed: {
-    backgroundColor: "#FEE2E2",
-  },
-  badgeRecorded: {
-    backgroundColor: "#FEF3C7",
-  },
-  statusBadgeText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  badgeTextPaid: {
-    color: "#059669",
-  },
-  badgeTextFailed: {
-    color: "#DC2626",
-  },
-  badgeTextRecorded: {
-    color: "#D97706",
-  },
-  downloadButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginHorizontal: 24,
-    padding: 16,
-    backgroundColor: COLORS.neutral.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.neutral[200],
-  },
-  downloadButtonText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 15,
-    fontWeight: "600",
-    color: COLORS.secondary[700],
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surfaceSecondary,
+    },
+    scrollContent: {
+      paddingBottom: 24,
+      paddingTop: 16,
+    },
+    earningsCard: {
+      marginHorizontal: 24,
+      marginTop: 24,
+      marginBottom: 16,
+      borderRadius: 24,
+      overflow: "hidden",
+      shadowColor: "#8B5CF6",
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.25,
+      shadowRadius: 20,
+      elevation: 8,
+    },
+    earningsGradient: {
+      padding: 24,
+    },
+    earningsHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 8,
+    },
+    earningsLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      color: "rgba(255,255,255,0.9)",
+      fontWeight: "500",
+    },
+    earningsAmount: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 42,
+      color: "white",
+      marginBottom: 20,
+    },
+    periodSelector: {
+      flexDirection: "row",
+      gap: 8,
+      backgroundColor: "rgba(255,255,255,0.15)",
+      borderRadius: 12,
+      padding: 4,
+    },
+    periodButton: {
+      flex: 1,
+      paddingVertical: 8,
+      borderRadius: 8,
+      alignItems: "center",
+    },
+    periodButtonActive: {
+      backgroundColor: colors.surface,
+    },
+    periodButtonText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      color: "rgba(255,255,255,0.8)",
+      fontWeight: "600",
+    },
+    periodButtonTextActive: {
+      color: colors.textPrimary,
+    },
+    statsRow: {
+      flexDirection: "row",
+      gap: 12,
+      paddingHorizontal: 24,
+      marginBottom: 24,
+    },
+    statCard: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 20,
+      alignItems: "center",
+      shadowColor: COLORS.secondary.DEFAULT,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 12,
+      elevation: 4,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    statValue: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 28,
+      color: colors.textPrimary,
+      marginTop: 8,
+      fontWeight: "700",
+    },
+    statLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 4,
+    },
+    section: {
+      marginBottom: 24,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 24,
+      marginBottom: 12,
+    },
+    sectionTitle: {
+      fontFamily: FONTS.secondary,
+      fontSize: 18,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    viewAllText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      color: colors.textSecondary,
+      fontWeight: "500",
+    },
+    transactionsCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      marginHorizontal: 24,
+      overflow: "hidden",
+      shadowColor: COLORS.secondary.DEFAULT,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 12,
+      elevation: 4,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    emptyTransactions: {
+      padding: 16,
+      alignItems: "center",
+    },
+    emptyTransactionsText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    transactionItem: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: 16,
+      backgroundColor: colors.surface,
+    },
+    transactionItemBorder: {
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    transactionLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      flex: 1,
+      gap: 12,
+    },
+    transactionStatus: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    statusCompleted: {
+      backgroundColor: "#10B981",
+    },
+    statusPending: {
+      backgroundColor: "#F59E0B",
+    },
+    statusFailed: {
+      backgroundColor: "#EF4444",
+    },
+    transactionInfo: {
+      flex: 1,
+    },
+    transactionStudent: {
+      fontFamily: FONTS.secondary,
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    transactionDate: {
+      fontFamily: FONTS.secondary,
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    transactionAmount: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      fontWeight: "600",
+      color: "#10B981",
+    },
+    amountFailed: {
+      color: "#EF4444",
+    },
+    payoutRight: {
+      alignItems: "flex-end",
+      gap: 4,
+    },
+    statusBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 4,
+    },
+    badgePaid: {
+      backgroundColor: "#D1FAE5",
+    },
+    badgeFailed: {
+      backgroundColor: "#FEE2E2",
+    },
+    badgeRecorded: {
+      backgroundColor: "#FEF3C7",
+    },
+    statusBadgeText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 11,
+      fontWeight: "600",
+    },
+    badgeTextPaid: {
+      color: "#059669",
+    },
+    badgeTextFailed: {
+      color: "#DC2626",
+    },
+    badgeTextRecorded: {
+      color: "#D97706",
+    },
+    downloadButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      marginHorizontal: 24,
+      padding: 16,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    downloadButtonText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+  });

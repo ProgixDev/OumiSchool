@@ -1,7 +1,10 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { View, Text, StyleSheet, Image } from "react-native";
 import { Check, CheckCheck } from "lucide-react-native";
 import Animated, { FadeInRight, FadeInLeft } from "react-native-reanimated";
+
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 
 interface MessageBubbleProps {
   id: string;
@@ -27,6 +30,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   isRead,
   attachment,
 }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const formatTime = (date: Date) => {
     const hours = date.getHours().toString().padStart(2, "0");
     const minutes = date.getMinutes().toString().padStart(2, "0");
@@ -91,86 +97,87 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: "row",
-    marginBottom: 12,
-    paddingHorizontal: 16,
-  },
-  containerOwn: {
-    justifyContent: "flex-end",
-  },
-  containerOther: {
-    justifyContent: "flex-start",
-  },
-  avatarContainer: {
-    marginRight: 8,
-    alignSelf: "flex-end",
-    marginBottom: 4,
-  },
-  avatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: "#F1F5F9",
-  },
-  bubbleWrapper: {
-    maxWidth: "75%",
-  },
-  senderName: {
-    fontSize: 11,
-    color: "#64748B",
-    marginBottom: 4,
-    marginLeft: 4,
-    fontWeight: "600",
-  },
-  bubble: {
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  bubbleOwn: {
-    backgroundColor: "#6366F1",
-    borderBottomRightRadius: 4,
-  },
-  bubbleOther: {
-    backgroundColor: "#F8FAFC",
-    borderBottomLeftRadius: 4,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  text: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  textOwn: {
-    color: "white",
-  },
-  footer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    marginTop: 4,
-    gap: 4,
-  },
-  timestamp: {
-    fontSize: 10,
-    color: "#94A3B8",
-  },
-  timestampOwn: {
-    color: "rgba(255,255,255,0.7)",
-  },
-  readStatus: {
-    marginLeft: 2,
-  },
-  imageContainer: {
-    marginBottom: 8,
-    borderRadius: 12,
-    overflow: "hidden",
-  },
-  imageAttachment: {
-    width: "100%",
-    height: 180,
-    borderRadius: 12,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flexDirection: "row",
+      marginBottom: 12,
+      paddingHorizontal: 16,
+    },
+    containerOwn: {
+      justifyContent: "flex-end",
+    },
+    containerOther: {
+      justifyContent: "flex-start",
+    },
+    avatarContainer: {
+      marginRight: 8,
+      alignSelf: "flex-end",
+      marginBottom: 4,
+    },
+    avatar: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      backgroundColor: colors.surfaceTertiary,
+    },
+    bubbleWrapper: {
+      maxWidth: "75%",
+    },
+    senderName: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      marginBottom: 4,
+      marginLeft: 4,
+      fontWeight: "600",
+    },
+    bubble: {
+      borderRadius: 18,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    bubbleOwn: {
+      backgroundColor: colors.accent,
+      borderBottomRightRadius: 4,
+    },
+    bubbleOther: {
+      backgroundColor: colors.surfaceSecondary,
+      borderBottomLeftRadius: 4,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    text: {
+      fontSize: 14,
+      lineHeight: 20,
+    },
+    textOwn: {
+      color: "white",
+    },
+    footer: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "flex-end",
+      marginTop: 4,
+      gap: 4,
+    },
+    timestamp: {
+      fontSize: 10,
+      color: colors.textMuted,
+    },
+    timestampOwn: {
+      color: "rgba(255,255,255,0.7)",
+    },
+    readStatus: {
+      marginLeft: 2,
+    },
+    imageContainer: {
+      marginBottom: 8,
+      borderRadius: 12,
+      overflow: "hidden",
+    },
+    imageAttachment: {
+      width: "100%",
+      height: 180,
+      borderRadius: 12,
+    },
+  });

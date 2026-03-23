@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput } from "react-native";
 import { useRouter } from "expo-router";
 import { ArrowLeft, Star, Trophy, CheckCircle } from "lucide-react-native";
@@ -7,6 +7,8 @@ import { LinearGradient } from "expo-linear-gradient";
 
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
+import { type ThemeColors } from "@/constants/theme";
 
 const VERBS = [
   {
@@ -61,6 +63,8 @@ const VERBS = [
 
 export default function FrenchConjugationGame() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [score, setScore] = useState(0);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [userAnswer, setUserAnswer] = useState("");
@@ -211,180 +215,181 @@ export default function FrenchConjugationGame() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FDF2F8",
-  },
-  header: {
-    paddingTop: 56,
-    paddingBottom: 24,
-    paddingHorizontal: 24,
-  },
-  backButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  headerContent: {
-    gap: 16,
-  },
-  scoreContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 24,
-    alignSelf: "flex-start",
-  },
-  scoreText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    color: "white",
-  },
-  progressContainer: {
-    gap: 8,
-  },
-  progressText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    color: "white",
-  },
-  progressBar: {
-    height: 8,
-    backgroundColor: "rgba(255,255,255,0.3)",
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    backgroundColor: "#10B981",
-    borderRadius: 4,
-  },
-  content: {
-    flex: 1,
-    padding: 24,
-  },
-  questionCard: {
-    backgroundColor: "white",
-    borderRadius: 24,
-    padding: 32,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
-    gap: 24,
-  },
-  questionTitle: {
-    fontFamily: FONTS.secondary,
-    fontSize: 20,
-    color: COLORS.secondary[600],
-  },
-  verbContainer: {
-    alignItems: "center",
-    gap: 8,
-  },
-  infinitive: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 40,
-    color: "#EC4899",
-  },
-  translation: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    color: COLORS.secondary[500],
-    fontStyle: "italic",
-  },
-  sentenceContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    width: "100%",
-    justifyContent: "center",
-  },
-  subject: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 32,
-    color: COLORS.secondary[900],
-  },
-  inputWrapper: {
-    borderBottomWidth: 3,
-    borderBottomColor: "#EC4899",
-    minWidth: 150,
-  },
-  input: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 32,
-    color: COLORS.secondary[900],
-    textAlign: "center",
-    paddingVertical: 8,
-  },
-  submitButton: {
-    backgroundColor: "#EC4899",
-    paddingHorizontal: 32,
-    paddingVertical: 16,
-    borderRadius: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    shadowColor: "#EC4899",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  submitButtonDisabled: {
-    backgroundColor: COLORS.secondary[300],
-    shadowOpacity: 0,
-  },
-  submitButtonPressed: {
-    transform: [{ scale: 0.95 }],
-  },
-  submitButtonText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: "white",
-  },
-  feedbackContainer: {
-    position: "absolute",
-    bottom: 32,
-    left: 24,
-    right: 24,
-    padding: 24,
-    borderRadius: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    justifyContent: "center",
-  },
-  feedbackCorrect: {
-    backgroundColor: "#10B981",
-  },
-  feedbackWrong: {
-    backgroundColor: "#EF4444",
-  },
-  feedbackContent: {
-    alignItems: "center",
-    gap: 8,
-  },
-  feedbackText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "white",
-    textAlign: "center",
-  },
-  correctAnswerText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    color: "white",
-    textAlign: "center",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: "#FDF2F8",
+    },
+    header: {
+      paddingTop: 56,
+      paddingBottom: 24,
+      paddingHorizontal: 24,
+    },
+    backButton: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: "rgba(255,255,255,0.2)",
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 16,
+    },
+    headerContent: {
+      gap: 16,
+    },
+    scoreContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: "rgba(255,255,255,0.2)",
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderRadius: 24,
+      alignSelf: "flex-start",
+    },
+    scoreText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      color: "white",
+    },
+    progressContainer: {
+      gap: 8,
+    },
+    progressText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      color: "white",
+    },
+    progressBar: {
+      height: 8,
+      backgroundColor: "rgba(255,255,255,0.3)",
+      borderRadius: 4,
+      overflow: "hidden",
+    },
+    progressFill: {
+      height: "100%",
+      backgroundColor: "#10B981",
+      borderRadius: 4,
+    },
+    content: {
+      flex: 1,
+      padding: 24,
+    },
+    questionCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      padding: 32,
+      alignItems: "center",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 12,
+      elevation: 4,
+      gap: 24,
+    },
+    questionTitle: {
+      fontFamily: FONTS.secondary,
+      fontSize: 20,
+      color: colors.textSecondary,
+    },
+    verbContainer: {
+      alignItems: "center",
+      gap: 8,
+    },
+    infinitive: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 40,
+      color: "#EC4899",
+    },
+    translation: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      color: colors.textSecondary,
+      fontStyle: "italic",
+    },
+    sentenceContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      width: "100%",
+      justifyContent: "center",
+    },
+    subject: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 32,
+      color: colors.textPrimary,
+    },
+    inputWrapper: {
+      borderBottomWidth: 3,
+      borderBottomColor: "#EC4899",
+      minWidth: 150,
+    },
+    input: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 32,
+      color: colors.textPrimary,
+      textAlign: "center",
+      paddingVertical: 8,
+    },
+    submitButton: {
+      backgroundColor: "#EC4899",
+      paddingHorizontal: 32,
+      paddingVertical: 16,
+      borderRadius: 20,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      shadowColor: "#EC4899",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    submitButtonDisabled: {
+      backgroundColor: COLORS.secondary[300],
+      shadowOpacity: 0,
+    },
+    submitButtonPressed: {
+      transform: [{ scale: 0.95 }],
+    },
+    submitButtonText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: "white",
+    },
+    feedbackContainer: {
+      position: "absolute",
+      bottom: 32,
+      left: 24,
+      right: 24,
+      padding: 24,
+      borderRadius: 20,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      justifyContent: "center",
+    },
+    feedbackCorrect: {
+      backgroundColor: "#10B981",
+    },
+    feedbackWrong: {
+      backgroundColor: "#EF4444",
+    },
+    feedbackContent: {
+      alignItems: "center",
+      gap: 8,
+    },
+    feedbackText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: "white",
+      textAlign: "center",
+    },
+    correctAnswerText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      color: "white",
+      textAlign: "center",
+    },
+  });

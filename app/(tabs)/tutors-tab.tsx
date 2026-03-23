@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -23,10 +23,13 @@ import * as Haptics from "expo-haptics";
 
 import { THEME } from "@/config/theme";
 import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 import { useTutors } from "@/hooks/api/tutors";
 import type { TutorListItem } from "@/hooks/api/tutors/api";
 import { useChildren } from "@/hooks/api/parent";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
+import { FeedbackModal } from "@/components/ui";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 import SubscriptionRequiredModal from "@/components/SubscriptionRequiredModal";
 
@@ -45,7 +48,7 @@ interface Tutor {
   bio: string;
   avatar?: string;
   hourlyRate: number;
-  experience: number;
+  experience: string;
   inPersonAvailable?: boolean;
   inPersonRate?: number;
 }
@@ -99,8 +102,8 @@ function adaptTutor(item: TutorListItem): Tutor {
     reviewsCount: item.reviewsCount ?? 0,
     bio: item.bio ?? "Aucune biographie disponible.",
     hourlyRate: item.hourlyRate ?? 0,
-    experience: 0,
-    inPersonAvailable: false,
+    experience: item.experience ?? "Pas d'expérience renseignée",
+    inPersonAvailable: !!item.location,
   };
 }
 
@@ -109,11 +112,36 @@ function getPrimarySubject(tutor: Tutor): Subject {
 }
 
 export default function TutorsTab() {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
-  const { data: tutorsData = [] } = useTutors();
+  const {
+    data: tutorsData = [],
+    isLoading: isTutorsLoading,
+    isError: isTutorsError,
+    refetch: refetchTutors,
+  } = useTutors();
   const { data: childrenFromApi = [] } = useChildren();
   const { hasActiveSubscription, isLoading } = useSubscriptionStatus();
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    visible: boolean;
+    type: "error" | "success" | "info" | "warning";
+    title: string;
+    message: string;
+    primaryLabel?: string;
+    onPrimaryPress?: () => void;
+  } | null>(null);
+
+  const showFeedback = (
+    type: "error" | "success" | "info" | "warning",
+    title: string,
+    message: string,
+    opts?: { primaryLabel?: string; onPrimaryPress?: () => void },
+  ) => {
+    setFeedback({ visible: true, type, title, message, ...opts });
+  };
+  const closeFeedback = () => setFeedback(null);
   const [browseMode, setBrowseMode] = useState<"recommended" | "tutor">(
     "recommended",
   );
@@ -170,423 +198,241 @@ export default function TutorsTab() {
         contentContainerStyle={styles.scrollContent}
         contentInsetAdjustmentBehavior="automatic"
       >
-        {/* Carte statistiques simple */}
-        <View style={styles.statsCard}>
-          <View style={styles.statsRow}>
-            <View style={styles.statItem}>
-              <Text style={styles.statValue}>{tutors.length}</Text>
-              <Text style={styles.statLabel}>Tuteurs</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <Text style={styles.statValue}>{averageRating.toFixed(1)}</Text>
-              <Text style={styles.statLabel}>Note moyenne</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <Text style={styles.statValue}>{subjects.length}</Text>
-              <Text style={styles.statLabel}>Matières</Text>
-            </View>
+        {isTutorsLoading ? (
+          <View style={styles.centeredState}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={styles.centeredStateText}>
+              Chargement des tuteurs...
+            </Text>
           </View>
-        </View>
-
-        {/* Mode Toggle */}
-        <View style={styles.modeToggleContainer}>
-          <View style={styles.modeToggle}>
-            <HapticPressable
-              style={[
-                styles.modeButton,
-                browseMode === "recommended" && styles.modeButtonActive,
-              ]}
-              onPress={() => {
-                setBrowseMode("recommended");
-                Haptics.selectionAsync();
-              }}
-              hapticType="selection"
-              scale={0.95}
+        ) : isTutorsError ? (
+          <View style={styles.centeredState}>
+            <Text style={styles.centeredStateText}>
+              Impossible de charger les tuteurs.
+            </Text>
+            <TouchableOpacity
+              style={styles.retryButton}
+              onPress={() => refetchTutors()}
             >
-              <Sparkles
-                size={16}
-                color={
-                  browseMode === "recommended" ? "white" : THEME.colors.subtext
-                }
-              />
-              <Text
-                style={[
-                  styles.modeButtonText,
-                  browseMode === "recommended" && styles.modeButtonTextActive,
-                ]}
-              >
-                Recommandés
-              </Text>
-            </HapticPressable>
-            <HapticPressable
-              style={[
-                styles.modeButton,
-                browseMode === "tutor" && styles.modeButtonActive,
-              ]}
-              onPress={() => {
-                setBrowseMode("tutor");
-                Haptics.selectionAsync();
-              }}
-              hapticType="selection"
-              scale={0.95}
-            >
-              <Users
-                size={16}
-                color={browseMode === "tutor" ? "white" : THEME.colors.subtext}
-              />
-              <Text
-                style={[
-                  styles.modeButtonText,
-                  browseMode === "tutor" && styles.modeButtonTextActive,
-                ]}
-              >
-                Tous
-              </Text>
-            </HapticPressable>
+              <Text style={styles.retryButtonText}>Réessayer</Text>
+            </TouchableOpacity>
           </View>
-        </View>
-
-        {browseMode === "tutor" ? (
+        ) : (
           <>
-            {/* Filtres */}
-            <View style={styles.filtersSection}>
-              <View style={styles.filterHeader}>
-                <Filter size={16} color="#1E293B" />
-                <Text style={styles.filterTitle}>Filtrer par matière</Text>
+            {/* Carte statistiques simple */}
+            <View style={styles.statsCard}>
+              <View style={styles.statsRow}>
+                <View style={styles.statItem}>
+                  <Text style={styles.statValue}>{tutors.length}</Text>
+                  <Text style={styles.statLabel}>Tuteurs</Text>
+                </View>
+                <View style={styles.statDivider} />
+                <View style={styles.statItem}>
+                  <Text style={styles.statValue}>
+                    {averageRating.toFixed(1)}
+                  </Text>
+                  <Text style={styles.statLabel}>Note moyenne</Text>
+                </View>
+                <View style={styles.statDivider} />
+                <View style={styles.statItem}>
+                  <Text style={styles.statValue}>{subjects.length}</Text>
+                  <Text style={styles.statLabel}>Matières</Text>
+                </View>
               </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.subjectsContainer}
-              >
+            </View>
+
+            {/* Mode Toggle */}
+            <View style={styles.modeToggleContainer}>
+              <View style={styles.modeToggle}>
                 <HapticPressable
                   style={[
-                    styles.subjectChip,
-                    selectedSubject === "all" && styles.subjectChipActive,
+                    styles.modeButton,
+                    browseMode === "recommended" && styles.modeButtonActive,
                   ]}
                   onPress={() => {
-                    setSelectedSubject("all");
+                    setBrowseMode("recommended");
                     Haptics.selectionAsync();
                   }}
                   hapticType="selection"
                   scale={0.95}
                 >
+                  <Sparkles
+                    size={16}
+                    color={
+                      browseMode === "recommended"
+                        ? "white"
+                        : colors.textSecondary
+                    }
+                  />
                   <Text
                     style={[
-                      styles.subjectChipText,
-                      selectedSubject === "all" && styles.subjectChipTextActive,
+                      styles.modeButtonText,
+                      browseMode === "recommended" &&
+                        styles.modeButtonTextActive,
                     ]}
                   >
-                    Tout
+                    Recommandés
                   </Text>
                 </HapticPressable>
-                {subjects.map((subject) => (
-                  <HapticPressable
-                    key={subject.id}
-                    style={[
-                      styles.subjectChip,
-                      selectedSubject === subject.id && {
-                        backgroundColor: subject.color + "15",
-                        borderColor: subject.color,
-                      },
-                    ]}
-                    onPress={() => {
-                      setSelectedSubject(subject.id);
-                      Haptics.selectionAsync();
-                    }}
-                    hapticType="selection"
-                    scale={0.95}
-                  >
-                    <Text
-                      style={[
-                        styles.subjectChipText,
-                        selectedSubject === subject.id && {
-                          color: subject.color,
-                        },
-                      ]}
-                    >
-                      {subject.name}
-                    </Text>
-                  </HapticPressable>
-                ))}
-              </ScrollView>
-            </View>
-
-            {/* Tri */}
-            <View style={styles.sortSection}>
-              <View style={styles.sortHeader}>
-                <TrendingUp size={16} color="#1E293B" />
-                <Text style={styles.sortTitle}>Trier par</Text>
-              </View>
-              <View style={styles.sortButtons}>
-                <TouchableOpacity
+                <HapticPressable
                   style={[
-                    styles.sortButton,
-                    sortByRating && styles.sortButtonActive,
+                    styles.modeButton,
+                    browseMode === "tutor" && styles.modeButtonActive,
                   ]}
-                  onPress={() => setSortByRating(true)}
+                  onPress={() => {
+                    setBrowseMode("tutor");
+                    Haptics.selectionAsync();
+                  }}
+                  hapticType="selection"
+                  scale={0.95}
                 >
-                  <Star
-                    size={14}
-                    color={sortByRating ? "white" : "#64748B"}
-                    fill={sortByRating ? "white" : "none"}
+                  <Users
+                    size={16}
+                    color={
+                      browseMode === "tutor" ? "white" : colors.textSecondary
+                    }
                   />
                   <Text
                     style={[
-                      styles.sortButtonText,
-                      sortByRating && styles.sortButtonTextActive,
-                    ]}
-                  >
-                    Note
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.sortButton,
-                    !sortByRating && styles.sortButtonActive,
-                  ]}
-                  onPress={() => setSortByRating(false)}
-                >
-                  <DollarSign
-                    size={14}
-                    color={!sortByRating ? "white" : "#64748B"}
-                  />
-                  <Text
-                    style={[
-                      styles.sortButtonText,
-                      !sortByRating && styles.sortButtonTextActive,
-                    ]}
-                  >
-                    Prix
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Liste des tuteurs */}
-            <View style={styles.tutorsList}>
-              <Text style={styles.tutorsCount}>
-                {filteredTutors.length} tuteur
-                {filteredTutors.length > 1 ? "s" : ""}
-              </Text>
-              {filteredTutors.map((tutor) => {
-                const primarySubject = getPrimarySubject(tutor);
-                return (
-                  <HapticPressable
-                    key={tutor.id}
-                    style={styles.tutorCard}
-                    onPress={() => {
-                      if (isLoading) return;
-                      if (!hasActiveSubscription) {
-                        setShowSubscriptionModal(true);
-                        return;
-                      }
-                      router.push(`/tutor/${tutor.id}`);
-                    }}
-                    hapticType="light"
-                    scale={0.98}
-                  >
-                    <View style={styles.tutorHeader}>
-                      <View
-                        style={[
-                          styles.tutorAvatar,
-                          { backgroundColor: primarySubject.color + "20" },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.tutorAvatarText,
-                            { color: primarySubject.color },
-                          ]}
-                        >
-                          {tutor.name.charAt(0)}
-                        </Text>
-                      </View>
-                      <View style={styles.tutorInfo}>
-                        <Text style={styles.tutorName}>{tutor.name}</Text>
-                        <View style={styles.tutorRating}>
-                          <Star size={12} color="#F59E0B" fill="#F59E0B" />
-                          <Text style={styles.ratingText}>{tutor.rating}</Text>
-                          <Text style={styles.reviewsText}>
-                            ({tutor.reviewsCount})
-                          </Text>
-                        </View>
-                      </View>
-                      <ChevronRight size={18} color="#CBD5E1" />
-                    </View>
-
-                    <View style={styles.tutorSubjects}>
-                      {tutor.subjects.map((subject) => (
-                        <View
-                          key={subject.id}
-                          style={[
-                            styles.subjectBadge,
-                            { backgroundColor: subject.color + "15" },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.subjectBadgeText,
-                              { color: subject.color },
-                            ]}
-                          >
-                            {subject.name}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-
-                    <Text style={styles.tutorBio} numberOfLines={2}>
-                      {tutor.bio}
-                    </Text>
-
-                    <View style={styles.tutorFooter}>
-                      <View style={styles.priceContainer}>
-                        <Text style={styles.priceLabel}>En ligne</Text>
-                        <Text style={styles.priceValue}>
-                          {tutor.hourlyRate}€/h
-                        </Text>
-                      </View>
-                      {tutor.inPersonAvailable && (
-                        <>
-                          <View style={styles.priceDivider} />
-                          <View style={styles.priceContainer}>
-                            <Text style={styles.priceLabel}>Présentiel</Text>
-                            <Text style={styles.priceValue}>
-                              {tutor.inPersonRate}€/h
-                            </Text>
-                          </View>
-                        </>
-                      )}
-                    </View>
-                  </HapticPressable>
-                );
-              })}
-            </View>
-          </>
-        ) : (
-          <>
-            {/* Filtre par enfant */}
-            <View style={styles.childFilterSection}>
-              <View style={styles.filterHeader}>
-                <Users size={16} color="#1E293B" />
-                <Text style={styles.filterTitle}>Pour</Text>
-                {selectedChild !== "all" && (
-                  <TouchableOpacity
-                    style={styles.clearButton}
-                    onPress={() => setSelectedChild("all")}
-                  >
-                    <X size={14} color="#64748B" />
-                    <Text style={styles.clearButtonText}>Effacer</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.childrenContainer}
-              >
-                <TouchableOpacity
-                  style={[
-                    styles.childChip,
-                    selectedChild === "all" && styles.childChipActive,
-                  ]}
-                  onPress={() => setSelectedChild("all")}
-                >
-                  <Text
-                    style={[
-                      styles.childChipText,
-                      selectedChild === "all" && styles.childChipTextActive,
+                      styles.modeButtonText,
+                      browseMode === "tutor" && styles.modeButtonTextActive,
                     ]}
                   >
                     Tous
                   </Text>
-                </TouchableOpacity>
-                {children.map((child) => (
-                  <TouchableOpacity
-                    key={child.id}
-                    style={[
-                      styles.childChip,
-                      selectedChild === child.id && {
-                        backgroundColor: child.color + "15",
-                        borderColor: child.color,
-                      },
-                    ]}
-                    onPress={() => setSelectedChild(child.id)}
-                  >
-                    <View
-                      style={[
-                        styles.childDot,
-                        { backgroundColor: child.color },
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        styles.childChipText,
-                        selectedChild === child.id && { color: child.color },
-                      ]}
-                    >
-                      {child.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
+                </HapticPressable>
+              </View>
             </View>
 
-            {/* Recommandations */}
-            <View style={styles.recommendationsList}>
-              {children.length === 0 ? (
-                <View style={styles.emptyRecommendations}>
-                  <Text style={styles.emptyRecommendationsText}>
-                    Ajoutez un enfant pour recevoir des recommandations
-                    personnalisées.
-                  </Text>
-                </View>
-              ) : (
-                recommendedTutors.map((tutor, index) => {
-                  const child =
-                    selectedChild === "all"
-                      ? children[index % children.length]
-                      : children.find((c) => c.id === selectedChild);
-                  if (!child) return null;
-                  const subject = getPrimarySubject(tutor);
-                  const reason =
-                    selectedChild !== "all"
-                      ? "Recommandé selon son profil et ses besoins"
-                      : "Recommandé parmi les meilleurs tuteurs";
-                  const avatarSubject = getPrimarySubject(tutor);
-
-                  return (
-                    <View key={index} style={styles.recommendationCard}>
-                      <View
+            {browseMode === "tutor" ? (
+              <>
+                {/* Filtres */}
+                <View style={styles.filtersSection}>
+                  <View style={styles.filterHeader}>
+                    <Filter size={16} color={colors.textPrimary} />
+                    <Text style={styles.filterTitle}>Filtrer par matière</Text>
+                  </View>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.subjectsContainer}
+                  >
+                    <HapticPressable
+                      style={[
+                        styles.subjectChip,
+                        selectedSubject === "all" && styles.subjectChipActive,
+                      ]}
+                      onPress={() => {
+                        setSelectedSubject("all");
+                        Haptics.selectionAsync();
+                      }}
+                      hapticType="selection"
+                      scale={0.95}
+                    >
+                      <Text
                         style={[
-                          styles.recommendationHeader,
-                          { borderLeftColor: child.color },
+                          styles.subjectChipText,
+                          selectedSubject === "all" &&
+                            styles.subjectChipTextActive,
                         ]}
                       >
-                        <Text style={styles.recommendationFor}>
-                          Pour {child.name}
-                        </Text>
-                        <View
+                        Tout
+                      </Text>
+                    </HapticPressable>
+                    {subjects.map((subject) => (
+                      <HapticPressable
+                        key={subject.id}
+                        style={[
+                          styles.subjectChip,
+                          selectedSubject === subject.id && {
+                            backgroundColor: subject.color + "15",
+                            borderColor: subject.color,
+                          },
+                        ]}
+                        onPress={() => {
+                          setSelectedSubject(subject.id);
+                          Haptics.selectionAsync();
+                        }}
+                        hapticType="selection"
+                        scale={0.95}
+                      >
+                        <Text
                           style={[
-                            styles.recommendationSubject,
-                            { backgroundColor: subject.color + "15" },
+                            styles.subjectChipText,
+                            selectedSubject === subject.id && {
+                              color: subject.color,
+                            },
                           ]}
                         >
-                          <Text
-                            style={[
-                              styles.recommendationSubjectText,
-                              { color: subject.color },
-                            ]}
-                          >
-                            {subject.name}
-                          </Text>
-                        </View>
-                      </View>
+                          {subject.name}
+                        </Text>
+                      </HapticPressable>
+                    ))}
+                  </ScrollView>
+                </View>
 
+                {/* Tri */}
+                <View style={styles.sortSection}>
+                  <View style={styles.sortHeader}>
+                    <TrendingUp size={16} color={colors.textPrimary} />
+                    <Text style={styles.sortTitle}>Trier par</Text>
+                  </View>
+                  <View style={styles.sortButtons}>
+                    <TouchableOpacity
+                      style={[
+                        styles.sortButton,
+                        sortByRating && styles.sortButtonActive,
+                      ]}
+                      onPress={() => setSortByRating(true)}
+                    >
+                      <Star
+                        size={14}
+                        color={sortByRating ? "white" : colors.textSecondary}
+                        fill={sortByRating ? "white" : "none"}
+                      />
+                      <Text
+                        style={[
+                          styles.sortButtonText,
+                          sortByRating && styles.sortButtonTextActive,
+                        ]}
+                      >
+                        Note
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.sortButton,
+                        !sortByRating && styles.sortButtonActive,
+                      ]}
+                      onPress={() => setSortByRating(false)}
+                    >
+                      <DollarSign
+                        size={14}
+                        color={!sortByRating ? "white" : colors.textSecondary}
+                      />
+                      <Text
+                        style={[
+                          styles.sortButtonText,
+                          !sortByRating && styles.sortButtonTextActive,
+                        ]}
+                      >
+                        Prix
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Liste des tuteurs */}
+                <View style={styles.tutorsList}>
+                  <Text style={styles.tutorsCount}>
+                    {filteredTutors.length} tuteur
+                    {filteredTutors.length > 1 ? "s" : ""}
+                  </Text>
+                  {filteredTutors.map((tutor) => {
+                    const primarySubject = getPrimarySubject(tutor);
+                    return (
                       <HapticPressable
+                        key={tutor.id}
                         style={styles.tutorCard}
                         onPress={() => {
                           if (isLoading) return;
@@ -603,13 +449,13 @@ export default function TutorsTab() {
                           <View
                             style={[
                               styles.tutorAvatar,
-                              { backgroundColor: avatarSubject.color + "20" },
+                              { backgroundColor: primarySubject.color + "20" },
                             ]}
                           >
                             <Text
                               style={[
                                 styles.tutorAvatarText,
-                                { color: avatarSubject.color },
+                                { color: primarySubject.color },
                               ]}
                             >
                               {tutor.name.charAt(0)}
@@ -622,44 +468,271 @@ export default function TutorsTab() {
                               <Text style={styles.ratingText}>
                                 {tutor.rating}
                               </Text>
+                              <Text style={styles.reviewsText}>
+                                ({tutor.reviewsCount})
+                              </Text>
                             </View>
                           </View>
+                          <ChevronRight size={18} color={colors.divider} />
                         </View>
 
-                        <Text style={styles.recommendationReason}>
-                          {reason}
+                        <View style={styles.tutorSubjects}>
+                          {tutor.subjects.map((subject) => (
+                            <View
+                              key={subject.id}
+                              style={[
+                                styles.subjectBadge,
+                                { backgroundColor: subject.color + "15" },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.subjectBadgeText,
+                                  { color: subject.color },
+                                ]}
+                              >
+                                {subject.name}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+
+                        <Text style={styles.tutorBio} numberOfLines={2}>
+                          {tutor.bio}
                         </Text>
 
                         <View style={styles.tutorFooter}>
-                          <Text style={styles.priceValue}>
-                            {tutor.hourlyRate}€/h
-                          </Text>
-                          <Text style={styles.experienceText}>
-                            {tutor.experience} ans d&apos;exp.
-                          </Text>
+                          <View style={styles.priceContainer}>
+                            <Text style={styles.priceLabel}>En ligne</Text>
+                            <Text style={styles.priceValue}>
+                              {tutor.hourlyRate}€/h
+                            </Text>
+                          </View>
+                          {tutor.inPersonAvailable && (
+                            <>
+                              <View style={styles.priceDivider} />
+                              <View style={styles.priceContainer}>
+                                <Text style={styles.priceLabel}>
+                                  Présentiel
+                                </Text>
+                                <Text style={styles.priceValue}>
+                                  {tutor.inPersonRate}€/h
+                                </Text>
+                              </View>
+                            </>
+                          )}
                         </View>
                       </HapticPressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : (
+              <>
+                {/* Filtre par enfant */}
+                <View style={styles.childFilterSection}>
+                  <View style={styles.filterHeader}>
+                    <Users size={16} color={colors.textPrimary} />
+                    <Text style={styles.filterTitle}>Pour</Text>
+                    {selectedChild !== "all" && (
+                      <TouchableOpacity
+                        style={styles.clearButton}
+                        onPress={() => setSelectedChild("all")}
+                      >
+                        <X size={14} color={colors.textSecondary} />
+                        <Text style={styles.clearButtonText}>Effacer</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.childrenContainer}
+                  >
+                    <TouchableOpacity
+                      style={[
+                        styles.childChip,
+                        selectedChild === "all" && styles.childChipActive,
+                      ]}
+                      onPress={() => setSelectedChild("all")}
+                    >
+                      <Text
+                        style={[
+                          styles.childChipText,
+                          selectedChild === "all" && styles.childChipTextActive,
+                        ]}
+                      >
+                        Tous
+                      </Text>
+                    </TouchableOpacity>
+                    {children.map((child) => (
+                      <TouchableOpacity
+                        key={child.id}
+                        style={[
+                          styles.childChip,
+                          selectedChild === child.id && {
+                            backgroundColor: child.color + "15",
+                            borderColor: child.color,
+                          },
+                        ]}
+                        onPress={() => setSelectedChild(child.id)}
+                      >
+                        <View
+                          style={[
+                            styles.childDot,
+                            { backgroundColor: child.color },
+                          ]}
+                        />
+                        <Text
+                          style={[
+                            styles.childChipText,
+                            selectedChild === child.id && {
+                              color: child.color,
+                            },
+                          ]}
+                        >
+                          {child.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+
+                {/* Recommandations */}
+                <View style={styles.recommendationsList}>
+                  {children.length === 0 ? (
+                    <View style={styles.emptyRecommendations}>
+                      <Text style={styles.emptyRecommendationsText}>
+                        Ajoutez un enfant pour recevoir des recommandations
+                        personnalisées.
+                      </Text>
                     </View>
-                  );
-                })
-              )}
-            </View>
+                  ) : (
+                    recommendedTutors.map((tutor, index) => {
+                      const child =
+                        selectedChild === "all"
+                          ? children[index % children.length]
+                          : children.find((c) => c.id === selectedChild);
+                      if (!child) return null;
+                      const subject = getPrimarySubject(tutor);
+                      const reason =
+                        selectedChild !== "all"
+                          ? "Recommandé selon son profil et ses besoins"
+                          : "Recommandé parmi les meilleurs tuteurs";
+                      const avatarSubject = getPrimarySubject(tutor);
+
+                      return (
+                        <View key={index} style={styles.recommendationCard}>
+                          <View
+                            style={[
+                              styles.recommendationHeader,
+                              { borderLeftColor: child.color },
+                            ]}
+                          >
+                            <Text style={styles.recommendationFor}>
+                              Pour {child.name}
+                            </Text>
+                            <View
+                              style={[
+                                styles.recommendationSubject,
+                                { backgroundColor: subject.color + "15" },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.recommendationSubjectText,
+                                  { color: subject.color },
+                                ]}
+                              >
+                                {subject.name}
+                              </Text>
+                            </View>
+                          </View>
+
+                          <HapticPressable
+                            style={styles.tutorCard}
+                            onPress={() => {
+                              if (isLoading) return;
+                              if (!hasActiveSubscription) {
+                                setShowSubscriptionModal(true);
+                                return;
+                              }
+                              router.push(`/tutor/${tutor.id}`);
+                            }}
+                            hapticType="light"
+                            scale={0.98}
+                          >
+                            <View style={styles.tutorHeader}>
+                              <View
+                                style={[
+                                  styles.tutorAvatar,
+                                  {
+                                    backgroundColor: avatarSubject.color + "20",
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.tutorAvatarText,
+                                    { color: avatarSubject.color },
+                                  ]}
+                                >
+                                  {tutor.name.charAt(0)}
+                                </Text>
+                              </View>
+                              <View style={styles.tutorInfo}>
+                                <Text style={styles.tutorName}>
+                                  {tutor.name}
+                                </Text>
+                                <View style={styles.tutorRating}>
+                                  <Star
+                                    size={12}
+                                    color="#F59E0B"
+                                    fill="#F59E0B"
+                                  />
+                                  <Text style={styles.ratingText}>
+                                    {tutor.rating}
+                                  </Text>
+                                </View>
+                              </View>
+                            </View>
+
+                            <Text style={styles.recommendationReason}>
+                              {reason}
+                            </Text>
+
+                            <View style={styles.tutorFooter}>
+                              <Text style={styles.priceValue}>
+                                {tutor.hourlyRate}€/h
+                              </Text>
+                              <Text style={styles.experienceText}>
+                                {tutor.experience}
+                              </Text>
+                            </View>
+                          </HapticPressable>
+                        </View>
+                      );
+                    })
+                  )}
+                </View>
+              </>
+            )}
+
+            {/* Bouton Add source */}
+            <TouchableOpacity
+              style={styles.sourceButton}
+              onPress={() =>
+                showFeedback(
+                  "info",
+                  "Demander un tuteur",
+                  "Cette fonctionnalité sera bientôt disponible. Nous vous informerons dès qu'un tuteur correspondant à vos besoins sera disponible.",
+                )
+              }
+            >
+              <Text style={styles.sourceButtonText}>+ Demander un tuteur</Text>
+            </TouchableOpacity>
           </>
         )}
-
-        {/* Bouton Add source */}
-        <TouchableOpacity
-          style={styles.sourceButton}
-          onPress={() =>
-            Alert.alert(
-              "Demander un tuteur",
-              "Cette fonctionnalité sera bientôt disponible. Nous vous informerons dès qu'un tuteur correspondant à vos besoins sera disponible.",
-              [{ text: "OK" }],
-            )
-          }
-        >
-          <Text style={styles.sourceButtonText}>+ Demander un tuteur</Text>
-        </TouchableOpacity>
       </ScrollView>
 
       <SubscriptionRequiredModal
@@ -667,435 +740,474 @@ export default function TutorsTab() {
         onClose={() => setShowSubscriptionModal(false)}
         onUpgrade={() => {
           setShowSubscriptionModal(false);
-          router.push("/parent/pricing");
+          router.push("/parent/profile/subscription");
         }}
       />
+
+      {feedback && (
+        <FeedbackModal
+          visible={feedback.visible}
+          type={feedback.type}
+          title={feedback.title}
+          message={feedback.message}
+          primaryLabel={feedback.primaryLabel}
+          onPrimaryPress={feedback.onPrimaryPress}
+          onDismiss={closeFeedback}
+        />
+      )}
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: THEME.colors.white,
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: THEME.spacing.xxl,
-    paddingTop: 20,
-    paddingBottom: THEME.spacing.lg,
-  },
-  headerLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 12,
-    color: THEME.colors.primary,
-    letterSpacing: 1.2,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-  headerTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    color: THEME.colors.text,
-  },
-  headerBadge: {
-    backgroundColor: THEME.colors.secondaryLight,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  headerBadgeText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: THEME.colors.primary,
-  },
+    // Header
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: THEME.spacing.xxl,
+      paddingTop: 20,
+      paddingBottom: THEME.spacing.lg,
+    },
+    headerLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      color: colors.primary,
+      letterSpacing: 1.2,
+      fontWeight: "700",
+      marginBottom: 4,
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      color: colors.textPrimary,
+    },
+    headerBadge: {
+      backgroundColor: colors.surfaceSecondary,
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      borderRadius: 20,
+    },
+    headerBadgeText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.primary,
+    },
 
-  scrollContent: {
-    paddingBottom: 100,
-  },
+    scrollContent: {
+      paddingBottom: 100,
+    },
 
-  // Stats Card
-  statsCard: {
-    backgroundColor: THEME.colors.white,
-    marginHorizontal: THEME.spacing.xxl,
-    marginBottom: 20,
-    padding: 20,
-    borderRadius: THEME.radius.xxl,
-    boxShadow: THEME.shadows.card,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  statsRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-  },
-  statItem: {
-    alignItems: "center",
-  },
-  statValue: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 22,
-    color: THEME.colors.text,
-    marginBottom: 4,
-  },
-  statLabel: {
-    fontSize: 12,
-    color: THEME.colors.subtext,
-  },
-  statDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: THEME.colors.border,
-  },
+    // Stats Card
+    statsCard: {
+      backgroundColor: colors.surface,
+      marginHorizontal: THEME.spacing.xxl,
+      marginBottom: 20,
+      padding: 20,
+      borderRadius: THEME.radius.xxl,
+      boxShadow: THEME.shadows.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    statsRow: {
+      flexDirection: "row",
+      justifyContent: "space-around",
+      alignItems: "center",
+    },
+    statItem: {
+      alignItems: "center",
+    },
+    statValue: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 22,
+      color: colors.textPrimary,
+      marginBottom: 4,
+    },
+    statLabel: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    statDivider: {
+      width: 1,
+      height: 30,
+      backgroundColor: colors.border,
+    },
 
-  // Mode Toggle
-  modeToggleContainer: {
-    paddingHorizontal: THEME.spacing.xxl,
-    marginBottom: 20,
-  },
-  modeToggle: {
-    flexDirection: "row",
-    backgroundColor: THEME.colors.secondaryLight,
-    borderRadius: THEME.radius.lg,
-    padding: 4,
-  },
-  modeButton: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 10,
-    borderRadius: THEME.radius.md,
-    gap: 6,
-  },
-  modeButtonActive: {
-    backgroundColor: THEME.colors.primary,
-  },
-  modeButtonText: {
-    fontSize: 14,
-    color: THEME.colors.subtext,
-    fontWeight: "600",
-  },
-  modeButtonTextActive: {
-    color: THEME.colors.white,
-  },
+    // Mode Toggle
+    modeToggleContainer: {
+      paddingHorizontal: THEME.spacing.xxl,
+      marginBottom: 20,
+    },
+    modeToggle: {
+      flexDirection: "row",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: THEME.radius.lg,
+      padding: 4,
+    },
+    modeButton: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 10,
+      borderRadius: THEME.radius.md,
+      gap: 6,
+    },
+    modeButtonActive: {
+      backgroundColor: colors.primary,
+    },
+    modeButtonText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    modeButtonTextActive: {
+      color: colors.textOnPrimary,
+    },
 
-  // Filters
-  filtersSection: {
-    paddingHorizontal: THEME.spacing.xxl,
-    marginBottom: 20,
-  },
-  filterHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: THEME.spacing.sm,
-    marginBottom: THEME.spacing.md,
-  },
-  filterTitle: {
-    fontSize: 14,
-    color: THEME.colors.text,
-    fontWeight: "600",
-  },
-  subjectsContainer: {
-    gap: 10,
-  },
-  subjectChip: {
-    paddingHorizontal: THEME.spacing.lg,
-    paddingVertical: THEME.spacing.sm,
-    backgroundColor: THEME.colors.secondaryLight,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  subjectChipActive: {
-    backgroundColor: THEME.colors.primary,
-    borderColor: THEME.colors.primary,
-  },
-  subjectChipText: {
-    fontSize: 14,
-    color: THEME.colors.subtext,
-  },
-  subjectChipTextActive: {
-    color: THEME.colors.white,
-  },
+    // Filters
+    filtersSection: {
+      paddingHorizontal: THEME.spacing.xxl,
+      marginBottom: 20,
+    },
+    filterHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: THEME.spacing.sm,
+      marginBottom: THEME.spacing.md,
+    },
+    filterTitle: {
+      fontSize: 14,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    subjectsContainer: {
+      gap: 10,
+    },
+    subjectChip: {
+      paddingHorizontal: THEME.spacing.lg,
+      paddingVertical: THEME.spacing.sm,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 30,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    subjectChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    subjectChipText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    subjectChipTextActive: {
+      color: colors.textOnPrimary,
+    },
 
-  // Sort
-  sortSection: {
-    paddingHorizontal: THEME.spacing.xxl,
-    marginBottom: 20,
-  },
-  sortHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: THEME.spacing.sm,
-    marginBottom: THEME.spacing.md,
-  },
-  sortTitle: {
-    fontSize: 14,
-    color: THEME.colors.text,
-    fontWeight: "600",
-  },
-  sortButtons: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  sortButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: THEME.spacing.sm,
-    backgroundColor: THEME.colors.secondaryLight,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    gap: 6,
-  },
-  sortButtonActive: {
-    backgroundColor: THEME.colors.primary,
-    borderColor: THEME.colors.primary,
-  },
-  sortButtonText: {
-    fontSize: 13,
-    color: THEME.colors.subtext,
-  },
-  sortButtonTextActive: {
-    color: THEME.colors.white,
-  },
+    // Sort
+    sortSection: {
+      paddingHorizontal: THEME.spacing.xxl,
+      marginBottom: 20,
+    },
+    sortHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: THEME.spacing.sm,
+      marginBottom: THEME.spacing.md,
+    },
+    sortTitle: {
+      fontSize: 14,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    sortButtons: {
+      flexDirection: "row",
+      gap: 10,
+    },
+    sortButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 14,
+      paddingVertical: THEME.spacing.sm,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 30,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 6,
+    },
+    sortButtonActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    sortButtonText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    sortButtonTextActive: {
+      color: colors.textOnPrimary,
+    },
 
-  // Tutors List
-  tutorsList: {
-    paddingHorizontal: THEME.spacing.xxl,
-  },
-  tutorsCount: {
-    fontSize: 14,
-    color: THEME.colors.subtext,
-    marginBottom: THEME.spacing.md,
-  },
-  tutorCard: {
-    backgroundColor: THEME.colors.secondaryLight,
-    borderRadius: THEME.radius.xl,
-    padding: THEME.spacing.lg,
-    marginBottom: THEME.spacing.md,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  tutorHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: THEME.spacing.md,
-  },
-  tutorAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: THEME.radius.lg,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: THEME.spacing.md,
-  },
-  tutorAvatarText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    fontWeight: "600",
-  },
-  tutorInfo: {
-    flex: 1,
-  },
-  tutorName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: THEME.colors.text,
-    marginBottom: 4,
-  },
-  tutorRating: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  ratingText: {
-    fontSize: 13,
-    color: THEME.colors.accent,
-    fontWeight: "600",
-  },
-  reviewsText: {
-    fontSize: 12,
-    color: THEME.colors.subtext,
-  },
-  tutorSubjects: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: THEME.spacing.sm,
-    marginBottom: 10,
-  },
-  subjectBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: THEME.radius.sm,
-  },
-  subjectBadgeText: {
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  tutorBio: {
-    fontSize: 13,
-    color: THEME.colors.subtext,
-    marginBottom: THEME.spacing.md,
-    lineHeight: 18,
-  },
-  tutorFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: THEME.colors.secondaryLight,
-    borderRadius: THEME.radius.md,
-    padding: THEME.spacing.md,
-    gap: THEME.spacing.md,
-  },
-  priceContainer: {
-    flex: 1,
-    alignItems: "center",
-  },
-  priceLabel: {
-    fontSize: 10,
-    color: THEME.colors.secondaryText,
-    marginBottom: 4,
-    textTransform: "uppercase",
-  },
-  priceValue: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: THEME.colors.success,
-  },
-  priceDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: THEME.colors.border,
-  },
-  experienceText: {
-    fontSize: 13,
-    color: THEME.colors.subtext,
-    fontWeight: "500",
-  },
+    // Tutors List
+    tutorsList: {
+      paddingHorizontal: THEME.spacing.xxl,
+    },
+    tutorsCount: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginBottom: THEME.spacing.md,
+    },
+    tutorCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: THEME.radius.xl,
+      padding: THEME.spacing.lg,
+      marginBottom: THEME.spacing.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    tutorHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: THEME.spacing.md,
+    },
+    tutorAvatar: {
+      width: 48,
+      height: 48,
+      borderRadius: THEME.radius.lg,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: THEME.spacing.md,
+    },
+    tutorAvatarText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      fontWeight: "600",
+    },
+    tutorInfo: {
+      flex: 1,
+    },
+    tutorName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textPrimary,
+      marginBottom: 4,
+    },
+    tutorRating: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    ratingText: {
+      fontSize: 13,
+      color: colors.warning,
+      fontWeight: "600",
+    },
+    reviewsText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    tutorSubjects: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: THEME.spacing.sm,
+      marginBottom: 10,
+    },
+    subjectBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: THEME.radius.sm,
+    },
+    subjectBadgeText: {
+      fontSize: 11,
+      fontWeight: "600",
+    },
+    tutorBio: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginBottom: THEME.spacing.md,
+      lineHeight: 18,
+    },
+    tutorFooter: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: THEME.radius.md,
+      padding: THEME.spacing.md,
+      gap: THEME.spacing.md,
+    },
+    priceContainer: {
+      flex: 1,
+      alignItems: "center",
+    },
+    priceLabel: {
+      fontSize: 10,
+      color: colors.textMuted,
+      marginBottom: 4,
+      textTransform: "uppercase",
+    },
+    priceValue: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.success,
+    },
+    priceDivider: {
+      width: 1,
+      height: 30,
+      backgroundColor: colors.border,
+    },
+    experienceText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      fontWeight: "500",
+    },
 
-  // Child Filter
-  childFilterSection: {
-    paddingHorizontal: THEME.spacing.xxl,
-    marginBottom: 20,
-  },
-  clearButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginLeft: "auto",
-    gap: 4,
-  },
-  clearButtonText: {
-    fontSize: 12,
-    color: THEME.colors.subtext,
-  },
-  childrenContainer: {
-    gap: 10,
-    marginTop: THEME.spacing.sm,
-  },
-  childChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: THEME.spacing.lg,
-    paddingVertical: THEME.spacing.sm,
-    backgroundColor: THEME.colors.secondaryLight,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    gap: 6,
-  },
-  childChipActive: {
-    backgroundColor: THEME.colors.primary,
-    borderColor: THEME.colors.primary,
-  },
-  childDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  childChipText: {
-    fontSize: 14,
-    color: THEME.colors.subtext,
-  },
-  childChipTextActive: {
-    color: THEME.colors.white,
-  },
+    // Child Filter
+    childFilterSection: {
+      paddingHorizontal: THEME.spacing.xxl,
+      marginBottom: 20,
+    },
+    clearButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginLeft: "auto",
+      gap: 4,
+    },
+    clearButtonText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    childrenContainer: {
+      gap: 10,
+      marginTop: THEME.spacing.sm,
+    },
+    childChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: THEME.spacing.lg,
+      paddingVertical: THEME.spacing.sm,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 30,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 6,
+    },
+    childChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    childDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    childChipText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    childChipTextActive: {
+      color: colors.textOnPrimary,
+    },
 
-  // Recommendations
-  recommendationsList: {
-    paddingHorizontal: THEME.spacing.xxl,
-  },
-  emptyRecommendations: {
-    backgroundColor: THEME.colors.secondaryLight,
-    borderRadius: THEME.radius.lg,
-    padding: THEME.spacing.lg,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  emptyRecommendationsText: {
-    fontSize: 13,
-    color: THEME.colors.subtext,
-    lineHeight: 18,
-  },
-  recommendationCard: {
-    marginBottom: THEME.spacing.lg,
-  },
-  recommendationHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: THEME.spacing.lg,
-    paddingVertical: 10,
-    backgroundColor: THEME.colors.secondaryLight,
-    borderTopLeftRadius: THEME.radius.lg,
-    borderTopRightRadius: THEME.radius.lg,
-    borderLeftWidth: 4,
-    borderColor: THEME.colors.primary,
-  },
-  recommendationFor: {
-    fontSize: 13,
-    color: THEME.colors.text,
-    fontWeight: "600",
-  },
-  recommendationSubject: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: THEME.radius.sm,
-  },
-  recommendationSubjectText: {
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  recommendationReason: {
-    fontSize: 13,
-    color: THEME.colors.subtext,
-    fontStyle: "italic",
-    marginBottom: THEME.spacing.md,
-    lineHeight: 18,
-  },
+    // Recommendations
+    recommendationsList: {
+      paddingHorizontal: THEME.spacing.xxl,
+    },
+    emptyRecommendations: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: THEME.radius.lg,
+      padding: THEME.spacing.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    emptyRecommendationsText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 18,
+    },
+    recommendationCard: {
+      marginBottom: THEME.spacing.lg,
+    },
+    recommendationHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: THEME.spacing.lg,
+      paddingVertical: 10,
+      backgroundColor: colors.surfaceSecondary,
+      borderTopLeftRadius: THEME.radius.lg,
+      borderTopRightRadius: THEME.radius.lg,
+      borderLeftWidth: 4,
+      borderColor: colors.primary,
+    },
+    recommendationFor: {
+      fontSize: 13,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    recommendationSubject: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: THEME.radius.sm,
+    },
+    recommendationSubjectText: {
+      fontSize: 11,
+      fontWeight: "600",
+    },
+    recommendationReason: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      fontStyle: "italic",
+      marginBottom: THEME.spacing.md,
+      lineHeight: 18,
+    },
 
-  // Source Button
-  sourceButton: {
-    backgroundColor: THEME.colors.secondaryLight,
-    marginHorizontal: THEME.spacing.xxl,
-    marginTop: THEME.spacing.sm,
-    marginBottom: THEME.spacing.xxl,
-    paddingVertical: THEME.spacing.md,
-    borderRadius: 30,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: THEME.colors.secondaryBorder,
-  },
-  sourceButtonText: {
-    fontSize: 15,
-    color: THEME.colors.subtext,
-    fontWeight: "600",
-  },
-});
+    // Source Button
+    sourceButton: {
+      backgroundColor: colors.surfaceSecondary,
+      marginHorizontal: THEME.spacing.xxl,
+      marginTop: THEME.spacing.sm,
+      marginBottom: THEME.spacing.xxl,
+      paddingVertical: THEME.spacing.md,
+      borderRadius: 30,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    sourceButtonText: {
+      fontSize: 15,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+
+    // Loading / Error states
+    centeredState: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 60,
+      paddingHorizontal: THEME.spacing.xxl,
+    },
+    centeredStateText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginTop: THEME.spacing.md,
+      textAlign: "center",
+    },
+    retryButton: {
+      marginTop: THEME.spacing.lg,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 24,
+      paddingVertical: 10,
+      borderRadius: 30,
+    },
+    retryButtonText: {
+      fontSize: 14,
+      color: colors.textOnPrimary,
+      fontWeight: "600",
+    },
+  });

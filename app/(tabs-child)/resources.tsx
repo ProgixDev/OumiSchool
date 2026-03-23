@@ -27,6 +27,8 @@ import {
 } from "lucide-react-native";
 
 import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 import { useAppSelector } from "@/store/hooks";
 import { AnimatedSection, HapticPressable } from "@/components/ui";
 import {
@@ -80,6 +82,8 @@ function getTypeMeta(type: string) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function ChildResourcesScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   useAppSelector((state) => state.auth.user);
   const { data: allResources = [], isLoading, refetch } = useResources();
   const trackDownload = useTrackResourceDownload();
@@ -187,7 +191,7 @@ export default function ChildResourcesScreen() {
       >
         <BookMarked
           size={14}
-          color={!selectedSubject ? "#FFFFFF" : "#6366F1"}
+          color={!selectedSubject ? "#FFFFFF" : colors.accent}
         />
         <Text
           style={[styles.chipText, !selectedSubject && styles.chipTextActive]}
@@ -275,7 +279,7 @@ export default function ChildResourcesScreen() {
           {/* Footer */}
           <View style={styles.cardFooter}>
             <View style={styles.cardStat}>
-              <Download size={14} color="#94A3B8" />
+              <Download size={14} color={colors.textMuted} />
               <Text style={styles.cardStatText}>{resource.downloads ?? 0}</Text>
             </View>
 
@@ -334,7 +338,7 @@ export default function ChildResourcesScreen() {
               onPress={() => setViewerResource(null)}
               style={styles.modalBackBtn}
             >
-              <ArrowLeft size={20} color="#1E293B" />
+              <ArrowLeft size={20} color={colors.textPrimary} />
             </HapticPressable>
             <Text style={styles.modalHeaderTitle} numberOfLines={1}>
               Détails
@@ -370,7 +374,7 @@ export default function ChildResourcesScreen() {
               {/* Stats row */}
               <View style={styles.modalStatsRow}>
                 <View style={styles.modalStatItem}>
-                  <Download size={16} color="#6366F1" />
+                  <Download size={16} color={colors.accent} />
                   <Text style={styles.modalStatValue}>
                     {viewerResource.downloads ?? 0}
                   </Text>
@@ -378,7 +382,7 @@ export default function ChildResourcesScreen() {
                 </View>
                 <View style={styles.modalStatDivider} />
                 <View style={styles.modalStatItem}>
-                  <BookOpen size={16} color="#6366F1" />
+                  <BookOpen size={16} color={colors.accent} />
                   <Text style={styles.modalStatValue}>
                     {viewerResource.views ?? 0}
                   </Text>
@@ -386,7 +390,7 @@ export default function ChildResourcesScreen() {
                 </View>
                 <View style={styles.modalStatDivider} />
                 <View style={styles.modalStatItem}>
-                  <Star size={16} color="#6366F1" />
+                  <Star size={16} color={colors.accent} />
                   <Text style={styles.modalStatValue}>{meta.label}</Text>
                   <Text style={styles.modalStatLabel}>type</Text>
                 </View>
@@ -454,7 +458,7 @@ export default function ChildResourcesScreen() {
       <View style={styles.header}>
         <View>
           <View style={styles.headerLabelRow}>
-            <Sparkles size={13} color="#6366F1" />
+            <Sparkles size={13} color={colors.accent} />
             <Text style={styles.headerLabel}>OUMI{"'"}SCHOOL</Text>
           </View>
           <Text style={styles.title}>Ma Bibliothèque</Text>
@@ -465,7 +469,7 @@ export default function ChildResourcesScreen() {
             onPress={() => refetch()}
             style={styles.iconBtn}
           >
-            <BookMarked size={20} color="#6366F1" />
+            <BookMarked size={20} color={colors.accent} />
           </HapticPressable>
         </View>
       </View>
@@ -473,11 +477,11 @@ export default function ChildResourcesScreen() {
       {/* Search Bar */}
       <View style={styles.searchWrapper}>
         <View style={styles.searchBar}>
-          <Search size={18} color="#94A3B8" />
+          <Search size={18} color={colors.textMuted} />
           <TextInput
             style={styles.searchInput}
             placeholder="Chercher une ressource…"
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
             autoCapitalize="none"
@@ -489,7 +493,7 @@ export default function ChildResourcesScreen() {
               onPress={() => setSearchQuery("")}
               style={styles.searchClear}
             >
-              <X size={16} color="#94A3B8" />
+              <X size={16} color={colors.textMuted} />
             </HapticPressable>
           )}
         </View>
@@ -497,7 +501,7 @@ export default function ChildResourcesScreen() {
 
       {isLoading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#6366F1" />
+          <ActivityIndicator size="large" color={colors.accent} />
           <Text style={styles.loadingText}>Chargement de ta bibliothèque…</Text>
         </View>
       ) : entitledResources.length === 0 ? (
@@ -515,7 +519,7 @@ export default function ChildResourcesScreen() {
           {/* Subject chips */}
           <View style={styles.filterSection}>
             <View style={styles.filterLabelRow}>
-              <Filter size={14} color="#64748B" />
+              <Filter size={14} color={colors.textSecondary} />
               <Text style={styles.filterLabel}>Matière</Text>
             </View>
             {renderSubjectChips()}
@@ -524,7 +528,7 @@ export default function ChildResourcesScreen() {
           {/* Type filters */}
           <View style={styles.filterSection}>
             <View style={styles.filterLabelRow}>
-              <BookOpen size={14} color="#64748B" />
+              <BookOpen size={14} color={colors.textSecondary} />
               <Text style={styles.filterLabel}>Type</Text>
             </View>
             {renderTypeFilters()}
@@ -584,482 +588,483 @@ export default function ChildResourcesScreen() {
 
 // ─── Styles ────────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
-  // Container
-  container: {
-    flex: 1,
-    backgroundColor: "#F8FAFC",
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    // Container
+    container: {
+      flex: 1,
+      backgroundColor: colors.surfaceSecondary,
+    },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 24,
-    paddingTop: 60,
-    paddingBottom: 20,
-  },
-  headerLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  headerLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 11,
-    color: "#6366F1",
-    letterSpacing: 1.5,
-    fontWeight: "800",
-  },
-  title: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    color: "#1E293B",
-    marginTop: 4,
-  },
-  headerActions: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  iconBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: "white",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
+    // Header
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 24,
+      paddingTop: 60,
+      paddingBottom: 20,
+    },
+    headerLabelRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    headerLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 11,
+      color: colors.accent,
+      letterSpacing: 1.5,
+      fontWeight: "800",
+    },
+    title: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      color: colors.textPrimary,
+      marginTop: 4,
+    },
+    headerActions: {
+      flexDirection: "row",
+      gap: 10,
+    },
+    iconBtn: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
 
-  // Search
-  searchWrapper: {
-    paddingHorizontal: 24,
-    marginBottom: 8,
-  },
-  searchBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    gap: 10,
-  },
-  searchInput: {
-    flex: 1,
-    fontFamily: FONTS.primary,
-    fontSize: 15,
-    color: "#1E293B",
-    padding: 0,
-  },
-  searchClear: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#F1F5F9",
-    justifyContent: "center",
-    alignItems: "center",
-  },
+    // Search
+    searchWrapper: {
+      paddingHorizontal: 24,
+      marginBottom: 8,
+    },
+    searchBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 10,
+    },
+    searchInput: {
+      flex: 1,
+      fontFamily: FONTS.primary,
+      fontSize: 15,
+      color: colors.textPrimary,
+      padding: 0,
+    },
+    searchClear: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: colors.surfaceTertiary,
+      justifyContent: "center",
+      alignItems: "center",
+    },
 
-  // Loading
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 16,
-  },
-  loadingText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 14,
-    color: "#94A3B8",
-  },
+    // Loading
+    loadingContainer: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      gap: 16,
+    },
+    loadingText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      color: colors.textMuted,
+    },
 
-  // Scroll content
-  scrollContent: {
-    paddingTop: 8,
-  },
+    // Scroll content
+    scrollContent: {
+      paddingTop: 8,
+    },
 
-  // Filter sections
-  filterSection: {
-    marginBottom: 12,
-  },
-  filterLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 24,
-    marginBottom: 10,
-  },
-  filterLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 12,
-    color: "#64748B",
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.8,
-  },
+    // Filter sections
+    filterSection: {
+      marginBottom: 12,
+    },
+    filterLabelRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 24,
+      marginBottom: 10,
+    },
+    filterLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: "700",
+      textTransform: "uppercase",
+      letterSpacing: 0.8,
+    },
 
-  // Subject chips
-  chipsContainer: {
-    paddingHorizontal: 24,
-    gap: 8,
-    flexDirection: "row",
-  },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  chipActive: {
-    backgroundColor: "#6366F1",
-    borderColor: "#6366F1",
-  },
-  chipText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 13,
-    color: "#475569",
-    fontWeight: "600",
-  },
-  chipTextActive: {
-    color: "#FFFFFF",
-  },
+    // Subject chips
+    chipsContainer: {
+      paddingHorizontal: 24,
+      gap: 8,
+      flexDirection: "row",
+    },
+    chip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    chipActive: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    chipText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 13,
+      color: "#475569",
+      fontWeight: "600",
+    },
+    chipTextActive: {
+      color: "#FFFFFF",
+    },
 
-  // Type filters
-  typeFiltersContainer: {
-    paddingHorizontal: 24,
-    gap: 8,
-    flexDirection: "row",
-  },
-  typeChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  typeChipActive: {
-    backgroundColor: "#1E293B",
-    borderColor: "#1E293B",
-  },
-  typeChipText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 13,
-    color: "#64748B",
-    fontWeight: "600",
-  },
-  typeChipTextActive: {
-    color: "#FFFFFF",
-  },
+    // Type filters
+    typeFiltersContainer: {
+      paddingHorizontal: 24,
+      gap: 8,
+      flexDirection: "row",
+    },
+    typeChip: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    typeChipActive: {
+      backgroundColor: colors.textPrimary,
+      borderColor: colors.textPrimary,
+    },
+    typeChipText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 13,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    typeChipTextActive: {
+      color: "#FFFFFF",
+    },
 
-  // Results
-  resultsRow: {
-    paddingHorizontal: 24,
-    marginTop: 8,
-    marginBottom: 16,
-  },
-  resultsText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 13,
-    color: "#94A3B8",
-    fontWeight: "600",
-  },
+    // Results
+    resultsRow: {
+      paddingHorizontal: 24,
+      marginTop: 8,
+      marginBottom: 16,
+    },
+    resultsText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 13,
+      color: colors.textMuted,
+      fontWeight: "600",
+    },
 
-  // Cards grid
-  cardsGrid: {
-    paddingHorizontal: 24,
-    gap: 16,
-  },
+    // Cards grid
+    cardsGrid: {
+      paddingHorizontal: 24,
+      gap: 16,
+    },
 
-  // Resource card
-  card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    padding: 20,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-  },
-  typeBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    marginBottom: 14,
-  },
-  typeBadgeText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  cardSubject: {
-    fontFamily: FONTS.secondary,
-    fontSize: 12,
-    color: "#6366F1",
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.8,
-    marginBottom: 4,
-  },
-  cardTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "#1E293B",
-    marginBottom: 14,
-    lineHeight: 24,
-  },
-  cardFooter: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  cardStat: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  cardStatText: {
-    fontFamily: FONTS.primary,
-    fontSize: 13,
-    color: "#94A3B8",
-    fontWeight: "500",
-  },
-  openButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+    // Resource card
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 20,
+      elevation: 2,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 8,
+    },
+    typeBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 12,
+      marginBottom: 14,
+    },
+    typeBadgeText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      fontWeight: "700",
+    },
+    cardSubject: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      color: colors.accent,
+      fontWeight: "700",
+      textTransform: "uppercase",
+      letterSpacing: 0.8,
+      marginBottom: 4,
+    },
+    cardTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+      marginBottom: 14,
+      lineHeight: 24,
+    },
+    cardFooter: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    cardStat: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    cardStatText: {
+      fontFamily: FONTS.primary,
+      fontSize: 13,
+      color: colors.textMuted,
+      fontWeight: "500",
+    },
+    openButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 12,
+      justifyContent: "center",
+      alignItems: "center",
+    },
 
-  // Empty state
-  emptyContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 48,
-    paddingVertical: 80,
-  },
-  emptyIconWrapper: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: "#EEF2FF",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 24,
-  },
-  emptyTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: "#1E293B",
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  emptySubtitle: {
-    fontFamily: FONTS.primary,
-    fontSize: 15,
-    color: "#94A3B8",
-    textAlign: "center",
-    lineHeight: 22,
-  },
+    // Empty state
+    emptyContainer: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 48,
+      paddingVertical: 80,
+    },
+    emptyIconWrapper: {
+      width: 100,
+      height: 100,
+      borderRadius: 50,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 24,
+    },
+    emptyTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textPrimary,
+      textAlign: "center",
+      marginBottom: 8,
+    },
+    emptySubtitle: {
+      fontFamily: FONTS.primary,
+      fontSize: 15,
+      color: colors.textMuted,
+      textAlign: "center",
+      lineHeight: 22,
+    },
 
-  // ─── Modal ──────────────────────────────────────────────────────────
+    // ─── Modal ──────────────────────────────────────────────────────────
 
-  modalContainer: {
-    flex: 1,
-    backgroundColor: "#F8FAFC",
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 12,
-    backgroundColor: "#FFFFFF",
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  modalBackBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  modalHeaderTitle: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    color: "#1E293B",
-    fontWeight: "700",
-    flex: 1,
-    textAlign: "center",
-  },
-  modalBody: {
-    paddingBottom: 32,
-  },
+    modalContainer: {
+      flex: 1,
+      backgroundColor: colors.surfaceSecondary,
+    },
+    modalHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 20,
+      paddingTop: 16,
+      paddingBottom: 12,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    modalBackBtn: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    modalHeaderTitle: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      color: colors.textPrimary,
+      fontWeight: "700",
+      flex: 1,
+      textAlign: "center",
+    },
+    modalBody: {
+      paddingBottom: 32,
+    },
 
-  // Modal hero
-  modalHero: {
-    height: 200,
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 16,
-  },
-  modalTypePill: {
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  modalTypePillText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 13,
-    color: "#FFFFFF",
-    fontWeight: "700",
-  },
+    // Modal hero
+    modalHero: {
+      height: 200,
+      justifyContent: "center",
+      alignItems: "center",
+      gap: 16,
+    },
+    modalTypePill: {
+      paddingHorizontal: 16,
+      paddingVertical: 6,
+      borderRadius: 20,
+    },
+    modalTypePillText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 13,
+      color: "#FFFFFF",
+      fontWeight: "700",
+    },
 
-  // Modal info
-  modalInfo: {
-    paddingHorizontal: 24,
-    paddingTop: 24,
-  },
-  modalSubject: {
-    fontFamily: FONTS.secondary,
-    fontSize: 12,
-    color: "#6366F1",
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: 6,
-  },
-  modalTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    color: "#1E293B",
-    marginBottom: 12,
-    lineHeight: 32,
-  },
-  modalDescription: {
-    fontFamily: FONTS.primary,
-    fontSize: 15,
-    color: "#64748B",
-    lineHeight: 24,
-    marginBottom: 20,
-  },
+    // Modal info
+    modalInfo: {
+      paddingHorizontal: 24,
+      paddingTop: 24,
+    },
+    modalSubject: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      color: colors.accent,
+      fontWeight: "700",
+      textTransform: "uppercase",
+      letterSpacing: 1,
+      marginBottom: 6,
+    },
+    modalTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      color: colors.textPrimary,
+      marginBottom: 12,
+      lineHeight: 32,
+    },
+    modalDescription: {
+      fontFamily: FONTS.primary,
+      fontSize: 15,
+      color: colors.textSecondary,
+      lineHeight: 24,
+      marginBottom: 20,
+    },
 
-  // Modal stats
-  modalStatsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 20,
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  modalStatItem: {
-    flex: 1,
-    alignItems: "center",
-    gap: 4,
-  },
-  modalStatValue: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "#1E293B",
-  },
-  modalStatLabel: {
-    fontFamily: FONTS.primary,
-    fontSize: 12,
-    color: "#94A3B8",
-  },
-  modalStatDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: "#E2E8F0",
-  },
+    // Modal stats
+    modalStatsRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      padding: 20,
+      marginTop: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    modalStatItem: {
+      flex: 1,
+      alignItems: "center",
+      gap: 4,
+    },
+    modalStatValue: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+    },
+    modalStatLabel: {
+      fontFamily: FONTS.primary,
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    modalStatDivider: {
+      width: 1,
+      height: 36,
+      backgroundColor: colors.border,
+    },
 
-  // Uploader
-  uploaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginHorizontal: 24,
-    marginTop: 20,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  uploaderAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#EEF2FF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  uploaderAvatarText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: "#6366F1",
-  },
-  uploaderLabel: {
-    fontFamily: FONTS.primary,
-    fontSize: 12,
-    color: "#94A3B8",
-    marginBottom: 2,
-  },
-  uploaderName: {
-    fontFamily: FONTS.secondary,
-    fontSize: 14,
-    color: "#1E293B",
-    fontWeight: "600",
-  },
+    // Uploader
+    uploaderRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      marginHorizontal: 24,
+      marginTop: 20,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    uploaderAvatar: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    uploaderAvatarText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.accent,
+    },
+    uploaderLabel: {
+      fontFamily: FONTS.primary,
+      fontSize: 12,
+      color: colors.textMuted,
+      marginBottom: 2,
+    },
+    uploaderName: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
 
-  // Modal footer
-  modalFooter: {
-    paddingHorizontal: 24,
-    paddingVertical: 16,
-    paddingBottom: 36,
-    backgroundColor: "#FFFFFF",
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-  },
-  openResourceBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    paddingVertical: 16,
-    borderRadius: 20,
-  },
-  openResourceBtnText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 17,
-    color: "#FFFFFF",
-    fontWeight: "500",
-  },
-});
+    // Modal footer
+    modalFooter: {
+      paddingHorizontal: 24,
+      paddingVertical: 16,
+      paddingBottom: 36,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceTertiary,
+    },
+    openResourceBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 10,
+      paddingVertical: 16,
+      borderRadius: 20,
+    },
+    openResourceBtnText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 17,
+      color: "#FFFFFF",
+      fontWeight: "500",
+    },
+  });

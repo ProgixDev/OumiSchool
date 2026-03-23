@@ -19,3 +19,7 @@ export { FeatureCard } from "./FeatureCard";
 export { HapticPressable, HapticButton } from "./haptic-pressable";
 export { AnimatedProgress, ProgressWithLabel } from "./animated-progress";
 export { AnimatedCard, PressableRow } from "./animated-card";
+export { FeedbackModal } from "./FeedbackModal";
+export { BottomSheet } from "./BottomSheet";
+export type { BottomSheetProps } from "./BottomSheet";
+export type { FeedbackModalProps, FeedbackType } from "./FeedbackModal";

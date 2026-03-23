@@ -30,6 +30,8 @@ import {
 } from "lucide-react-native";
 
 import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 import { useTutorAvailability, useTutorDetail } from "@/hooks/api/tutors";
 import {
   useChildren,
@@ -139,6 +141,8 @@ const daysOfWeek = [
 
 export default function TutorProfileScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const tutorId = Array.isArray(params.id) ? params.id[0] : params.id;
   const { data: tutorData } = useTutorDetail(tutorId ?? "");
@@ -775,49 +779,50 @@ export default function TutorProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 12,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      paddingBottom: 12,
+    },
+    backButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
   },
   favoriteButton: {
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
   },
   scrollContent: {
     paddingBottom: 100,
   },
   profileCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     marginHorizontal: 16,
     borderRadius: 24,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
   },
   profileHeader: {
     flexDirection: "row",
@@ -836,7 +841,7 @@ const styles = StyleSheet.create({
   tutorName: {
     fontFamily: FONTS.fredoka,
     fontSize: 20,
-    color: "#1E293B",
+    color: colors.textPrimary,
     marginBottom: 4,
   },
   ratingRow: {
@@ -848,11 +853,11 @@ const styles = StyleSheet.create({
   ratingText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   reviewCount: {
     fontSize: 12,
-    color: "#64748B",
+    color: colors.textSecondary,
   },
   locationRow: {
     flexDirection: "row",
@@ -861,14 +866,14 @@ const styles = StyleSheet.create({
   },
   locationText: {
     fontSize: 12,
-    color: "#64748B",
+    color: colors.textSecondary,
   },
   statsRow: {
     flexDirection: "row",
     justifyContent: "space-around",
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: colors.surfaceTertiary,
   },
   statItem: {
     alignItems: "center",
@@ -877,12 +882,12 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   statDivider: {
     width: 1,
     height: "100%",
-    backgroundColor: "#F1F5F9",
+    backgroundColor: colors.surfaceTertiary,
   },
   section: {
     paddingHorizontal: 16,
@@ -891,12 +896,12 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: FONTS.fredoka,
     fontSize: 16,
-    color: "#1E293B",
+    color: colors.textPrimary,
     marginBottom: 10,
   },
   bioText: {
     fontSize: 14,
-    color: "#64748B",
+    color: colors.textSecondary,
     lineHeight: 20,
   },
   chipContainer: {
@@ -908,16 +913,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 30,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
   },
   chipText: {
     fontSize: 12,
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   subjectsContainer: {
     gap: 8,
@@ -925,19 +930,19 @@ const styles = StyleSheet.create({
   subjectCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 16,
     padding: 12,
     borderLeftWidth: 4,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
     gap: 10,
   },
   subjectName: {
     flex: 1,
     fontSize: 14,
     fontWeight: "600",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   subjectBadge: {
     paddingHorizontal: 8,
@@ -949,10 +954,10 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   curriculumCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
     marginBottom: 8,
   },
   curriculumHeader: {
@@ -975,12 +980,12 @@ const styles = StyleSheet.create({
   curriculumTitle: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#1E293B",
+    color: colors.textPrimary,
     marginBottom: 2,
   },
   curriculumMeta: {
     fontSize: 11,
-    color: "#64748B",
+    color: colors.textSecondary,
   },
   curriculumExpanded: {
     padding: 14,
@@ -988,7 +993,7 @@ const styles = StyleSheet.create({
   },
   curriculumDescription: {
     fontSize: 13,
-    color: "#64748B",
+    color: colors.textSecondary,
     marginBottom: 10,
   },
   lessonItem: {
@@ -1004,18 +1009,18 @@ const styles = StyleSheet.create({
   },
   lessonText: {
     fontSize: 13,
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   methodologyCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
   },
   methodologyQuote: {
     fontSize: 14,
-    color: "#1E293B",
+    color: colors.textPrimary,
     fontStyle: "italic",
     marginBottom: 12,
   },
@@ -1029,15 +1034,15 @@ const styles = StyleSheet.create({
   },
   techniqueText: {
     fontSize: 13,
-    color: "#64748B",
+    color: colors.textSecondary,
   },
   reviewCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 16,
     padding: 14,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
   },
   reviewHeader: {
     flexDirection: "row",
@@ -1051,11 +1056,11 @@ const styles = StyleSheet.create({
   },
   reviewDate: {
     fontSize: 11,
-    color: "#94A3B8",
+    color: colors.textMuted,
   },
   reviewComment: {
     fontSize: 13,
-    color: "#64748B",
+    color: colors.textSecondary,
     marginBottom: 10,
     lineHeight: 18,
   },
@@ -1068,28 +1073,28 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 8,
-    backgroundColor: "#EEF2FF",
+    backgroundColor: colors.accentLight,
     justifyContent: "center",
     alignItems: "center",
   },
   reviewAuthorInitial: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#6366F1",
+    color: colors.accent,
   },
   reviewAuthorName: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   bottomBar: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: colors.surfaceTertiary,
     paddingHorizontal: 16,
     paddingVertical: 12,
     flexDirection: "row",
@@ -1103,16 +1108,16 @@ const styles = StyleSheet.create({
   },
   priceLabel: {
     fontSize: 11,
-    color: "#64748B",
+    color: colors.textSecondary,
   },
   priceValue: {
     fontFamily: FONTS.fredoka,
     fontSize: 22,
-    color: "#6366F1",
+    color: colors.accent,
   },
   priceUnit: {
     fontSize: 12,
-    color: "#64748B",
+    color: colors.textSecondary,
   },
   bottomActions: {
     flexDirection: "row",
@@ -1122,17 +1127,17 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
   },
   bookButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "#6366F1",
+    backgroundColor: colors.accent,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 30,
@@ -1148,7 +1153,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalContent: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingBottom: 30,
@@ -1157,7 +1162,7 @@ const styles = StyleSheet.create({
   modalHandle: {
     width: 40,
     height: 4,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: colors.border,
     borderRadius: 2,
     alignSelf: "center",
     marginTop: 10,
@@ -1170,26 +1175,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: colors.surfaceTertiary,
   },
   modalTitle: {
     fontFamily: FONTS.fredoka,
     fontSize: 20,
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   modalSubtitle: {
     fontSize: 13,
-    color: "#64748B",
+    color: colors.textSecondary,
   },
   modalClose: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
   },
   modalSection: {
     paddingHorizontal: 20,
@@ -1198,23 +1203,23 @@ const styles = StyleSheet.create({
   modalSectionTitle: {
     fontSize: 15,
     fontWeight: "600",
-    color: "#1E293B",
+    color: colors.textPrimary,
     marginBottom: 12,
   },
   childItem: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 16,
     padding: 14,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
   },
   childItemSelected: {
-    backgroundColor: "#EEF2FF",
-    borderColor: "#6366F1",
+    backgroundColor: colors.accentLight,
+    borderColor: colors.accent,
   },
   childInfo: {
     flex: 1,
@@ -1222,25 +1227,25 @@ const styles = StyleSheet.create({
   childName: {
     fontSize: 15,
     fontWeight: "600",
-    color: "#1E293B",
+    color: colors.textPrimary,
     marginBottom: 2,
   },
   childDetails: {
     fontSize: 12,
-    color: "#64748B",
+    color: colors.textSecondary,
   },
   childCheck: {
     width: 24,
     height: 24,
     borderRadius: 6,
     borderWidth: 2,
-    borderColor: "#CBD5E1",
+    borderColor: colors.divider,
     justifyContent: "center",
     alignItems: "center",
   },
   childCheckSelected: {
-    backgroundColor: "#6366F1",
-    borderColor: "#6366F1",
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   modeContainer: {
     flexDirection: "row",
@@ -1248,28 +1253,28 @@ const styles = StyleSheet.create({
   },
   modeCard: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 16,
     padding: 14,
     alignItems: "center",
     gap: 6,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
   },
   modeCardSelected: {
-    backgroundColor: "#6366F1",
+    backgroundColor: colors.accent,
   },
   modeText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   modeTextSelected: {
     color: "white",
   },
   modePrice: {
     fontSize: 13,
-    color: "#64748B",
+    color: colors.textSecondary,
   },
   modePriceSelected: {
     color: "white",
@@ -1282,26 +1287,26 @@ const styles = StyleSheet.create({
   dayChip: {
     paddingHorizontal: 14,
     paddingVertical: 8,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 30,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
   },
   dayChipSelected: {
-    backgroundColor: "#6366F1",
+    backgroundColor: colors.accent,
   },
   dayChipDisabled: {
     opacity: 0.4,
   },
   dayChipText: {
     fontSize: 13,
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   dayChipTextSelected: {
     color: "white",
   },
   dayChipTextDisabled: {
-    color: "#94A3B8",
+    color: colors.textMuted,
   },
   timeSlotsContainer: {
     flexDirection: "row",
@@ -1314,17 +1319,17 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 30,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
   },
   timeSlotSelected: {
-    backgroundColor: "#6366F1",
+    backgroundColor: colors.accent,
   },
   timeSlotText: {
     fontSize: 12,
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   timeSlotTextSelected: {
     color: "white",
@@ -1333,11 +1338,11 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     marginTop: 8,
     marginBottom: 20,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: colors.surfaceTertiary,
   },
   summaryRow: {
     flexDirection: "row",
@@ -1346,42 +1351,42 @@ const styles = StyleSheet.create({
   },
   summaryLabel: {
     fontSize: 13,
-    color: "#64748B",
+    color: colors.textSecondary,
   },
   summaryValue: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   summaryDivider: {
     height: 1,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: colors.surfaceTertiary,
     marginVertical: 10,
   },
   summaryTotalLabel: {
     fontSize: 15,
     fontWeight: "600",
-    color: "#1E293B",
+    color: colors.textPrimary,
   },
   summaryTotalValue: {
     fontFamily: FONTS.fredoka,
     fontSize: 20,
-    color: "#6366F1",
+    color: colors.accent,
   },
   confirmButton: {
     marginHorizontal: 20,
     marginTop: 12,
-    backgroundColor: "#6366F1",
+    backgroundColor: colors.accent,
     borderRadius: 30,
     paddingVertical: 16,
     alignItems: "center",
   },
   confirmButtonDisabled: {
-    backgroundColor: "#CBD5E1",
+    backgroundColor: colors.divider,
   },
   confirmButtonText: {
     fontSize: 16,
     fontWeight: "600",
     color: "white",
   },
-});
+  });

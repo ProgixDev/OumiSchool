@@ -25,6 +25,8 @@ import { FONTS } from "@/config/fonts";
 import { useAcceptSession, useRejectSession } from "@/hooks/api/sessions";
 import { useMySessions } from "@/hooks/api/tutors";
 import { resolveSubjectDisplayName } from "@/utils/sessionDisplay";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 
 interface TutoringRequest {
   id: string;
@@ -127,6 +129,8 @@ function formatDayAndTimeRange(startValue: string, endValue: string) {
 }
 
 export default function TutorRequestsScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [selectedTab, setSelectedTab] = useState<TabType>("pending");
   const { data: mySessionsData = [] } = useMySessions();
   const acceptSession = useAcceptSession();
@@ -427,7 +431,7 @@ export default function TutorRequestsScreen() {
             ))
           ) : (
             <View style={styles.emptyState}>
-              <Inbox size={48} color="#CBD5E1" />
+              <Inbox size={48} color={colors.divider} />
               <Text style={styles.emptyTitle}>Aucune demande</Text>
               <Text style={styles.emptyText}>
                 {selectedTab === "pending" &&
@@ -450,329 +454,330 @@ export default function TutorRequestsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  scrollContent: {
-    paddingBottom: 100,
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    scrollContent: {
+      paddingBottom: 100,
+    },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 16,
-  },
-  headerLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 12,
-    color: "#6366F1",
-    letterSpacing: 1.2,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-  headerTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    color: "#1E293B",
-  },
-  headerBadge: {
-    backgroundColor: "#EF4444",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
-    minWidth: 30,
-    alignItems: "center",
-  },
-  headerBadgeText: {
-    color: "white",
-    fontSize: 14,
-    fontWeight: "700",
-  },
+    // Header
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 24,
+      paddingTop: 20,
+      paddingBottom: 16,
+    },
+    headerLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      color: colors.accent,
+      letterSpacing: 1.2,
+      fontWeight: "700",
+      marginBottom: 4,
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      color: colors.textPrimary,
+    },
+    headerBadge: {
+      backgroundColor: "#EF4444",
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 20,
+      minWidth: 30,
+      alignItems: "center",
+    },
+    headerBadgeText: {
+      color: "white",
+      fontSize: 14,
+      fontWeight: "700",
+    },
 
-  // Stats Card
-  statsCard: {
-    backgroundColor: "#F8FAFC",
-    marginHorizontal: 24,
-    marginBottom: 20,
-    padding: 20,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  statsRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-  },
-  statItem: {
-    alignItems: "center",
-  },
-  statValue: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 28,
-    color: "#1E293B",
-    marginBottom: 4,
-  },
-  statLabel: {
-    fontSize: 13,
-    color: "#64748B",
-  },
-  statDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: "#F1F5F9",
-  },
+    // Stats Card
+    statsCard: {
+      backgroundColor: colors.surfaceSecondary,
+      marginHorizontal: 24,
+      marginBottom: 20,
+      padding: 20,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    statsRow: {
+      flexDirection: "row",
+      justifyContent: "space-around",
+      alignItems: "center",
+    },
+    statItem: {
+      alignItems: "center",
+    },
+    statValue: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 28,
+      color: colors.textPrimary,
+      marginBottom: 4,
+    },
+    statLabel: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    statDivider: {
+      width: 1,
+      height: 40,
+      backgroundColor: colors.surfaceTertiary,
+    },
 
-  // Tabs
-  tabsContainer: {
-    flexDirection: "row",
-    backgroundColor: "#F1F5F9",
-    marginHorizontal: 24,
-    borderRadius: 16,
-    padding: 4,
-    marginBottom: 20,
-  },
-  tab: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  tabActive: {
-    backgroundColor: "#FFFFFF",
-  },
-  tabText: {
-    fontSize: 13,
-    color: "#64748B",
-    fontWeight: "600",
-  },
-  tabTextActive: {
-    color: "#6366F1",
-  },
-  tabBadge: {
-    backgroundColor: "#EF4444",
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  tabBadgeText: {
-    fontSize: 10,
-    color: "white",
-    fontWeight: "700",
-  },
+    // Tabs
+    tabsContainer: {
+      flexDirection: "row",
+      backgroundColor: colors.surfaceTertiary,
+      marginHorizontal: 24,
+      borderRadius: 16,
+      padding: 4,
+      marginBottom: 20,
+    },
+    tab: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 10,
+      borderRadius: 12,
+    },
+    tabActive: {
+      backgroundColor: colors.surface,
+    },
+    tabText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    tabTextActive: {
+      color: colors.accent,
+    },
+    tabBadge: {
+      backgroundColor: "#EF4444",
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 8,
+    },
+    tabBadgeText: {
+      fontSize: 10,
+      color: "white",
+      fontWeight: "700",
+    },
 
-  // Requests List
-  requestsList: {
-    paddingHorizontal: 24,
-    gap: 16,
-  },
-  requestCard: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    padding: 16,
-    borderLeftWidth: 4,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  requestHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  parentAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    marginRight: 12,
-  },
-  parentInfo: {
-    flex: 1,
-  },
-  parentName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  requestTime: {
-    fontSize: 11,
-    color: "#94A3B8",
-  },
-  subjectPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  subjectPillText: {
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  childInfo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 8,
-  },
-  childText: {
-    fontSize: 13,
-    color: "#64748B",
-  },
-  details: {
-    gap: 4,
-    marginBottom: 12,
-  },
-  detailItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  detailText: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  messageBox: {
-    backgroundColor: "#FFFFFF",
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  messageText: {
-    fontSize: 13,
-    color: "#1E293B",
-    fontStyle: "italic",
-  },
-  priceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-    marginBottom: 12,
-  },
-  priceText: {
-    fontSize: 14,
-    color: "#6366F1",
-    fontWeight: "600",
-  },
+    // Requests List
+    requestsList: {
+      paddingHorizontal: 24,
+      gap: 16,
+    },
+    requestCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
+      borderLeftWidth: 4,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    requestHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: 12,
+    },
+    parentAvatar: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      marginRight: 12,
+    },
+    parentInfo: {
+      flex: 1,
+    },
+    parentName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    requestTime: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    subjectPill: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 6,
+    },
+    subjectPillText: {
+      fontSize: 11,
+      fontWeight: "600",
+    },
+    childInfo: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginBottom: 8,
+    },
+    childText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    details: {
+      gap: 4,
+      marginBottom: 12,
+    },
+    detailItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    detailText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    messageBox: {
+      backgroundColor: colors.surface,
+      padding: 12,
+      borderRadius: 12,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    messageText: {
+      fontSize: 13,
+      color: colors.textPrimary,
+      fontStyle: "italic",
+    },
+    priceRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceTertiary,
+      marginBottom: 12,
+    },
+    priceText: {
+      fontSize: 14,
+      color: colors.accent,
+      fontWeight: "600",
+    },
 
-  // Actions
-  actions: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  declineButton: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    backgroundColor: "#FEF2F2",
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#FECACA",
-  },
-  declineText: {
-    fontSize: 13,
-    color: "#EF4444",
-    fontWeight: "600",
-  },
-  acceptButton: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    backgroundColor: "#6366F1",
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  acceptText: {
-    fontSize: 13,
-    color: "white",
-    fontWeight: "600",
-  },
+    // Actions
+    actions: {
+      flexDirection: "row",
+      gap: 10,
+    },
+    declineButton: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      backgroundColor: "#FEF2F2",
+      paddingVertical: 10,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: "#FECACA",
+    },
+    declineText: {
+      fontSize: 13,
+      color: "#EF4444",
+      fontWeight: "600",
+    },
+    acceptButton: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      backgroundColor: colors.accent,
+      paddingVertical: 10,
+      borderRadius: 12,
+    },
+    acceptText: {
+      fontSize: 13,
+      color: "white",
+      fontWeight: "600",
+    },
 
-  // Status
-  statusAccepted: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "#D1FAE5",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    alignSelf: "flex-start",
-  },
-  statusAcceptedText: {
-    fontSize: 12,
-    color: "#10B981",
-    fontWeight: "600",
-  },
-  statusDeclined: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "#FEE2E2",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    alignSelf: "flex-start",
-  },
-  statusDeclinedText: {
-    fontSize: 12,
-    color: "#EF4444",
-    fontWeight: "600",
-  },
+    // Status
+    statusAccepted: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: "#D1FAE5",
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 12,
+      alignSelf: "flex-start",
+    },
+    statusAcceptedText: {
+      fontSize: 12,
+      color: "#10B981",
+      fontWeight: "600",
+    },
+    statusDeclined: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: "#FEE2E2",
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 12,
+      alignSelf: "flex-start",
+    },
+    statusDeclinedText: {
+      fontSize: 12,
+      color: "#EF4444",
+      fontWeight: "600",
+    },
 
-  // Empty State
-  emptyState: {
-    alignItems: "center",
-    padding: 40,
-    backgroundColor: "#F8FAFC",
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  emptyTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "#1E293B",
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    color: "#64748B",
-    textAlign: "center",
-  },
+    // Empty State
+    emptyState: {
+      alignItems: "center",
+      padding: 40,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    emptyTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+      marginTop: 16,
+      marginBottom: 8,
+    },
+    emptyText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
 
-  // Source Button
-  sourceButton: {
-    backgroundColor: "#F1F5F9",
-    marginHorizontal: 24,
-    marginTop: 20,
-    paddingVertical: 14,
-    borderRadius: 30,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  sourceButtonText: {
-    fontSize: 15,
-    color: "#64748B",
-    fontWeight: "600",
-  },
-});
+    // Source Button
+    sourceButton: {
+      backgroundColor: colors.surfaceTertiary,
+      marginHorizontal: 24,
+      marginTop: 20,
+      paddingVertical: 14,
+      borderRadius: 30,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    sourceButtonText: {
+      fontSize: 15,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+  });

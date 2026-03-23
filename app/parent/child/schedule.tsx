@@ -31,6 +31,8 @@ import {
   resolveSubjectDisplayName,
   resolveTutorDisplayName,
 } from "@/utils/sessionDisplay";
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 
 interface Session {
   id: string;
@@ -146,6 +148,7 @@ const getWeekDates = (
 
 export default function ChildScheduleScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
   const params = useLocalSearchParams();
   const childId = params.id as string;
   const { data: sessionsData = [] } = useSessions();
@@ -168,6 +171,8 @@ export default function ChildScheduleScreen() {
       : undefined;
 
   const childColor = child?.color || "#6366F1";
+
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const liveSessions: Session[] = useMemo(
     () =>
@@ -329,7 +334,7 @@ export default function ChildScheduleScreen() {
           style={styles.backButton}
           onPress={() => router.back()}
         >
-          <ChevronLeft size={22} color="#1E293B" />
+          <ChevronLeft size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>Planning</Text>
@@ -394,13 +399,13 @@ export default function ChildScheduleScreen() {
         <View style={styles.summaryCard}>
           <View style={styles.summaryRow}>
             <View style={styles.summaryItem}>
-              <Users size={16} color="#64748B" />
+              <Users size={16} color={colors.textSecondary} />
               <Text style={styles.summaryValue}>{totalSessions}</Text>
               <Text style={styles.summaryLabel}>Sessions</Text>
             </View>
             <View style={styles.summaryDivider} />
             <View style={styles.summaryItem}>
-              <Clock size={16} color="#64748B" />
+              <Clock size={16} color={colors.textSecondary} />
               <Text style={styles.summaryValue}>{totalTutors}</Text>
               <Text style={styles.summaryLabel}>Tuteurs</Text>
             </View>
@@ -564,11 +569,11 @@ export default function ChildScheduleScreen() {
           <Text style={styles.legendTitle}>Légende</Text>
           <View style={styles.legendItems}>
             <View style={styles.legendItem}>
-              <Video size={14} color="#6366F1" />
+              <Video size={14} color={colors.accent} />
               <Text style={styles.legendText}>En ligne</Text>
             </View>
             <View style={styles.legendItem}>
-              <MapPin size={14} color="#6366F1" />
+              <MapPin size={14} color={colors.accent} />
               <Text style={styles.legendText}>Présentiel</Text>
             </View>
           </View>
@@ -598,7 +603,7 @@ export default function ChildScheduleScreen() {
                 style={styles.modalClose}
                 onPress={() => setSelectedDay(null)}
               >
-                <X size={20} color="#64748B" />
+                <X size={20} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -625,14 +630,14 @@ export default function ChildScheduleScreen() {
                       <View style={styles.modalSessionMode}>
                         {session.mode === "online" ? (
                           <>
-                            <Video size={12} color="#6366F1" />
+                            <Video size={12} color={colors.accent} />
                             <Text style={styles.modalSessionModeText}>
                               En ligne
                             </Text>
                           </>
                         ) : (
                           <>
-                            <MapPin size={12} color="#6366F1" />
+                            <MapPin size={12} color={colors.accent} />
                             <Text style={styles.modalSessionModeText}>
                               {session.location}
                             </Text>
@@ -676,483 +681,484 @@ export default function ChildScheduleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  scrollContent: {
-    paddingBottom: 40,
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    scrollContent: {
+      paddingBottom: 40,
+    },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
-    backgroundColor: "#FFFFFF",
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  headerCenter: {
-    alignItems: "center",
-  },
-  headerTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  headerSubtitle: {
-    fontSize: 13,
-    color: "#64748B",
-  },
-  viewModeButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+    // Header
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      paddingTop: 20,
+      paddingBottom: 16,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    backButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    headerCenter: {
+      alignItems: "center",
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    headerSubtitle: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    viewModeButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      justifyContent: "center",
+      alignItems: "center",
+    },
 
-  // Navigation
-  navigation: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#F8FAFC",
-    marginHorizontal: 20,
-    marginTop: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  navButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "#FFFFFF",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  navInfo: {
-    alignItems: "center",
-  },
-  navMonth: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 15,
-    color: "#1E293B",
-  },
-  navRange: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  todayButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  todayButtonText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
+    // Navigation
+    navigation: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surfaceSecondary,
+      marginHorizontal: 20,
+      marginTop: 20,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    navButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    navInfo: {
+      alignItems: "center",
+    },
+    navMonth: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 15,
+      color: colors.textPrimary,
+    },
+    navRange: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    todayButton: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    todayButtonText: {
+      fontSize: 12,
+      fontWeight: "600",
+    },
 
-  // Summary Card
-  summaryCard: {
-    backgroundColor: "#F8FAFC",
-    marginHorizontal: 20,
-    marginTop: 16,
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  summaryRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-  },
-  summaryItem: {
-    alignItems: "center",
-  },
-  summaryValue: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 22,
-    color: "#1E293B",
-    marginTop: 6,
-    marginBottom: 2,
-  },
-  summaryLabel: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  summaryDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: "#F1F5F9",
-  },
+    // Summary Card
+    summaryCard: {
+      backgroundColor: colors.surfaceSecondary,
+      marginHorizontal: 20,
+      marginTop: 16,
+      padding: 16,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    summaryRow: {
+      flexDirection: "row",
+      justifyContent: "space-around",
+      alignItems: "center",
+    },
+    summaryItem: {
+      alignItems: "center",
+    },
+    summaryValue: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 22,
+      color: colors.textPrimary,
+      marginTop: 6,
+      marginBottom: 2,
+    },
+    summaryLabel: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    summaryDivider: {
+      width: 1,
+      height: 40,
+      backgroundColor: colors.surfaceTertiary,
+    },
 
-  // Week View
-  weekContainer: {
-    paddingHorizontal: 20,
-    marginTop: 16,
-    gap: 12,
-  },
-  dayCard: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  dayCardToday: {
-    borderColor: "#6366F1",
-  },
-  dayHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  dayName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 15,
-    color: "#1E293B",
-  },
-  dayNumber: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: "#FFFFFF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  dayNumberText: {
-    fontSize: 13,
-    color: "#1E293B",
-    fontWeight: "600",
-  },
-  sessionsList: {
-    gap: 10,
-  },
-  sessionCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  sessionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  sessionTime: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  sessionTimeText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  sessionMode: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  sessionContent: {
-    gap: 4,
-  },
-  sessionSubject: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  sessionTutor: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  tutorAvatar: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-  },
-  tutorName: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  emptyDay: {
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  emptyDayText: {
-    fontSize: 12,
-    color: "#94A3B8",
-    fontStyle: "italic",
-  },
+    // Week View
+    weekContainer: {
+      paddingHorizontal: 20,
+      marginTop: 16,
+      gap: 12,
+    },
+    dayCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    dayCardToday: {
+      borderColor: colors.accent,
+    },
+    dayHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 12,
+    },
+    dayName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 15,
+      color: colors.textPrimary,
+    },
+    dayNumber: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      backgroundColor: colors.surface,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    dayNumberText: {
+      fontSize: 13,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    sessionsList: {
+      gap: 10,
+    },
+    sessionCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    sessionHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    sessionTime: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6,
+    },
+    sessionTimeText: {
+      fontSize: 12,
+      fontWeight: "600",
+    },
+    sessionMode: {
+      width: 24,
+      height: 24,
+      borderRadius: 6,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    sessionContent: {
+      gap: 4,
+    },
+    sessionSubject: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    sessionTutor: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    tutorAvatar: {
+      width: 20,
+      height: 20,
+      borderRadius: 6,
+    },
+    tutorName: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    emptyDay: {
+      paddingVertical: 12,
+      alignItems: "center",
+    },
+    emptyDayText: {
+      fontSize: 12,
+      color: colors.textMuted,
+      fontStyle: "italic",
+    },
 
-  // Month View
-  monthContainer: {
-    backgroundColor: "#F8FAFC",
-    marginHorizontal: 20,
-    marginTop: 16,
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  weekdays: {
-    flexDirection: "row",
-    marginBottom: 12,
-  },
-  weekdayText: {
-    flex: 1,
-    fontSize: 12,
-    color: "#64748B",
-    fontWeight: "600",
-    textAlign: "center",
-  },
-  monthGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  monthDay: {
-    width: "14.28%",
-    aspectRatio: 1,
-    padding: 4,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  monthDayOther: {
-    opacity: 0.3,
-  },
-  monthDayToday: {
-    backgroundColor: "#EEF2FF",
-    borderRadius: 8,
-  },
-  monthDayNumber: {
-    fontSize: 14,
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  monthDayNumberOther: {
-    color: "#94A3B8",
-  },
-  monthDayDots: {
-    flexDirection: "row",
-    gap: 2,
-  },
-  monthDayDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-  },
+    // Month View
+    monthContainer: {
+      backgroundColor: colors.surfaceSecondary,
+      marginHorizontal: 20,
+      marginTop: 16,
+      padding: 16,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    weekdays: {
+      flexDirection: "row",
+      marginBottom: 12,
+    },
+    weekdayText: {
+      flex: 1,
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: "600",
+      textAlign: "center",
+    },
+    monthGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+    },
+    monthDay: {
+      width: "14.28%",
+      aspectRatio: 1,
+      padding: 4,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    monthDayOther: {
+      opacity: 0.3,
+    },
+    monthDayToday: {
+      backgroundColor: colors.accentLight,
+      borderRadius: 8,
+    },
+    monthDayNumber: {
+      fontSize: 14,
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    monthDayNumberOther: {
+      color: colors.textMuted,
+    },
+    monthDayDots: {
+      flexDirection: "row",
+      gap: 2,
+    },
+    monthDayDot: {
+      width: 4,
+      height: 4,
+      borderRadius: 2,
+    },
 
-  // Legend
-  legend: {
-    backgroundColor: "#F8FAFC",
-    marginHorizontal: 20,
-    marginTop: 20,
-    marginBottom: 16,
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  legendTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 15,
-    color: "#1E293B",
-    marginBottom: 10,
-  },
-  legendItems: {
-    flexDirection: "row",
-    gap: 20,
-  },
-  legendItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  legendText: {
-    fontSize: 13,
-    color: "#64748B",
-  },
+    // Legend
+    legend: {
+      backgroundColor: colors.surfaceSecondary,
+      marginHorizontal: 20,
+      marginTop: 20,
+      marginBottom: 16,
+      padding: 16,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    legendTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 15,
+      color: colors.textPrimary,
+      marginBottom: 10,
+    },
+    legendItems: {
+      flexDirection: "row",
+      gap: 20,
+    },
+    legendItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    legendText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
 
-  // Source Button
-  sourceButton: {
-    backgroundColor: "#F1F5F9",
-    marginHorizontal: 20,
-    marginTop: 8,
-    paddingVertical: 14,
-    borderRadius: 30,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  sourceButtonText: {
-    fontSize: 15,
-    color: "#64748B",
-    fontWeight: "600",
-  },
+    // Source Button
+    sourceButton: {
+      backgroundColor: colors.surfaceTertiary,
+      marginHorizontal: 20,
+      marginTop: 8,
+      paddingVertical: 14,
+      borderRadius: 30,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    sourceButtonText: {
+      fontSize: 15,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
 
-  // Modal
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "flex-end",
-  },
-  modalContent: {
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 20,
-    maxHeight: "80%",
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-    marginBottom: 16,
-  },
-  modalDate: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  modalMonth: {
-    fontSize: 14,
-    color: "#64748B",
-  },
-  modalClose: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  modalSessions: {
-    gap: 12,
-  },
-  modalSessionCard: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  modalSessionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  modalSessionTime: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  modalSessionTimeText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  modalSessionMode: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  modalSessionModeText: {
-    fontSize: 11,
-    color: "#6366F1",
-    fontWeight: "600",
-  },
-  modalSessionBody: {
-    gap: 8,
-  },
-  modalSessionSubject: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  modalSessionTutor: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  modalTutorAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-  },
-  modalTutorName: {
-    fontSize: 14,
-    color: "#1E293B",
-    fontWeight: "600",
-    marginBottom: 2,
-  },
-  modalTutorDuration: {
-    fontSize: 11,
-    color: "#64748B",
-  },
-  modalEmpty: {
-    alignItems: "center",
-    paddingVertical: 40,
-    gap: 16,
-  },
-  modalEmptyText: {
-    fontSize: 15,
-    color: "#94A3B8",
-  },
+    // Modal
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      justifyContent: "flex-end",
+    },
+    modalContent: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      padding: 20,
+      maxHeight: "80%",
+    },
+    modalHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingBottom: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+      marginBottom: 16,
+    },
+    modalDate: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    modalMonth: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    modalClose: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    modalSessions: {
+      gap: 12,
+    },
+    modalSessionCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    modalSessionHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 10,
+    },
+    modalSessionTime: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6,
+    },
+    modalSessionTimeText: {
+      fontSize: 12,
+      fontWeight: "600",
+    },
+    modalSessionMode: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    modalSessionModeText: {
+      fontSize: 11,
+      color: colors.accent,
+      fontWeight: "600",
+    },
+    modalSessionBody: {
+      gap: 8,
+    },
+    modalSessionSubject: {
+      fontSize: 16,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    modalSessionTutor: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
+    modalTutorAvatar: {
+      width: 32,
+      height: 32,
+      borderRadius: 8,
+    },
+    modalTutorName: {
+      fontSize: 14,
+      color: colors.textPrimary,
+      fontWeight: "600",
+      marginBottom: 2,
+    },
+    modalTutorDuration: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
+    modalEmpty: {
+      alignItems: "center",
+      paddingVertical: 40,
+      gap: 16,
+    },
+    modalEmptyText: {
+      fontSize: 15,
+      color: colors.textMuted,
+    },
 
-  // Error
-  errorContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
-  errorText: {
-    fontSize: 16,
-    color: "#EF4444",
-    marginBottom: 16,
-  },
-  backButtonText: {
-    color: "white",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-});
+    // Error
+    errorContainer: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 20,
+    },
+    errorText: {
+      fontSize: 16,
+      color: "#EF4444",
+      marginBottom: 16,
+    },
+    backButtonText: {
+      color: "white",
+      fontSize: 14,
+      fontWeight: "600",
+    },
+  });

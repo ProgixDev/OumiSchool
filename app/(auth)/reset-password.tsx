@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import {
   View,
   Text,
@@ -19,11 +19,15 @@ import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { ErrorAlert } from "@/components/ui";
 import { useResetPassword, useForgotPassword } from "@/hooks/api/auth";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 
 export default function OTPVerificationScreen() {
   const router = useRouter();
   const resetPasswordMutation = useResetPassword();
   const forgotPasswordMutation = useForgotPassword();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
@@ -169,7 +173,7 @@ export default function OTPVerificationScreen() {
               style={styles.backButton}
               onPress={() => router.back()}
             >
-              <ArrowLeft size={22} color="#1E293B" />
+              <ArrowLeft size={22} color={colors.textPrimary} />
             </TouchableOpacity>
           </Animated.View>
 
@@ -201,7 +205,7 @@ export default function OTPVerificationScreen() {
               }}
               keyboardType="email-address"
               autoCapitalize="none"
-              icon={<Mail size={18} color="#94A3B8" />}
+              icon={<Mail size={18} color={colors.textMuted} />}
               containerStyle={styles.inputContainer}
               error={emailError}
             />
@@ -240,7 +244,7 @@ export default function OTPVerificationScreen() {
                 setPasswordError("");
               }}
               isPassword
-              icon={<Lock size={18} color="#94A3B8" />}
+              icon={<Lock size={18} color={colors.textMuted} />}
               containerStyle={styles.inputContainer}
               error={passwordError}
             />
@@ -255,7 +259,7 @@ export default function OTPVerificationScreen() {
                 setPasswordError("");
               }}
               isPassword
-              icon={<Lock size={18} color="#94A3B8" />}
+              icon={<Lock size={18} color={colors.textMuted} />}
               containerStyle={styles.inputContainer}
             />
 
@@ -309,148 +313,149 @@ export default function OTPVerificationScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-    position: "relative",
-  },
-  // Boule violette décorative
-  purpleBlob: {
-    position: "absolute",
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: "#6366F1",
-    top: -100,
-    right: -100,
-    opacity: 0.1,
-    zIndex: 0,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 40,
-    zIndex: 1,
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      position: "relative",
+    },
+    // Boule violette décorative
+    purpleBlob: {
+      position: "absolute",
+      width: 300,
+      height: 300,
+      borderRadius: 150,
+      backgroundColor: colors.accent,
+      top: -100,
+      right: -100,
+      opacity: 0.1,
+      zIndex: 0,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      paddingHorizontal: 24,
+      paddingTop: 20,
+      paddingBottom: 40,
+      zIndex: 1,
+    },
 
-  // Bouton retour
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    marginBottom: 24,
-  },
+    // Bouton retour
+    backButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      marginBottom: 24,
+    },
 
-  // Header
-  header: {
-    marginBottom: 32,
-  },
-  headerLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 12,
-    color: "#6366F1",
-    letterSpacing: 1.2,
-    fontWeight: "700",
-    marginBottom: 8,
-  },
-  headerTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 28,
-    color: "#1E293B",
-    marginBottom: 8,
-  },
-  headerSubtitle: {
-    fontSize: 15,
-    color: "#64748B",
-    lineHeight: 22,
-  },
+    // Header
+    header: {
+      marginBottom: 32,
+    },
+    headerLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      color: colors.accent,
+      letterSpacing: 1.2,
+      fontWeight: "700",
+      marginBottom: 8,
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 28,
+      color: colors.textPrimary,
+      marginBottom: 8,
+    },
+    headerSubtitle: {
+      fontSize: 15,
+      color: colors.textSecondary,
+      lineHeight: 22,
+    },
 
-  // Carte OTP
-  otpCard: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 24,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    marginBottom: 16,
-  },
+    // Carte OTP
+    otpCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 24,
+      padding: 24,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      marginBottom: 16,
+    },
 
-  // Input
-  inputContainer: {
-    marginBottom: 16,
-  },
+    // Input
+    inputContainer: {
+      marginBottom: 16,
+    },
 
-  // Champs OTP
-  otpContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 20,
-    gap: 8,
-  },
-  otpInput: {
-    flex: 1,
-    height: 60,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    borderRadius: 12,
-    textAlign: "center",
-    fontSize: 24,
-    fontFamily: FONTS.fredoka,
-    color: "#1E293B",
-    backgroundColor: "#FFFFFF",
-  },
-  otpInputFilled: {
-    borderColor: "#6366F1",
-  },
-  otpInputError: {
-    borderColor: "#EF4444",
-  },
+    // Champs OTP
+    otpContainer: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      marginBottom: 20,
+      gap: 8,
+    },
+    otpInput: {
+      flex: 1,
+      height: 60,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      borderRadius: 12,
+      textAlign: "center",
+      fontSize: 24,
+      fontFamily: FONTS.fredoka,
+      color: colors.textPrimary,
+      backgroundColor: colors.surface,
+    },
+    otpInputFilled: {
+      borderColor: colors.accent,
+    },
+    otpInputError: {
+      borderColor: "#EF4444",
+    },
 
-  // Resend
-  resendContainer: {
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  timerText: {
-    fontSize: 14,
-    color: "#64748B",
-  },
-  timerHighlight: {
-    fontWeight: "700",
-    color: "#6366F1",
-  },
-  resendText: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#6366F1",
-  },
+    // Resend
+    resendContainer: {
+      alignItems: "center",
+      marginBottom: 16,
+    },
+    timerText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    timerHighlight: {
+      fontWeight: "700",
+      color: colors.accent,
+    },
+    resendText: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.accent,
+    },
 
-  // Bouton
-  verifyButton: {
-    height: 52,
-    borderRadius: 30,
-    backgroundColor: "#6366F1",
-    marginBottom: 20,
-  },
-  verifyButtonDisabled: {
-    backgroundColor: "#CBD5E1",
-  },
+    // Bouton
+    verifyButton: {
+      height: 52,
+      borderRadius: 30,
+      backgroundColor: colors.accent,
+      marginBottom: 20,
+    },
+    verifyButtonDisabled: {
+      backgroundColor: colors.divider,
+    },
 
-  // Help
-  helpText: {
-    fontSize: 14,
-    color: "#64748B",
-    textAlign: "center",
-  },
-  helpLink: {
-    fontWeight: "700",
-    color: "#6366F1",
-  },
-});
+    // Help
+    helpText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
+    helpLink: {
+      fontWeight: "700",
+      color: colors.accent,
+    },
+  });

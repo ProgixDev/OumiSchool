@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View,
   Text,
@@ -21,6 +21,8 @@ import {
 } from "lucide-react-native";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 import { ExerciseItem } from "@/types";
 import Animated, {
   FadeInUp,
@@ -118,6 +120,8 @@ function BouncyCard({ children, onPress, delay, style }: any) {
 }
 
 export default function ChildExercisesScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"games" | "lessons">("games");
 
@@ -152,11 +156,11 @@ export default function ChildExercisesScreen() {
         </View>
         <View style={styles.headerActions}>
           <Pressable style={styles.iconBtn}>
-            <Search size={22} color="#64748B" />
+            <Search size={22} color={colors.textSecondary} />
           </Pressable>
           <Pressable style={styles.iconBtn}>
             <View style={styles.notifBadge} />
-            <Bell size={22} color="#64748B" />
+            <Bell size={22} color={colors.textSecondary} />
           </Pressable>
         </View>
       </View>
@@ -222,7 +226,7 @@ export default function ChildExercisesScreen() {
                       {item.subject.toUpperCase()}
                     </Text>
                     <View style={styles.exerciseTime}>
-                      <Clock size={12} color="#94A3B8" />
+                      <Clock size={12} color={colors.textMuted} />
                       <Text style={styles.exerciseTimeText}>15 min</Text>
                     </View>
                   </View>
@@ -263,7 +267,7 @@ export default function ChildExercisesScreen() {
 
         {/* PETIT RAPPEL IA EN BAS */}
         <View style={styles.aiHint}>
-          <Brain size={18} color="#6366F1" />
+          <Brain size={18} color={colors.accent} />
           <Text style={styles.aiHintText}>
             Besoin d&apos;aide pour un exercice ? Demande à Oumi !
           </Text>
@@ -273,154 +277,180 @@ export default function ChildExercisesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" }, // Fond gris très clair pour faire ressortir les cartes
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.surfaceSecondary },
 
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 24,
-    paddingTop: 60,
-    paddingBottom: 20,
-  },
-  welcomeRow: { flexDirection: "row", alignItems: "center" },
-  headerLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 11,
-    color: "#6366F1",
-    letterSpacing: 1.5,
-    fontWeight: "800",
-  },
-  userName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    color: "#1E293B",
-    marginTop: 4,
-  },
-  headerActions: { flexDirection: "row", gap: 10 },
-  iconBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: "white",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  notifBadge: {
-    position: "absolute",
-    top: 10,
-    right: 10,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: "#EF4444",
-    zIndex: 1,
-    borderWidth: 1.5,
-    borderColor: "#FFF",
-  },
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 24,
+      paddingTop: 60,
+      paddingBottom: 20,
+    },
+    welcomeRow: { flexDirection: "row", alignItems: "center" },
+    headerLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 11,
+      color: colors.accent,
+      letterSpacing: 1.5,
+      fontWeight: "800",
+    },
+    userName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      color: colors.textPrimary,
+      marginTop: 4,
+    },
+    headerActions: { flexDirection: "row", gap: 10 },
+    iconBtn: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    notifBadge: {
+      position: "absolute",
+      top: 10,
+      right: 10,
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: "#EF4444",
+      zIndex: 1,
+      borderWidth: 1.5,
+      borderColor: "#FFF",
+    },
 
-  // Tabs
-  tabsContainer: {
-    flexDirection: "row",
-    backgroundColor: "#E2E8F0",
-    marginHorizontal: 24,
-    borderRadius: 16,
-    padding: 4,
-    marginBottom: 24,
-  },
-  tab: { flex: 1, paddingVertical: 10, alignItems: "center", borderRadius: 12 },
-  tabActive: {
-    backgroundColor: "white",
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-  },
-  tabText: { fontFamily: FONTS.fredoka, fontSize: 14, color: "#64748B" },
-  tabTextActive: { color: "#1E293B", fontWeight: "700" },
+    // Tabs
+    tabsContainer: {
+      flexDirection: "row",
+      backgroundColor: colors.border,
+      marginHorizontal: 24,
+      borderRadius: 16,
+      padding: 4,
+      marginBottom: 24,
+    },
+    tab: {
+      flex: 1,
+      paddingVertical: 10,
+      alignItems: "center",
+      borderRadius: 12,
+    },
+    tabActive: {
+      backgroundColor: colors.surface,
+      elevation: 2,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
+    },
+    tabText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    tabTextActive: { color: colors.textPrimary, fontWeight: "700" },
 
-  scrollContent: { paddingBottom: 100 },
-  section: { paddingHorizontal: 24 },
+    scrollContent: { paddingBottom: 100 },
+    section: { paddingHorizontal: 24 },
 
-  // Cartes
-  exerciseCard: {
-    backgroundColor: "white",
-    borderRadius: 24,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-  },
-  exerciseContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 16,
-    gap: 14,
-  },
-  exerciseIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  exerciseInfo: { flex: 1 },
-  exerciseHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 4,
-  },
-  exerciseSubject: { fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
-  exerciseTime: { flexDirection: "row", alignItems: "center", gap: 4 },
-  exerciseTimeText: { fontSize: 11, color: "#94A3B8", fontWeight: "600" },
-  exerciseTitle: { fontFamily: FONTS.fredoka, fontSize: 17, color: "#1E293B" },
-  exerciseDescription: { fontSize: 13, color: "#64748B", marginTop: 2 },
+    // Cartes
+    exerciseCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      marginBottom: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      elevation: 2,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 8,
+    },
+    exerciseContent: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: 16,
+      gap: 14,
+    },
+    exerciseIcon: {
+      width: 56,
+      height: 56,
+      borderRadius: 18,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    exerciseInfo: { flex: 1 },
+    exerciseHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 4,
+    },
+    exerciseSubject: { fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
+    exerciseTime: { flexDirection: "row", alignItems: "center", gap: 4 },
+    exerciseTimeText: {
+      fontSize: 11,
+      color: colors.textMuted,
+      fontWeight: "600",
+    },
+    exerciseTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 17,
+      color: colors.textPrimary,
+    },
+    exerciseDescription: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
 
-  playCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+    playCircle: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      justifyContent: "center",
+      alignItems: "center",
+    },
 
-  progressRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginTop: 10,
-  },
-  progressBg: {
-    flex: 1,
-    height: 6,
-    backgroundColor: "#F1F5F9",
-    borderRadius: 3,
-    overflow: "hidden",
-  },
-  progressFill: { height: "100%", borderRadius: 3 },
-  progressText: { fontSize: 11, fontWeight: "700", color: "#64748B" },
+    progressRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      marginTop: 10,
+    },
+    progressBg: {
+      flex: 1,
+      height: 6,
+      backgroundColor: colors.surfaceTertiary,
+      borderRadius: 3,
+      overflow: "hidden",
+    },
+    progressFill: { height: "100%", borderRadius: 3 },
+    progressText: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.textSecondary,
+    },
 
-  aiHint: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 10,
-    paddingHorizontal: 40,
-  },
-  aiHintText: {
-    fontSize: 12,
-    color: "#64748B",
-    textAlign: "center",
-    fontStyle: "italic",
-  },
-});
+    aiHint: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      marginTop: 10,
+      paddingHorizontal: 40,
+    },
+    aiHintText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      textAlign: "center",
+      fontStyle: "italic",
+    },
+  });

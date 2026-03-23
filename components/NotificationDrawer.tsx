@@ -17,6 +17,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { X, Check } from "lucide-react-native";
 
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import {
@@ -82,6 +84,9 @@ export default function NotificationDrawer({
   visible,
   onClose,
 }: NotificationDrawerProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const { data: apiNotifications = [] } = useNotifications();
   const markRead = useMarkNotificationRead();
@@ -166,10 +171,10 @@ export default function NotificationDrawer({
                   ]}
                   disabled={unreadCount === 0}
                 >
-                  <Check size={18} color={COLORS.neutral.white} />
+                  <Check size={18} color="white" />
                 </TouchableOpacity>
                 <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-                  <X size={24} color={COLORS.neutral.white} />
+                  <X size={24} color="white" />
                 </TouchableOpacity>
               </View>
             </View>
@@ -289,207 +294,208 @@ export default function NotificationDrawer({
   );
 }
 
-const styles = StyleSheet.create({
-  modalContainer: {
-    flex: 1,
-    flexDirection: "row",
-    justifyContent: "flex-end",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-  },
-  drawer: {
-    width: DRAWER_WIDTH,
-    backgroundColor: COLORS.neutral[50],
-    shadowColor: "#000",
-    shadowOffset: { width: -4, height: 0 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 16,
-  },
-  headerGradient: {
-    paddingTop: 60,
-    paddingBottom: 20,
-    paddingHorizontal: 20,
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  headerTitleContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    flex: 1,
-  },
-  headerTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    fontWeight: "700",
-    color: COLORS.neutral.white,
-  },
-  unreadBadge: {
-    backgroundColor: COLORS.error.DEFAULT,
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    minWidth: 24,
-    alignItems: "center",
-  },
-  unreadBadgeText: {
-    fontFamily: FONTS.primary,
-    fontSize: 12,
-    fontWeight: "700",
-    color: COLORS.neutral.white,
-  },
-  headerActions: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  markAllButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  markAllButtonDisabled: {
-    opacity: 0.5,
-  },
-  closeButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  filterContainer: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  filterButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
-    alignItems: "center",
-  },
-  filterButtonActive: {
-    backgroundColor: COLORS.neutral.white,
-  },
-  filterButtonText: {
-    fontFamily: FONTS.primary,
-    fontSize: 14,
-    fontWeight: "600",
-    color: COLORS.neutral.white,
-  },
-  filterButtonTextActive: {
-    color: "#667eea",
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  notificationCard: {
-    backgroundColor: COLORS.neutral.white,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-    flexDirection: "row",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  notificationCardUnread: {
-    backgroundColor: "#F0F9FF",
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.info,
-  },
-  notificationIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
-  },
-  notificationIconEmoji: {
-    fontSize: 24,
-  },
-  notificationContent: {
-    flex: 1,
-  },
-  notificationHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 4,
-  },
-  notificationTitle: {
-    fontFamily: FONTS.primary,
-    fontSize: 16,
-    fontWeight: "600",
-    color: COLORS.neutral[900],
-    flex: 1,
-  },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.info,
-    marginLeft: 8,
-  },
-  notificationMessage: {
-    fontFamily: FONTS.primary,
-    fontSize: 14,
-    color: COLORS.neutral[600],
-    lineHeight: 20,
-    marginBottom: 6,
-  },
-  notificationTime: {
-    fontFamily: FONTS.primary,
-    fontSize: 12,
-    color: COLORS.neutral[400],
-  },
-  emptyState: {
-    backgroundColor: COLORS.neutral.white,
-    borderRadius: 16,
-    padding: 32,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-    marginTop: 20,
-  },
-  emptyStateIcon: {
-    fontSize: 64,
-    marginBottom: 16,
-  },
-  emptyStateTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    fontWeight: "700",
-    color: COLORS.neutral[900],
-    marginBottom: 8,
-    textAlign: "center",
-  },
-  emptyStateText: {
-    fontFamily: FONTS.primary,
-    fontSize: 14,
-    color: COLORS.neutral[600],
-    textAlign: "center",
-    lineHeight: 20,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    modalContainer: {
+      flex: 1,
+      flexDirection: "row",
+      justifyContent: "flex-end",
+    },
+    backdrop: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: "rgba(0, 0, 0, 0.5)",
+    },
+    drawer: {
+      width: DRAWER_WIDTH,
+      backgroundColor: colors.surfaceSecondary,
+      shadowColor: "#000",
+      shadowOffset: { width: -4, height: 0 },
+      shadowOpacity: 0.3,
+      shadowRadius: 12,
+      elevation: 16,
+    },
+    headerGradient: {
+      paddingTop: 60,
+      paddingBottom: 20,
+      paddingHorizontal: 20,
+    },
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 20,
+    },
+    headerTitleContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      flex: 1,
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      fontWeight: "700",
+      color: "white",
+    },
+    unreadBadge: {
+      backgroundColor: COLORS.error.DEFAULT,
+      borderRadius: 12,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      minWidth: 24,
+      alignItems: "center",
+    },
+    unreadBadgeText: {
+      fontFamily: FONTS.primary,
+      fontSize: 12,
+      fontWeight: "700",
+      color: "white",
+    },
+    headerActions: {
+      flexDirection: "row",
+      gap: 8,
+    },
+    markAllButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: "rgba(255, 255, 255, 0.2)",
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    markAllButtonDisabled: {
+      opacity: 0.5,
+    },
+    closeButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: "rgba(255, 255, 255, 0.2)",
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    filterContainer: {
+      flexDirection: "row",
+      gap: 12,
+    },
+    filterButton: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: 12,
+      backgroundColor: "rgba(255, 255, 255, 0.2)",
+      alignItems: "center",
+    },
+    filterButtonActive: {
+      backgroundColor: colors.surface,
+    },
+    filterButtonText: {
+      fontFamily: FONTS.primary,
+      fontSize: 14,
+      fontWeight: "600",
+      color: "white",
+    },
+    filterButtonTextActive: {
+      color: "#667eea",
+    },
+    scrollView: {
+      flex: 1,
+    },
+    scrollContent: {
+      padding: 20,
+      paddingBottom: 40,
+    },
+    notificationCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 12,
+      flexDirection: "row",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      elevation: 3,
+    },
+    notificationCardUnread: {
+      backgroundColor: "#F0F9FF",
+      borderLeftWidth: 4,
+      borderLeftColor: COLORS.info,
+    },
+    notificationIcon: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 12,
+    },
+    notificationIconEmoji: {
+      fontSize: 24,
+    },
+    notificationContent: {
+      flex: 1,
+    },
+    notificationHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 4,
+    },
+    notificationTitle: {
+      fontFamily: FONTS.primary,
+      fontSize: 16,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      flex: 1,
+    },
+    unreadDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: COLORS.info,
+      marginLeft: 8,
+    },
+    notificationMessage: {
+      fontFamily: FONTS.primary,
+      fontSize: 14,
+      color: colors.textSecondary,
+      lineHeight: 20,
+      marginBottom: 6,
+    },
+    notificationTime: {
+      fontFamily: FONTS.primary,
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    emptyState: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 32,
+      alignItems: "center",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      elevation: 3,
+      marginTop: 20,
+    },
+    emptyStateIcon: {
+      fontSize: 64,
+      marginBottom: 16,
+    },
+    emptyStateTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      marginBottom: 8,
+      textAlign: "center",
+    },
+    emptyStateText: {
+      fontFamily: FONTS.primary,
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+      lineHeight: 20,
+    },
+  });

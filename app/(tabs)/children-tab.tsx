@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   View,
   Text,
@@ -10,23 +10,19 @@ import {
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import {
-  Plus,
-  TrendingUp,
-  Calendar,
-  BookOpen,
-  Edit,
-  Users,
-} from "lucide-react-native";
+import { Plus, TrendingUp, Calendar, Edit, Users } from "lucide-react-native";
 
 import { THEME } from "@/config/theme";
 import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 import AddChildModal from "@/components/AddChildModal";
 import {
   useChildren,
   useCreateChild,
   useChildProgress,
 } from "@/hooks/api/parent";
+import { useCurrentSubscription } from "@/hooks/api/subscriptions";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 
 interface Child {
@@ -34,9 +30,6 @@ interface Child {
   name: string;
   grade: string;
   dateOfBirth: string;
-  progress: number;
-  lessonsCompleted: number;
-  totalLessons: number;
   avatar: string;
   color: string;
 }
@@ -83,34 +76,64 @@ const calculateAge = (dateOfBirth: string): number => {
   return age;
 };
 
+function AggregateStats({ childIds }: { childIds: string[] }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
+  const padded = [...childIds.slice(0, 4), "", "", "", ""].slice(0, 4);
+  const p0 = useChildProgress(padded[0] || "__none__");
+  const p1 = useChildProgress(padded[1] || "__none__");
+  const p2 = useChildProgress(padded[2] || "__none__");
+  const p3 = useChildProgress(padded[3] || "__none__");
+
+  const results = [p0, p1, p2, p3].slice(0, childIds.length);
+  const allLoading = results.every((r) => r.isLoading);
+
+  const totalScheduled = results.reduce(
+    (sum, r) => sum + (r.data?.scheduledLessons ?? 0),
+    0,
+  );
+
+  return (
+    <View style={styles.statCard}>
+      <Calendar size={20} color={colors.warning} />
+      <Text style={styles.statLabelValue}>
+        {allLoading ? "—" : totalScheduled}
+      </Text>
+      <Text style={styles.statLabel}>Sessions à venir</Text>
+    </View>
+  );
+}
+
 export default function ChildrenTab() {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const { data: childrenFromApi = [], isLoading, refetch } = useChildren();
   const createChild = useCreateChild();
+  const { data: subscription } = useCurrentSubscription();
+  const maxChildren = subscription?.plan?.maxChildren ?? null;
   const [addModalVisible, setAddModalVisible] = useState(false);
   const { openModal } = useLocalSearchParams<{ openModal?: string }>();
 
   useEffect(() => {
     if (openModal === "true") {
       setAddModalVisible(true);
+      // Clear the param so the next navigation with openModal=true triggers again
+      router.setParams({ openModal: "" });
     }
-  }, [openModal]);
+  }, [openModal, router]);
 
   const children: Child[] = childrenFromApi.map((child, index) => ({
     id: child.id,
     name: child.name,
     grade: child.grade,
     dateOfBirth: child.dateOfBirth ?? "",
-    progress: 0,
-    lessonsCompleted: 0,
-    totalLessons: 20,
     avatar: childImages[index % childImages.length],
     color: colorFromId(child.id),
   }));
 
   const totalChildren = children.length;
-  const totalLessonsCompleted = 0;
-  const totalScheduledLessons = 0;
 
   const handleAddChild = async (childData: {
     name: string;
@@ -138,7 +161,7 @@ export default function ChildrenTab() {
           hapticType="medium"
           scale={0.95}
         >
-          <Plus size={18} color={THEME.colors.white} />
+          <Plus size={18} color={colors.textOnPrimary} />
           <Text style={styles.addButtonText}>Ajouter</Text>
         </HapticPressable>
       </View>
@@ -147,20 +170,17 @@ export default function ChildrenTab() {
       {totalChildren > 0 && (
         <View style={styles.statsContainer}>
           <View style={styles.statCard}>
-            <Users size={20} color={THEME.colors.primary} />
-            <Text style={styles.statLabelValue}>{totalChildren}</Text>
+            <Users size={20} color={colors.primary} />
+            <Text style={styles.statLabelValue}>
+              {totalChildren}
+              {maxChildren != null ? `/${maxChildren}` : ""}
+            </Text>
             <Text style={styles.statLabel}>Enfants</Text>
+            {maxChildren != null && totalChildren >= maxChildren && (
+              <Text style={styles.statLimitText}>Limite atteinte</Text>
+            )}
           </View>
-          <View style={styles.statCard}>
-            <BookOpen size={20} color={THEME.colors.success} />
-            <Text style={styles.statLabelValue}>{totalLessonsCompleted}</Text>
-            <Text style={styles.statLabel}>Leçons</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Calendar size={20} color={THEME.colors.accent} />
-            <Text style={styles.statLabelValue}>{totalScheduledLessons}</Text>
-            <Text style={styles.statLabel}>À venir</Text>
-          </View>
+          <AggregateStats childIds={children.map((c) => c.id)} />
         </View>
       )}
 
@@ -171,7 +191,7 @@ export default function ChildrenTab() {
       >
         {isLoading ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="small" color={THEME.colors.primary} />
+            <ActivityIndicator size="small" color={colors.primary} />
             <Text style={styles.loadingText}>Chargement des enfants...</Text>
           </View>
         ) : children.length === 0 ? (
@@ -221,12 +241,11 @@ export default function ChildrenTab() {
 }
 
 function ChildCard({ child, onPress }: { child: Child; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { data: progressData, isLoading: progressLoading } = useChildProgress(
     child.id,
   );
-  const lessonsCompleted =
-    progressData?.lessonsCompleted ?? child.lessonsCompleted;
-  const totalLessons = progressData?.totalLessons ?? child.totalLessons;
   const scheduledLessons = progressData?.scheduledLessons ?? 0;
   const improvementPercentage = progressData?.improvementPercentage ?? 0;
 
@@ -271,32 +290,28 @@ function ChildCard({ child, onPress }: { child: Child; onPress: () => void }) {
 
       {progressLoading ? (
         <View style={styles.statsRow}>
-          <ActivityIndicator size="small" color={THEME.colors.primary} />
+          <ActivityIndicator size="small" color={colors.primary} />
         </View>
       ) : (
         <View style={styles.statsRow}>
           <View style={styles.statItem}>
-            <BookOpen size={14} color={THEME.colors.subtext} />
+            <Calendar size={14} color={colors.textSecondary} />
             <Text style={styles.statItemValue}>
-              {lessonsCompleted}/{totalLessons}
+              {scheduledLessons} session{scheduledLessons !== 1 ? "s" : ""}
             </Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <Calendar size={14} color={THEME.colors.subtext} />
-            <Text style={styles.statItemValue}>{scheduledLessons}</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statItem}>
-            <TrendingUp size={14} color={THEME.colors.success} />
+            <TrendingUp
+              size={14}
+              color={improvementPercentage >= 0 ? colors.success : colors.error}
+            />
             <Text
               style={[
                 styles.statItemValue,
                 {
                   color:
-                    improvementPercentage >= 0
-                      ? THEME.colors.success
-                      : THEME.colors.error,
+                    improvementPercentage >= 0 ? colors.success : colors.error,
                 },
               ]}
             >
@@ -310,224 +325,231 @@ function ChildCard({ child, onPress }: { child: Child; onPress: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: THEME.colors.white,
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: THEME.spacing.xxl,
-    paddingTop: 20,
-    paddingBottom: THEME.spacing.lg,
-  },
-  headerLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 12,
-    color: THEME.colors.primary,
-    letterSpacing: 1.2,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-  headerTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 28,
-    color: THEME.colors.text,
-  },
-  addButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: THEME.colors.primary,
-    paddingHorizontal: THEME.spacing.lg,
-    paddingVertical: 10,
-    borderRadius: 24,
-    boxShadow: THEME.shadows.button,
-  },
-  addButtonText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: THEME.colors.white,
-  },
-  statsContainer: {
-    flexDirection: "row",
-    paddingHorizontal: THEME.spacing.xxl,
-    marginBottom: 20,
-    gap: THEME.spacing.md,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: THEME.colors.white,
-    borderRadius: THEME.radius.lg,
-    padding: THEME.spacing.lg,
-    alignItems: "center",
-    boxShadow: THEME.shadows.card,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  statLabelValue: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    color: THEME.colors.text,
-    marginTop: 4,
-  },
-  statLabel: {
-    fontSize: 12,
-    color: THEME.colors.subtext,
-    marginTop: 4,
-  },
-  scrollContent: {
-    padding: THEME.spacing.xxl,
-    paddingTop: THEME.spacing.sm,
-    paddingBottom: 100,
-  },
-  loadingContainer: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 30,
-    gap: THEME.spacing.sm,
-  },
-  loadingText: {
-    fontSize: 14,
-    color: THEME.colors.subtext,
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: THEME.spacing.xxl,
+      paddingTop: 20,
+      paddingBottom: THEME.spacing.lg,
+    },
+    headerLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      color: colors.primary,
+      letterSpacing: 1.2,
+      fontWeight: "700",
+      marginBottom: 4,
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 28,
+      color: colors.textPrimary,
+    },
+    addButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: colors.primary,
+      paddingHorizontal: THEME.spacing.lg,
+      paddingVertical: 10,
+      borderRadius: 24,
+      boxShadow: THEME.shadows.button,
+    },
+    addButtonText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textOnPrimary,
+    },
+    statsContainer: {
+      flexDirection: "row",
+      paddingHorizontal: THEME.spacing.xxl,
+      marginBottom: 20,
+      gap: THEME.spacing.md,
+    },
+    statCard: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: THEME.radius.lg,
+      padding: THEME.spacing.lg,
+      alignItems: "center",
+      boxShadow: THEME.shadows.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    statLabelValue: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      color: colors.textPrimary,
+      marginTop: 4,
+    },
+    statLabel: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 4,
+    },
+    statLimitText: {
+      fontSize: 10,
+      fontWeight: "600",
+      color: colors.warning,
+      marginTop: 2,
+    },
+    scrollContent: {
+      padding: THEME.spacing.xxl,
+      paddingTop: THEME.spacing.sm,
+      paddingBottom: 100,
+    },
+    loadingContainer: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 30,
+      gap: THEME.spacing.sm,
+    },
+    loadingText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
 
-  // Empty state
-  emptyContainer: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 60,
-  },
-  emptyTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: THEME.colors.text,
-    marginBottom: THEME.spacing.sm,
-  },
-  emptyDescription: {
-    fontSize: 14,
-    color: THEME.colors.subtext,
-    textAlign: "center",
-    marginBottom: 24,
-  },
-  addFirstButton: {
-    backgroundColor: THEME.colors.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: THEME.spacing.sm,
-    paddingHorizontal: 20,
-    paddingVertical: THEME.spacing.md,
-    borderRadius: 30,
-  },
-  addFirstButtonText: {
-    color: THEME.colors.white,
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  retryButton: {
-    marginTop: THEME.spacing.md,
-    paddingHorizontal: THEME.spacing.lg,
-    paddingVertical: 10,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: THEME.colors.secondaryText,
-  },
-  retryButtonText: {
-    fontSize: 14,
-    color: THEME.colors.secondaryTextDark,
-    fontWeight: "600",
-  },
+    // Empty state
+    emptyContainer: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 60,
+    },
+    emptyTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textPrimary,
+      marginBottom: THEME.spacing.sm,
+    },
+    emptyDescription: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+      marginBottom: 24,
+    },
+    addFirstButton: {
+      backgroundColor: colors.primary,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: THEME.spacing.sm,
+      paddingHorizontal: 20,
+      paddingVertical: THEME.spacing.md,
+      borderRadius: 30,
+    },
+    addFirstButtonText: {
+      color: colors.textOnPrimary,
+      fontSize: 16,
+      fontWeight: "600",
+    },
+    retryButton: {
+      marginTop: THEME.spacing.md,
+      paddingHorizontal: THEME.spacing.lg,
+      paddingVertical: 10,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.textMuted,
+    },
+    retryButtonText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
 
-  // Card style
-  childCard: {
-    backgroundColor: THEME.colors.secondaryLight,
-    borderRadius: THEME.radius.xl,
-    padding: THEME.spacing.lg,
-    marginBottom: THEME.spacing.lg,
-    borderWidth: 1.5,
-    borderColor: THEME.colors.border,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: THEME.spacing.lg,
-  },
-  avatarWrapper: {
-    width: 52,
-    height: 52,
-    borderRadius: THEME.radius.lg,
-    borderWidth: 1.5,
-    marginRight: THEME.spacing.md,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: THEME.radius.md,
-  },
-  childInfo: {
-    flex: 1,
-  },
-  childName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: THEME.colors.text,
-    marginBottom: 2,
-  },
-  childDetails: {
-    fontSize: 13,
-    color: THEME.colors.subtext,
-  },
-  editButton: {
-    width: 32,
-    height: 32,
-    borderRadius: THEME.radius.sm,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1.5,
-  },
+    // Card style
+    childCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: THEME.radius.xl,
+      padding: THEME.spacing.lg,
+      marginBottom: THEME.spacing.lg,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+    },
+    cardHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: THEME.spacing.lg,
+    },
+    avatarWrapper: {
+      width: 52,
+      height: 52,
+      borderRadius: THEME.radius.lg,
+      borderWidth: 1.5,
+      marginRight: THEME.spacing.md,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    avatar: {
+      width: 40,
+      height: 40,
+      borderRadius: THEME.radius.md,
+    },
+    childInfo: {
+      flex: 1,
+    },
+    childName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    childDetails: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    editButton: {
+      width: 32,
+      height: 32,
+      borderRadius: THEME.radius.sm,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1.5,
+    },
 
-  // Stats
-  statsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    marginBottom: THEME.spacing.lg,
-    paddingVertical: THEME.spacing.md,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  statItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  statItemValue: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: THEME.colors.text,
-  },
-  statDivider: {
-    width: 1,
-    height: 20,
-    backgroundColor: THEME.colors.border,
-  },
+    // Stats
+    statsRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-around",
+      marginBottom: THEME.spacing.lg,
+      paddingVertical: THEME.spacing.md,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
+    },
+    statItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    statItemValue: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    statDivider: {
+      width: 1,
+      height: 20,
+      backgroundColor: colors.border,
+    },
 
-  // Progress
-  progressContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  progressText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: THEME.colors.text,
-    minWidth: 38,
-    textAlign: "right",
-  },
-});
+    // Progress
+    progressContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
+    progressText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      minWidth: 38,
+      textAlign: "right",
+    },
+  });

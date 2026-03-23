@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -26,9 +26,13 @@ import {
   useMySessions,
   useMyStudents,
 } from "@/hooks/api/tutors";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 
 export default function TutorProfileScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.auth.user);
   const logoutMutation = useLogout();
@@ -144,7 +148,7 @@ export default function TutorProfileScreen() {
         <View style={styles.statsGrid}>
           {stats.map((stat, index) => (
             <View key={index} style={styles.statCard}>
-              <View style={[styles.statIcon, { backgroundColor: "#F8FAFC" }]}>
+              <View style={[styles.statIcon, { backgroundColor: colors.surfaceSecondary }]}>
                 {stat.icon}
               </View>
               <Text style={styles.statValue}>{stat.value}</Text>
@@ -175,7 +179,7 @@ export default function TutorProfileScreen() {
                 key={index}
                 style={({ pressed }) => [
                   styles.menuItem,
-                  pressed && { backgroundColor: "#F8FAFC" },
+                  pressed && { backgroundColor: colors.surfaceSecondary },
                   index === menuItems.length - 1 && { borderBottomWidth: 0 },
                 ]}
                 onPress={item.onPress}
@@ -191,7 +195,7 @@ export default function TutorProfileScreen() {
                     )}
                   </View>
                 </View>
-                <ChevronRight size={16} color="#CBD5E1" />
+                <ChevronRight size={16} color={colors.divider} />
               </Pressable>
             ))}
           </View>
@@ -222,267 +226,268 @@ export default function TutorProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  scrollContent: {
-    paddingBottom: 100,
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    scrollContent: {
+      paddingBottom: 100,
+    },
 
-  // Header
-  header: {
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 16,
-  },
-  headerLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 12,
-    color: "#6366F1",
-    letterSpacing: 1.2,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-  headerTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    color: "#1E293B",
-  },
+    // Header
+    header: {
+      paddingHorizontal: 24,
+      paddingTop: 20,
+      paddingBottom: 16,
+    },
+    headerLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      color: colors.accent,
+      letterSpacing: 1.2,
+      fontWeight: "700",
+      marginBottom: 4,
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      color: colors.textPrimary,
+    },
 
-  // Profile Card
-  profileCard: {
-    backgroundColor: "#F8FAFC",
-    marginHorizontal: 24,
-    marginBottom: 20,
-    padding: 20,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  profileHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-  },
-  avatarContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: "#6366F1",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  profileInfo: {
-    flex: 1,
-  },
-  profileName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: "#1E293B",
-    marginBottom: 4,
-  },
-  profileSubjects: {
-    fontSize: 13,
-    color: "#64748B",
-    marginBottom: 8,
-  },
-  ratingBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#EEF2FF",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-    alignSelf: "flex-start",
-  },
-  ratingText: {
-    fontSize: 12,
-    color: "#6366F1",
-    fontWeight: "600",
-  },
-  rateSeparator: {
-    fontSize: 12,
-    color: "#94A3B8",
-  },
-  rateText: {
-    fontSize: 12,
-    color: "#64748B",
-  },
+    // Profile Card
+    profileCard: {
+      backgroundColor: colors.surfaceSecondary,
+      marginHorizontal: 24,
+      marginBottom: 20,
+      padding: 20,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    profileHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 16,
+    },
+    avatarContainer: {
+      width: 64,
+      height: 64,
+      borderRadius: 20,
+      backgroundColor: colors.accent,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    profileInfo: {
+      flex: 1,
+    },
+    profileName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textPrimary,
+      marginBottom: 4,
+    },
+    profileSubjects: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginBottom: 8,
+    },
+    ratingBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: colors.accentLight,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 20,
+      alignSelf: "flex-start",
+    },
+    ratingText: {
+      fontSize: 12,
+      color: colors.accent,
+      fontWeight: "600",
+    },
+    rateSeparator: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    rateText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
 
-  // Stats Grid
-  statsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    marginHorizontal: 24,
-    marginBottom: 20,
-    gap: 8,
-  },
-  statCard: {
-    width: "23%",
-    backgroundColor: "#F8FAFC",
-    borderRadius: 16,
-    padding: 12,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  statIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 6,
-  },
-  statValue: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  statLabel: {
-    fontSize: 10,
-    color: "#64748B",
-    textAlign: "center",
-  },
+    // Stats Grid
+    statsGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      marginHorizontal: 24,
+      marginBottom: 20,
+      gap: 8,
+    },
+    statCard: {
+      width: "23%",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 12,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    statIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 6,
+    },
+    statValue: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    statLabel: {
+      fontSize: 10,
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
 
-  // Email Card
-  emailCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: "#F8FAFC",
-    marginHorizontal: 24,
-    marginBottom: 20,
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  emailIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#EEF2FF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  emailInfo: {
-    flex: 1,
-  },
-  emailLabel: {
-    fontSize: 11,
-    color: "#64748B",
-    marginBottom: 2,
-  },
-  emailValue: {
-    fontSize: 14,
-    color: "#1E293B",
-    fontWeight: "500",
-  },
+    // Email Card
+    emailCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      backgroundColor: colors.surfaceSecondary,
+      marginHorizontal: 24,
+      marginBottom: 20,
+      padding: 16,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    emailIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    emailInfo: {
+      flex: 1,
+    },
+    emailLabel: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      marginBottom: 2,
+    },
+    emailValue: {
+      fontSize: 14,
+      color: colors.textPrimary,
+      fontWeight: "500",
+    },
 
-  // Menu Section
-  menuSection: {
-    paddingHorizontal: 24,
-    marginBottom: 20,
-  },
-  menuTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: "#1E293B",
-    marginBottom: 12,
-  },
-  menuCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    overflow: "hidden",
-  },
-  menuItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  menuItemLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-  },
-  menuIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  menuItemText: {
-    flex: 1,
-  },
-  menuItemTitle: {
-    fontSize: 15,
-    color: "#1E293B",
-    fontWeight: "600",
-    marginBottom: 2,
-  },
-  menuItemSubtitle: {
-    fontSize: 12,
-    color: "#64748B",
-  },
+    // Menu Section
+    menuSection: {
+      paddingHorizontal: 24,
+      marginBottom: 20,
+    },
+    menuTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textPrimary,
+      marginBottom: 12,
+    },
+    menuCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      overflow: "hidden",
+    },
+    menuItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      padding: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    menuItemLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      flex: 1,
+    },
+    menuIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 12,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    menuItemText: {
+      flex: 1,
+    },
+    menuItemTitle: {
+      fontSize: 15,
+      color: colors.textPrimary,
+      fontWeight: "600",
+      marginBottom: 2,
+    },
+    menuItemSubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
 
-  // Logout
-  logoutButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: "#FEF2F2",
-    marginHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: "#FECACA",
-    marginBottom: 16,
-  },
-  logoutText: {
-    fontSize: 15,
-    color: "#EF4444",
-    fontWeight: "600",
-  },
+    // Logout
+    logoutButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: "#FEF2F2",
+      marginHorizontal: 24,
+      paddingVertical: 14,
+      borderRadius: 30,
+      borderWidth: 1,
+      borderColor: "#FECACA",
+      marginBottom: 16,
+    },
+    logoutText: {
+      fontSize: 15,
+      color: "#EF4444",
+      fontWeight: "600",
+    },
 
-  // Version
-  versionContainer: {
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  versionText: {
-    fontSize: 12,
-    color: "#CBD5E1",
-  },
+    // Version
+    versionContainer: {
+      alignItems: "center",
+      marginBottom: 20,
+    },
+    versionText: {
+      fontSize: 12,
+      color: colors.divider,
+    },
 
-  // Source Button
-  sourceButton: {
-    backgroundColor: "#F1F5F9",
-    marginHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 30,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  sourceButtonText: {
-    fontSize: 15,
-    color: "#64748B",
-    fontWeight: "600",
-  },
-});
+    // Source Button
+    sourceButton: {
+      backgroundColor: colors.surfaceTertiary,
+      marginHorizontal: 24,
+      paddingVertical: 14,
+      borderRadius: 30,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    sourceButtonText: {
+      fontSize: 15,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+  });

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { View, Text, StyleSheet, Pressable, Dimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { ArrowLeft, Star, Trophy } from "lucide-react-native";
@@ -7,6 +7,8 @@ import { LinearGradient } from "expo-linear-gradient";
 
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
+import { type ThemeColors } from "@/constants/theme";
 
 const PLANETS = [
   { id: 1, name: "Mercure", emoji: "☿️", color: "#94A3B8" },
@@ -29,6 +31,8 @@ interface Card {
 
 export default function PlanetsMemoryGame() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [score, setScore] = useState(0);
   const [moves, setMoves] = useState(0);
   const [cards, setCards] = useState<Card[]>([]);
@@ -251,196 +255,197 @@ export default function PlanetsMemoryGame() {
 const { width } = Dimensions.get("window");
 const cardSize = (width - 72) / 4;
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#ECFDF5",
-  },
-  header: {
-    paddingTop: 56,
-    paddingBottom: 24,
-    paddingHorizontal: 24,
-  },
-  backButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  headerContent: {
-    gap: 16,
-  },
-  title: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 28,
-    color: "white",
-  },
-  statsRow: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  statBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 16,
-  },
-  statLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 14,
-    color: "white",
-  },
-  statText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: "white",
-  },
-  content: {
-    flex: 1,
-    padding: 24,
-  },
-  instruction: {
-    fontFamily: FONTS.secondary,
-    fontSize: 18,
-    color: COLORS.secondary[700],
-    textAlign: "center",
-    marginBottom: 24,
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    justifyContent: "center",
-  },
-  cardWrapper: {
-    width: cardSize,
-    height: cardSize * 1.2,
-  },
-  card: {
-    width: "100%",
-    height: "100%",
-    borderRadius: 16,
-    backgroundColor: "white",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  cardPressed: {
-    transform: [{ scale: 0.95 }],
-  },
-  cardMatched: {
-    opacity: 0.6,
-  },
-  cardFront: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: 16,
-    padding: 8,
-    gap: 4,
-  },
-  cardEmoji: {
-    fontSize: 36,
-  },
-  cardName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 12,
-    color: COLORS.secondary[900],
-    textAlign: "center",
-  },
-  cardBack: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#10B981",
-    borderRadius: 16,
-  },
-  cardBackIcon: {
-    fontSize: 40,
-  },
-  winOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0,0,0,0.7)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
-  },
-  winCard: {
-    backgroundColor: "white",
-    borderRadius: 32,
-    padding: 32,
-    alignItems: "center",
-    gap: 20,
-    width: "100%",
-    maxWidth: 400,
-  },
-  winTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 36,
-    color: COLORS.secondary[900],
-  },
-  winMessage: {
-    fontFamily: FONTS.secondary,
-    fontSize: 18,
-    color: COLORS.secondary[600],
-    textAlign: "center",
-  },
-  winScore: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: "#FEF3C7",
-    paddingHorizontal: 24,
-    paddingVertical: 16,
-    borderRadius: 20,
-  },
-  winScoreText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 28,
-    color: COLORS.secondary[900],
-  },
-  winButtons: {
-    flexDirection: "row",
-    gap: 12,
-    width: "100%",
-  },
-  playAgainButton: {
-    flex: 1,
-    backgroundColor: "#10B981",
-    paddingVertical: 16,
-    borderRadius: 20,
-    alignItems: "center",
-  },
-  backToMenuButton: {
-    flex: 1,
-    backgroundColor: COLORS.secondary[200],
-    paddingVertical: 16,
-    borderRadius: 20,
-    alignItems: "center",
-  },
-  buttonPressed: {
-    transform: [{ scale: 0.95 }],
-  },
-  playAgainText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "white",
-  },
-  backToMenuText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: COLORS.secondary[900],
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: "#ECFDF5",
+    },
+    header: {
+      paddingTop: 56,
+      paddingBottom: 24,
+      paddingHorizontal: 24,
+    },
+    backButton: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: "rgba(255,255,255,0.2)",
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 16,
+    },
+    headerContent: {
+      gap: 16,
+    },
+    title: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 28,
+      color: "white",
+    },
+    statsRow: {
+      flexDirection: "row",
+      gap: 12,
+    },
+    statBox: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: "rgba(255,255,255,0.2)",
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderRadius: 16,
+    },
+    statLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      color: "white",
+    },
+    statText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: "white",
+    },
+    content: {
+      flex: 1,
+      padding: 24,
+    },
+    instruction: {
+      fontFamily: FONTS.secondary,
+      fontSize: 18,
+      color: colors.textSecondary,
+      textAlign: "center",
+      marginBottom: 24,
+    },
+    grid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      justifyContent: "center",
+    },
+    cardWrapper: {
+      width: cardSize,
+      height: cardSize * 1.2,
+    },
+    card: {
+      width: "100%",
+      height: "100%",
+      borderRadius: 16,
+      backgroundColor: colors.surface,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
+      elevation: 3,
+    },
+    cardPressed: {
+      transform: [{ scale: 0.95 }],
+    },
+    cardMatched: {
+      opacity: 0.6,
+    },
+    cardFront: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      borderRadius: 16,
+      padding: 8,
+      gap: 4,
+    },
+    cardEmoji: {
+      fontSize: 36,
+    },
+    cardName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 12,
+      color: colors.textPrimary,
+      textAlign: "center",
+    },
+    cardBack: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: "#10B981",
+      borderRadius: 16,
+    },
+    cardBackIcon: {
+      fontSize: 40,
+    },
+    winOverlay: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: "rgba(0,0,0,0.7)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 24,
+    },
+    winCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 32,
+      padding: 32,
+      alignItems: "center",
+      gap: 20,
+      width: "100%",
+      maxWidth: 400,
+    },
+    winTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 36,
+      color: colors.textPrimary,
+    },
+    winMessage: {
+      fontFamily: FONTS.secondary,
+      fontSize: 18,
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
+    winScore: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      backgroundColor: "#FEF3C7",
+      paddingHorizontal: 24,
+      paddingVertical: 16,
+      borderRadius: 20,
+    },
+    winScoreText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 28,
+      color: colors.textPrimary,
+    },
+    winButtons: {
+      flexDirection: "row",
+      gap: 12,
+      width: "100%",
+    },
+    playAgainButton: {
+      flex: 1,
+      backgroundColor: "#10B981",
+      paddingVertical: 16,
+      borderRadius: 20,
+      alignItems: "center",
+    },
+    backToMenuButton: {
+      flex: 1,
+      backgroundColor: COLORS.secondary[200],
+      paddingVertical: 16,
+      borderRadius: 20,
+      alignItems: "center",
+    },
+    buttonPressed: {
+      transform: [{ scale: 0.95 }],
+    },
+    playAgainText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: "white",
+    },
+    backToMenuText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+    },
+  });

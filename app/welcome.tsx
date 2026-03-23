@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useMemo } from "react";
 import {
   View,
   Text,
@@ -22,6 +22,8 @@ import { Image } from "expo-image";
 
 import { FONTS } from "@/config/fonts";
 import { ASSETS } from "@/config/assets";
+import { useTheme } from "@/hooks/use-theme";
+import { type ThemeColors } from "@/constants/theme";
 
 const { width } = Dimensions.get("window");
 
@@ -62,10 +64,12 @@ const Slide = ({
   item,
   index,
   scrollX,
+  colors,
 }: {
   item: (typeof SLIDES)[0];
   index: number;
   scrollX: SharedValue<number>;
+  colors: ThemeColors;
 }) => {
   const inputRange = [(index - 1) * width, index * width, (index + 1) * width];
 
@@ -96,35 +100,87 @@ const Slide = ({
   });
 
   return (
-    <View style={[styles.slide, { width }]}>
-      <Animated.View style={[styles.slideContent, animatedStyle]}>
+    <View style={[slideStyles.slide, { width }]}>
+      <Animated.View style={[slideStyles.slideContent, animatedStyle]}>
         <View
-          style={[styles.iconContainer, { backgroundColor: item.color + "15" }]}
+          style={[slideStyles.iconContainer, { backgroundColor: item.color + "15" }]}
         >
           {item.icon}
         </View>
 
-        <Animated.View style={[styles.imageContainer, imageStyle]}>
+        <Animated.View style={[slideStyles.imageContainer, imageStyle]}>
           <Image
             source={item.image}
-            style={styles.image}
+            style={slideStyles.image}
             contentFit="contain"
           />
         </Animated.View>
 
-        <View style={styles.textContainer}>
-          <Text style={styles.title}>
+        <View style={slideStyles.textContainer}>
+          <Text style={[slideStyles.title, { color: colors.textPrimary }]}>
             {item.title}{" "}
-            <Text style={[styles.highlight, { color: item.color }]}>
+            <Text style={[slideStyles.highlight, { color: item.color }]}>
               {item.highlight}
             </Text>
           </Text>
-          <Text style={styles.description}>{item.description}</Text>
+          <Text style={[slideStyles.description, { color: colors.textSecondary }]}>
+            {item.description}
+          </Text>
         </View>
       </Animated.View>
     </View>
   );
 };
+
+const slideStyles = StyleSheet.create({
+  slide: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  slideContent: {
+    alignItems: "center",
+    paddingHorizontal: 24,
+  },
+  iconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 24,
+  },
+  imageContainer: {
+    width: width * 0.7,
+    height: width * 0.7,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 32,
+  },
+  image: {
+    width: "100%",
+    height: "100%",
+  },
+  textContainer: {
+    alignItems: "center",
+    paddingHorizontal: 16,
+  },
+  title: {
+    fontFamily: FONTS.fredoka,
+    fontSize: 32,
+    textAlign: "center",
+    marginBottom: 12,
+    lineHeight: 40,
+  },
+  highlight: {
+    fontFamily: FONTS.fredoka,
+  },
+  description: {
+    fontSize: 16,
+    textAlign: "center",
+    lineHeight: 24,
+    maxWidth: 320,
+  },
+});
 
 const PaginationDot = ({
   index,
@@ -153,12 +209,19 @@ const PaginationDot = ({
     return { width: dotWidth, opacity, backgroundColor: color };
   });
 
-  return <Animated.View style={[styles.dot, animatedStyle]} />;
+  return <Animated.View style={[paginationStyles.dot, animatedStyle]} />;
 };
+
+const paginationStyles = StyleSheet.create({
+  dot: {
+    height: 8,
+    borderRadius: 4,
+  },
+});
 
 const Pagination = ({ scrollX }: { scrollX: SharedValue<number> }) => {
   return (
-    <View style={styles.paginationContainer}>
+    <View style={footerStyles.paginationContainer}>
       {SLIDES.map((slide, index) => (
         <PaginationDot
           key={index}
@@ -171,8 +234,18 @@ const Pagination = ({ scrollX }: { scrollX: SharedValue<number> }) => {
   );
 };
 
+const footerStyles = StyleSheet.create({
+  paginationContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+});
+
 export default function WelcomeScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const scrollX = useSharedValue(0);
   const flatListRef = useRef<FlatList>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -212,7 +285,7 @@ export default function WelcomeScreen() {
         data={SLIDES}
         keyExtractor={(item) => item.id}
         renderItem={({ item, index }) => (
-          <Slide item={item} index={index} scrollX={scrollX} />
+          <Slide item={item} index={index} scrollX={scrollX} colors={colors} />
         )}
         horizontal
         pagingEnabled
@@ -240,106 +313,49 @@ export default function WelcomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  skipButton: {
-    position: "absolute",
-    top: 20,
-    right: 24,
-    zIndex: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 30,
-    backgroundColor: "#F8FAFC",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  skipText: {
-    fontSize: 14,
-    color: "#64748B",
-    fontWeight: "600",
-  },
-  slide: {
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  slideContent: {
-    alignItems: "center",
-    paddingHorizontal: 24,
-  },
-  iconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 24,
-  },
-  imageContainer: {
-    width: width * 0.7,
-    height: width * 0.7,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 32,
-  },
-  image: {
-    width: "100%",
-    height: "100%",
-  },
-  textContainer: {
-    alignItems: "center",
-    paddingHorizontal: 16,
-  },
-  title: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 32,
-    color: "#1E293B",
-    textAlign: "center",
-    marginBottom: 12,
-    lineHeight: 40,
-  },
-  highlight: {
-    fontFamily: FONTS.fredoka,
-  },
-  description: {
-    fontSize: 16,
-    color: "#64748B",
-    textAlign: "center",
-    lineHeight: 24,
-    maxWidth: 320,
-  },
-  footer: {
-    position: "absolute",
-    bottom: 40,
-    left: 0,
-    right: 0,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 24,
-  },
-  paginationContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  dot: {
-    height: 8,
-    borderRadius: 4,
-  },
-  button: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    skipButton: {
+      position: "absolute",
+      top: 20,
+      right: 24,
+      zIndex: 10,
+      paddingVertical: 8,
+      paddingHorizontal: 16,
+      borderRadius: 30,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    skipText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    footer: {
+      position: "absolute",
+      bottom: 40,
+      left: 0,
+      right: 0,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 24,
+    },
+    button: {
+      width: 56,
+      height: 56,
+      borderRadius: 18,
+      justifyContent: "center",
+      alignItems: "center",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+  });

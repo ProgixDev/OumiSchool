@@ -17,6 +17,8 @@ export interface AuthUser {
   id: string;
   email: string;
   role: string;
+  parent?: { firstName: string; lastName: string; avatarUrl?: string | null } | null;
+  tutor?: { firstName?: string; lastName?: string } | null;
 }
 
 export interface AuthResponse {
@@ -32,6 +34,8 @@ export interface UserProfile {
   email: string;
   role: string;
   status: string;
+  parent?: { firstName: string; lastName: string; avatarUrl?: string | null } | null;
+  tutor?: { firstName?: string; lastName?: string } | null;
   child?: {
     id: string;
     name: string;
@@ -76,3 +80,36 @@ export const authApi = {
   changePassword: (currentPassword: string, newPassword: string) =>
     apiClient.put("/users/me/password", { currentPassword, newPassword }),
 };
+
+export function extractDisplayName(user: {
+  email: string;
+  role: string;
+  parent?: { firstName: string; lastName: string } | null;
+  tutor?: { firstName?: string; lastName?: string } | null;
+  child?: { name: string } | null;
+}): string {
+  const role = user.role.toUpperCase();
+  if (role === "PARENT" && user.parent) {
+    return `${user.parent.firstName} ${user.parent.lastName}`.trim();
+  }
+  if (role === "TUTOR" && user.tutor?.firstName) {
+    return `${user.tutor.firstName} ${user.tutor.lastName ?? ""}`.trim();
+  }
+  if (role === "CHILD" && user.child?.name) {
+    return user.child.name;
+  }
+  return user.email.split("@")[0];
+}
+
+const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000";
+
+export function extractAvatarUrl(user: {
+  role: string;
+  parent?: { avatarUrl?: string | null } | null;
+}): string | undefined {
+  const url = user.role.toUpperCase() === "PARENT" ? user.parent?.avatarUrl : undefined;
+  if (!url) return undefined;
+  // Backend stores relative paths like /uploads/file.jpg — resolve to full URL
+  if (url.startsWith("/")) return `${API_BASE}${url}`;
+  return url;
+}

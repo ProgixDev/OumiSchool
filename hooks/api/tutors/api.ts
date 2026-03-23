@@ -17,6 +17,7 @@ export interface TutorListItem {
   location: string | null;
   rating: number;
   reviewsCount: number;
+  experience: string | null;
   user: TutorUser;
 }
 

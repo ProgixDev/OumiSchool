@@ -10,11 +10,11 @@ import {
   Share,
   Linking,
   FlatList,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Download,
-  Star,
   Filter,
   ArrowLeft,
   Share2,
@@ -52,6 +52,8 @@ import {
 import { COLORS as THEME_COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { RADIUS } from "@/constants/tokens";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { Avatar } from "@/components/ui/Avatar";
 import {
@@ -60,31 +62,15 @@ import {
   VideoViewer,
 } from "@/components/resource-viewers";
 
-const COLORS = {
-  primary: THEME.colors.primary,
-  secondary: THEME.colors.secondaryLight,
-  text: THEME.colors.text,
-  subtext: THEME.colors.subtext,
-  accent: THEME.colors.accent,
-  white: THEME.colors.white,
-  success: THEME.colors.success,
-  warning: THEME.colors.warning,
-  error: THEME.colors.error,
-};
-
 type ResourceType = "all" | "PDF" | "Video" | "Exercice" | "Interactive";
 type PriceFilter = "all" | "free" | "paid";
-type LevelFilter = "all" | "beginner" | "intermediate" | "advanced";
 
 interface Resource {
   id: string;
   title: string;
   subject: string;
   type: "PDF" | "Video" | "Exercice" | "Interactive";
-  level: string;
-  pages: number;
   downloads: string;
-  rating: number;
   color: string;
   content: string;
   summary: string[];
@@ -98,9 +84,11 @@ interface Resource {
 }
 
 export default function LibraryScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const qc = useQueryClient();
-  const { data: apiResources = [] } = useResources();
+  const { data: apiResources = [], isLoading } = useResources();
   const trackDownloadMutation = useTrackResourceDownload();
   const addToLibraryMutation = useAddToLibrary();
   const { payForResource } = usePayment();
@@ -166,7 +154,6 @@ export default function LibraryScreen() {
   } | null>(null);
   const [selectedType, setSelectedType] = useState<ResourceType>("all");
   const [selectedPrice, setSelectedPrice] = useState<PriceFilter>("all");
-  const [selectedLevel, setSelectedLevel] = useState<LevelFilter>("all");
 
   const subjects = useMemo(() => {
     const uniqueSubjects = new Set(
@@ -190,10 +177,7 @@ export default function LibraryScreen() {
                 : resource.type === "audio"
                   ? ("Exercice" as const)
                   : ("PDF" as const),
-          level: "Tous niveaux",
-          pages: 1,
           downloads: resource.downloads?.toString() ?? "0",
-          rating: 5,
           color: resource.type === "interactive" ? "#00838F" : "#6366F1",
           summary: resource.description
             ? [resource.description]
@@ -352,18 +336,14 @@ export default function LibraryScreen() {
         selectedPrice === "all" ||
         (selectedPrice === "free" && !res.isPaid) ||
         (selectedPrice === "paid" && res.isPaid);
-      const matchesLevel =
-        selectedLevel === "all" ||
-        res.level.toLowerCase().includes(selectedLevel);
 
-      return matchesSubject && matchesType && matchesPrice && matchesLevel;
+      return matchesSubject && matchesType && matchesPrice;
     });
   }, [
     activeTab,
     selectedSubject,
     selectedType,
     selectedPrice,
-    selectedLevel,
     serverResources,
     ownedResources,
   ]);
@@ -372,16 +352,14 @@ export default function LibraryScreen() {
     let count = 0;
     if (selectedType !== "all") count++;
     if (selectedPrice !== "all") count++;
-    if (selectedLevel !== "all") count++;
     if (selectedSubject !== "all") count++;
     return count;
-  }, [selectedType, selectedPrice, selectedLevel, selectedSubject]);
+  }, [selectedType, selectedPrice, selectedSubject]);
 
   const clearFilters = useCallback(() => {
     setSelectedSubject("all");
     setSelectedType("all");
     setSelectedPrice("all");
-    setSelectedLevel("all");
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   }, []);
 
@@ -392,7 +370,7 @@ export default function LibraryScreen() {
           <View style={styles.filterPanelHeader}>
             <Text style={styles.filterPanelTitle}>Filtres</Text>
             <TouchableOpacity onPress={() => setShowFilters(false)}>
-              <X size={24} color={COLORS.text} />
+              <X size={24} color={colors.textPrimary} />
             </TouchableOpacity>
           </View>
 
@@ -455,45 +433,6 @@ export default function LibraryScreen() {
                         : price === "free"
                           ? "Gratuit"
                           : "Payant"}
-                    </Text>
-                  </HapticPressable>
-                ))}
-              </View>
-            </View>
-
-            <View style={styles.filterSection}>
-              <Text style={styles.filterSectionTitle}>Niveau</Text>
-              <View style={styles.filterChips}>
-                {(
-                  [
-                    "all",
-                    "beginner",
-                    "intermediate",
-                    "advanced",
-                  ] as LevelFilter[]
-                ).map((level) => (
-                  <HapticPressable
-                    key={level}
-                    style={[
-                      styles.filterChip,
-                      selectedLevel === level && styles.filterChipActive,
-                    ]}
-                    onPress={() => setSelectedLevel(level)}
-                    hapticType="selection"
-                  >
-                    <Text
-                      style={[
-                        styles.filterChipText,
-                        selectedLevel === level && styles.filterChipTextActive,
-                      ]}
-                    >
-                      {level === "all"
-                        ? "Tous"
-                        : level === "beginner"
-                          ? "Débutant"
-                          : level === "intermediate"
-                            ? "Intermédiaire"
-                            : "Avancé"}
                     </Text>
                   </HapticPressable>
                 ))}
@@ -597,7 +536,7 @@ export default function LibraryScreen() {
             </View>
             {isSystem && (
               <View style={styles.systemBadge}>
-                <Shield size={10} color={COLORS.success} />
+                <Shield size={10} color={colors.success} />
                 <Text style={styles.systemBadgeText}>Système</Text>
               </View>
             )}
@@ -605,7 +544,7 @@ export default function LibraryScreen() {
           <View style={styles.cardPrice}>
             {item.isPaid ? (
               <View style={styles.paidBadge}>
-                <CreditCard size={12} color={COLORS.primary} />
+                <CreditCard size={12} color={colors.primary} />
                 <Text style={styles.paidBadgeText}>
                   {(item.price! / 100).toFixed(2)} €
                 </Text>
@@ -626,22 +565,12 @@ export default function LibraryScreen() {
           <Text style={styles.cardSubject} numberOfLines={1}>
             {item.subject}
           </Text>
-          <Text style={styles.cardDot}>•</Text>
-          <Text style={styles.cardLevel}>{item.level}</Text>
         </View>
 
         <View style={styles.cardFooter}>
           <View style={styles.cardStats}>
             <View style={styles.statItem}>
-              <Star
-                size={12}
-                color={THEME.colors.accent}
-                fill={THEME.colors.accent}
-              />
-              <Text style={styles.statText}>{item.rating}</Text>
-            </View>
-            <View style={styles.statItem}>
-              <Download size={12} color={COLORS.subtext} />
+              <Download size={12} color={colors.textSecondary} />
               <Text style={styles.statText}>{item.downloads}</Text>
             </View>
           </View>
@@ -664,7 +593,7 @@ export default function LibraryScreen() {
               </>
             ) : (
               <View style={styles.systemIcon}>
-                <Shield size={14} color={COLORS.success} />
+                <Shield size={14} color={colors.success} />
               </View>
             )}
           </View>
@@ -672,7 +601,7 @@ export default function LibraryScreen() {
 
         {((!item.hasEntitlement && item.isPaid) || blockedByPlan) && (
           <View style={styles.lockedOverlay}>
-            <Lock size={20} color={COLORS.white} />
+            <Lock size={20} color="white" />
             <Text style={styles.lockedText}>
               {blockedByPlan ? "Abonnement requis" : "Réservé aux abonnés"}
             </Text>
@@ -690,7 +619,7 @@ export default function LibraryScreen() {
             onPress={() => setIsViewerVisible(false)}
             style={styles.viewerBackBtn}
           >
-            <ArrowLeft size={24} color={COLORS.text} />
+            <ArrowLeft size={24} color={colors.textPrimary} />
           </TouchableOpacity>
           <Text style={styles.viewerHeaderTitle} numberOfLines={1}>
             {selectedResource?.title}
@@ -703,7 +632,7 @@ export default function LibraryScreen() {
             }
             style={styles.viewerShareBtn}
           >
-            <Share2 size={22} color={COLORS.text} />
+            <Share2 size={22} color={colors.textPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -729,7 +658,7 @@ export default function LibraryScreen() {
               )}
               {selectedResource?.isSystemResource && (
                 <View style={styles.viewerSystemBadge}>
-                  <Shield size={12} color={COLORS.success} />
+                  <Shield size={12} color={colors.success} />
                   <Text style={styles.viewerSystemBadgeText}>
                     Ressource système
                   </Text>
@@ -767,7 +696,7 @@ export default function LibraryScreen() {
               ) : (
                 <View style={styles.viewerSystemRow}>
                   <View style={styles.viewerSystemIcon}>
-                    <Shield size={20} color={COLORS.success} />
+                    <Shield size={20} color={colors.success} />
                   </View>
                   <View>
                     <Text style={styles.viewerSystemLabel}>
@@ -783,26 +712,9 @@ export default function LibraryScreen() {
 
             <View style={styles.viewerStats}>
               <View style={styles.viewerStatItem}>
-                <Star
-                  size={14}
-                  color={THEME.colors.accent}
-                  fill={THEME.colors.accent}
-                />
-                <Text style={styles.viewerStatText}>
-                  {selectedResource?.rating}/5
-                </Text>
-              </View>
-              <View style={styles.viewerStatItem}>
-                <Download size={14} color={COLORS.subtext} />
+                <Download size={14} color={colors.textSecondary} />
                 <Text style={styles.viewerStatText}>
                   {selectedResource?.downloads} t&eacute;l&eacute;chargements
-                </Text>
-              </View>
-              <View style={styles.viewerStatItem}>
-                <BookOpen size={14} color={COLORS.subtext} />
-                <Text style={styles.viewerStatText}>
-                  {selectedResource?.pages} page
-                  {selectedResource?.pages !== 1 ? "s" : ""}
                 </Text>
               </View>
             </View>
@@ -817,7 +729,7 @@ export default function LibraryScreen() {
                   <Text style={styles.subHeading}>Points cls retenir :</Text>
                   {selectedResource.summary.map((point, index) => (
                     <View key={index} style={styles.pointRow}>
-                      <CheckCircle2 size={16} color={COLORS.success} />
+                      <CheckCircle2 size={16} color={colors.success} />
                       <Text style={styles.pointText}>{point}</Text>
                     </View>
                   ))}
@@ -825,10 +737,7 @@ export default function LibraryScreen() {
               )}
 
             <View style={styles.footerNote}>
-              <Text style={styles.noteText}>
-                Page 1 sur {selectedResource?.pages} • Support pédagogique
-                certifié
-              </Text>
+              <Text style={styles.noteText}>Support pédagogique certifié</Text>
             </View>
           </View>
         </ScrollView>
@@ -843,7 +752,7 @@ export default function LibraryScreen() {
                 openInAppViewer(selectedResource);
               }}
             >
-              <Globe size={20} color={COLORS.white} />
+              <Globe size={20} color="white" />
               <Text style={styles.mainDownloadText}>▶ Lancer</Text>
             </TouchableOpacity>
           ) : selectedResource?.isPaid && !selectedResource.hasEntitlement ? (
@@ -853,7 +762,7 @@ export default function LibraryScreen() {
                 selectedResource && handleDownload(selectedResource)
               }
             >
-              <CreditCard size={20} color={COLORS.white} />
+              <CreditCard size={20} color="white" />
               <Text style={styles.buyButtonText}>
                 Acheter pour{" "}
                 {selectedResource?.price
@@ -886,9 +795,9 @@ export default function LibraryScreen() {
               disabled={addToLibraryMutation.isPending}
             >
               {selectedResource?.hasEntitlement ? (
-                <BookmarkCheck size={20} color={COLORS.white} />
+                <BookmarkCheck size={20} color="white" />
               ) : (
-                <BookmarkPlus size={20} color={COLORS.white} />
+                <BookmarkPlus size={20} color="white" />
               )}
               <Text style={styles.addToLibraryText}>
                 {addToLibraryMutation.isPending
@@ -905,13 +814,8 @@ export default function LibraryScreen() {
                 openInAppViewer(selectedResource);
               }}
             >
-              <Download size={20} color={COLORS.white} />
-              <Text style={styles.mainDownloadText}>
-                Ouvrir le fichier
-                {selectedResource?.pages
-                  ? ` (${selectedResource.pages} pages)`
-                  : ""}
-              </Text>
+              <Download size={20} color="white" />
+              <Text style={styles.mainDownloadText}>Ouvrir le fichier</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -933,7 +837,7 @@ export default function LibraryScreen() {
           ]}
           onPress={() => setShowFilters(true)}
         >
-          <Filter size={20} color={COLORS.text} />
+          <Filter size={20} color={colors.textPrimary} />
           {activeFiltersCount > 0 && (
             <View style={styles.filterBadge}>
               <Text style={styles.filterBadgeText}>{activeFiltersCount}</Text>
@@ -950,7 +854,9 @@ export default function LibraryScreen() {
         >
           <LayoutGrid
             size={16}
-            color={activeTab === "browse" ? COLORS.primary : COLORS.subtext}
+            color={
+              activeTab === "browse" ? colors.primary : colors.textSecondary
+            }
           />
           <Text
             style={[
@@ -967,7 +873,9 @@ export default function LibraryScreen() {
         >
           <FolderHeart
             size={16}
-            color={activeTab === "owned" ? COLORS.primary : COLORS.subtext}
+            color={
+              activeTab === "owned" ? colors.primary : colors.textSecondary
+            }
           />
           <Text
             style={[
@@ -1051,40 +959,46 @@ export default function LibraryScreen() {
                     : "Payant"}
               </Text>
               {price === "all" && (
-                <ChevronDown size={14} color={COLORS.subtext} />
+                <ChevronDown size={14} color={colors.textSecondary} />
               )}
             </HapticPressable>
           ))}
         </ScrollView>
       </View>
 
-      <FlatList
-        data={filteredResources}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContainer}
-        showsVerticalScrollIndicator={false}
-        renderItem={renderResourceCard}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <BookOpen size={48} color={COLORS.subtext} />
-            <Text style={styles.emptyText}>
-              {activeTab === "owned"
-                ? "Vous n'avez pas encore de ressources"
-                : "Aucune ressource trouvée"}
-            </Text>
-            {activeFiltersCount > 0 && (
-              <TouchableOpacity
-                style={styles.clearFiltersEmpty}
-                onPress={clearFilters}
-              >
-                <Text style={styles.clearFiltersEmptyText}>
-                  Réinitialiser les filtres
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        }
-      />
+      {isLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      ) : (
+        <FlatList
+          data={filteredResources}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.listContainer}
+          showsVerticalScrollIndicator={false}
+          renderItem={renderResourceCard}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <BookOpen size={48} color={colors.textSecondary} />
+              <Text style={styles.emptyText}>
+                {activeTab === "owned"
+                  ? "Vous n'avez pas encore de ressources"
+                  : "Aucune ressource trouvée"}
+              </Text>
+              {activeFiltersCount > 0 && (
+                <TouchableOpacity
+                  style={styles.clearFiltersEmpty}
+                  onPress={clearFilters}
+                >
+                  <Text style={styles.clearFiltersEmptyText}>
+                    Réinitialiser les filtres
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          }
+        />
+      )}
 
       {renderFilterPanel()}
       {renderViewerModal()}
@@ -1143,10 +1057,10 @@ export default function LibraryScreen() {
               ]}
             >
               {feedbackModal.type === "success" && (
-                <CheckCircle2 size={32} color={COLORS.success} />
+                <CheckCircle2 size={32} color={colors.success} />
               )}
               {feedbackModal.type === "error" && (
-                <X size={32} color={COLORS.error} />
+                <X size={32} color={colors.error} />
               )}
               {feedbackModal.type === "info" && (
                 <Info size={32} color={THEME_COLORS.primary.DEFAULT} />
@@ -1229,7 +1143,7 @@ export default function LibraryScreen() {
                 style={[styles.upgradeModalBtn, styles.upgradeModalBtnPrimary]}
                 onPress={() => {
                   setUpgradeModalVisible(false);
-                  router.push("/parent/pricing");
+                  router.push("/parent/profile/subscription");
                 }}
               >
                 <Text
@@ -1255,781 +1169,787 @@ export default function LibraryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: THEME.colors.white },
-  tabs: {
-    flexDirection: "row",
-    marginHorizontal: THEME.spacing.xxl,
-    marginBottom: THEME.spacing.md,
-    backgroundColor: THEME.colors.secondaryLight,
-    borderRadius: THEME.radius.lg,
-    padding: 4,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  tab: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: THEME.radius.md,
-  },
-  tabActive: {
-    backgroundColor: THEME.colors.white,
-    boxShadow: "0 2px 4px rgba(0, 0, 0, 0.05)",
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: COLORS.subtext,
-  },
-  tabTextActive: {
-    color: THEME.colors.primary,
-    fontWeight: "600",
-  },
-  tabBadge: {
-    backgroundColor: COLORS.secondary,
-    borderRadius: 10,
-    minWidth: 20,
-    height: 20,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 6,
-  },
-  tabBadgeActive: {
-    backgroundColor: THEME.colors.primary,
-  },
-  tabBadgeText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: COLORS.subtext,
-  },
-  tabBadgeTextActive: {
-    color: THEME.colors.white,
-  },
-  subscriptionBar: {
-    marginHorizontal: THEME.spacing.xxl,
-    marginTop: THEME.spacing.md,
-    marginBottom: THEME.spacing.xs,
-  },
-  subscriptionBarActive: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FEF3C7",
-    borderRadius: THEME.radius.lg,
-    padding: THEME.spacing.md,
-    borderWidth: 1,
-    borderColor: "#FCD34D",
-  },
-  subscriptionBarInactive: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F3F4F6",
-    borderRadius: THEME.radius.lg,
-    padding: THEME.spacing.md,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-  },
-  subscriptionBarIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: THEME.colors.white,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: THEME.spacing.md,
-  },
-  subscriptionBarContent: { flex: 1 },
-  subscriptionBarTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: THEME.colors.text,
-    marginBottom: 2,
-  },
-  subscriptionBarSubtitle: {
-    fontSize: 12,
-    color: COLORS.subtext,
-  },
-  subscriptionBarBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#D1FAE5",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  subscriptionBarBadgeText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#059669",
-  },
-  subscriptionBarUpgrade: {
-    backgroundColor: THEME.colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  subscriptionBarUpgradeText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: THEME.colors.white,
-  },
-  header: {
-    paddingHorizontal: THEME.spacing.xxl,
-    paddingVertical: THEME.spacing.md,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  headerLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: THEME.colors.primary,
-    letterSpacing: 1.2,
-    marginBottom: 4,
-  },
-  headerTitle: {
-    fontFamily: "Fredoka_400Regular",
-    fontSize: 28,
-    color: THEME.colors.text,
-  },
-  filterBtn: {
-    padding: 10,
-    backgroundColor: THEME.colors.secondaryLight,
-    borderRadius: THEME.radius.md,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  filterBtnActive: {
-    backgroundColor: THEME.colors.primary,
-  },
-  filterBadge: {
-    position: "absolute",
-    top: -4,
-    right: -4,
-    backgroundColor: THEME.colors.error,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  filterBadgeText: {
-    color: THEME.colors.white,
-    fontSize: 10,
-    fontWeight: "700",
-  },
-  searchBox: {
-    marginHorizontal: THEME.spacing.xxl,
-    marginBottom: THEME.spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: THEME.colors.secondaryLight,
-    padding: THEME.spacing.md,
-    borderRadius: THEME.radius.lg,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  searchInput: { flex: 1, marginLeft: 10, fontSize: 16 },
-  quickFilters: {
-    marginBottom: THEME.spacing.md,
-  },
-  filterContainer: {
-    paddingHorizontal: THEME.spacing.xxl,
-    gap: THEME.spacing.sm,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  quickFilterChip: {
-    paddingHorizontal: THEME.spacing.lg,
-    paddingVertical: 7,
-    backgroundColor: THEME.colors.secondaryLight,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  quickFilterChipActive: {
-    backgroundColor: THEME.colors.primary,
-    borderColor: THEME.colors.primary,
-  },
-  quickFilterText: {
-    fontSize: 13,
-    color: THEME.colors.subtext,
-    fontWeight: "500",
-  },
-  quickFilterTextActive: {
-    color: THEME.colors.white,
-  },
-  quickFilterDivider: {
-    width: 1,
-    height: 20,
-    backgroundColor: THEME.colors.border,
-    marginHorizontal: 4,
-  },
-  listContainer: {
-    paddingHorizontal: THEME.spacing.xxl,
-    paddingBottom: 40,
-  },
-  emptyContainer: {
-    alignItems: "center",
-    paddingVertical: 60,
-  },
-  emptyText: {
-    fontSize: 16,
-    color: THEME.colors.subtext,
-    marginTop: 12,
-  },
-  clearFiltersEmpty: {
-    marginTop: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: THEME.colors.secondaryLight,
-    borderRadius: 16,
-  },
-  clearFiltersEmptyText: {
-    fontSize: 14,
-    color: THEME.colors.primary,
-    fontWeight: "500",
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.surface },
+    loadingContainer: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    tabs: {
+      flexDirection: "row",
+      marginHorizontal: THEME.spacing.xxl,
+      marginBottom: THEME.spacing.md,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: THEME.radius.lg,
+      padding: 4,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    tab: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 10,
+      borderRadius: THEME.radius.md,
+    },
+    tabActive: {
+      backgroundColor: colors.surface,
+      boxShadow: "0 2px 4px rgba(0, 0, 0, 0.05)",
+    },
+    tabText: {
+      fontSize: 14,
+      fontWeight: "500",
+      color: colors.textSecondary,
+    },
+    tabTextActive: {
+      color: colors.primary,
+      fontWeight: "600",
+    },
+    tabBadge: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 10,
+      minWidth: 20,
+      height: 20,
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 6,
+    },
+    tabBadgeActive: {
+      backgroundColor: colors.primary,
+    },
+    tabBadgeText: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    tabBadgeTextActive: {
+      color: colors.textOnPrimary,
+    },
+    subscriptionBar: {
+      marginHorizontal: THEME.spacing.xxl,
+      marginTop: THEME.spacing.md,
+      marginBottom: THEME.spacing.xs,
+    },
+    subscriptionBarActive: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: "#FEF3C7",
+      borderRadius: THEME.radius.lg,
+      padding: THEME.spacing.md,
+      borderWidth: 1,
+      borderColor: "#FCD34D",
+    },
+    subscriptionBarInactive: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: "#F3F4F6",
+      borderRadius: THEME.radius.lg,
+      padding: THEME.spacing.md,
+      borderWidth: 1,
+      borderColor: "#E5E7EB",
+    },
+    subscriptionBarIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.surface,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: THEME.spacing.md,
+    },
+    subscriptionBarContent: { flex: 1 },
+    subscriptionBarTitle: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    subscriptionBarSubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    subscriptionBarBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: "#D1FAE5",
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 12,
+    },
+    subscriptionBarBadgeText: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: "#059669",
+    },
+    subscriptionBarUpgrade: {
+      backgroundColor: colors.primary,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 16,
+    },
+    subscriptionBarUpgradeText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textOnPrimary,
+    },
+    header: {
+      paddingHorizontal: THEME.spacing.xxl,
+      paddingVertical: THEME.spacing.md,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    headerLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primary,
+      letterSpacing: 1.2,
+      marginBottom: 4,
+    },
+    headerTitle: {
+      fontFamily: "Fredoka_400Regular",
+      fontSize: 28,
+      color: colors.textPrimary,
+    },
+    filterBtn: {
+      padding: 10,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: THEME.radius.md,
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    filterBtnActive: {
+      backgroundColor: colors.primary,
+    },
+    filterBadge: {
+      position: "absolute",
+      top: -4,
+      right: -4,
+      backgroundColor: colors.error,
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    filterBadgeText: {
+      color: colors.textOnPrimary,
+      fontSize: 10,
+      fontWeight: "700",
+    },
+    searchBox: {
+      marginHorizontal: THEME.spacing.xxl,
+      marginBottom: THEME.spacing.md,
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surfaceSecondary,
+      padding: THEME.spacing.md,
+      borderRadius: THEME.radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    searchInput: { flex: 1, marginLeft: 10, fontSize: 16 },
+    quickFilters: {
+      marginBottom: THEME.spacing.md,
+    },
+    filterContainer: {
+      paddingHorizontal: THEME.spacing.xxl,
+      gap: THEME.spacing.sm,
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    quickFilterChip: {
+      paddingHorizontal: THEME.spacing.lg,
+      paddingVertical: 7,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    quickFilterChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    quickFilterText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      fontWeight: "500",
+    },
+    quickFilterTextActive: {
+      color: colors.textOnPrimary,
+    },
+    quickFilterDivider: {
+      width: 1,
+      height: 20,
+      backgroundColor: colors.border,
+      marginHorizontal: 4,
+    },
+    listContainer: {
+      paddingHorizontal: THEME.spacing.xxl,
+      paddingBottom: 40,
+    },
+    emptyContainer: {
+      alignItems: "center",
+      paddingVertical: 60,
+    },
+    emptyText: {
+      fontSize: 16,
+      color: colors.textSecondary,
+      marginTop: 12,
+    },
+    clearFiltersEmpty: {
+      marginTop: 16,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+    },
+    clearFiltersEmptyText: {
+      fontSize: 14,
+      color: colors.primary,
+      fontWeight: "500",
+    },
 
-  // Card styles
-  card: {
-    backgroundColor: THEME.colors.white,
-    borderRadius: THEME.radius.xl,
-    marginBottom: 16,
-    padding: THEME.spacing.lg,
-    boxShadow: THEME.shadows.card,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: THEME.spacing.sm,
-  },
-  cardBadges: {
-    flexDirection: "row",
-    gap: 6,
-  },
-  typeBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  typeBadgeText: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-  },
-  systemBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    backgroundColor: "#D1FAE5",
-    borderRadius: 12,
-  },
-  systemBadgeText: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: "#059669",
-  },
-  cardPrice: {},
-  paidBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    backgroundColor: "#EEF2FF",
-    borderRadius: 12,
-  },
-  paidBadgeText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: THEME.colors.primary,
-  },
-  freeBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    backgroundColor: "#D1FAE5",
-    borderRadius: 12,
-  },
-  freeBadgeText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#059669",
-  },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: THEME.colors.text,
-    marginBottom: 6,
-    lineHeight: 22,
-  },
-  cardMeta: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: THEME.spacing.md,
-  },
-  cardSubject: {
-    fontSize: 13,
-    color: COLORS.subtext,
-    fontWeight: "500",
-  },
-  cardDot: {
-    marginHorizontal: 6,
-    color: COLORS.subtext,
-  },
-  cardLevel: {
-    fontSize: 12,
-    color: COLORS.subtext,
-  },
-  cardFooter: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  cardStats: {
-    flexDirection: "row",
-    gap: 16,
-  },
-  statItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  statText: {
-    fontSize: 12,
-    color: COLORS.subtext,
-    fontWeight: "500",
-  },
-  cardTutor: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  tutorName: {
-    fontSize: 12,
-    color: COLORS.subtext,
-    maxWidth: 80,
-  },
-  systemIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#D1FAE5",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  lockedOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    borderRadius: THEME.radius.xl,
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 8,
-  },
-  lockedText: {
-    color: THEME.colors.white,
-    fontSize: 14,
-    fontWeight: "600",
-  },
+    // Card styles
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: THEME.radius.xl,
+      marginBottom: 16,
+      padding: THEME.spacing.lg,
+      boxShadow: THEME.shadows.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    cardHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      marginBottom: THEME.spacing.sm,
+    },
+    cardBadges: {
+      flexDirection: "row",
+      gap: 6,
+    },
+    typeBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 12,
+    },
+    typeBadgeText: {
+      fontSize: 11,
+      fontWeight: "700",
+      letterSpacing: 0.5,
+    },
+    systemBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      backgroundColor: "#D1FAE5",
+      borderRadius: 12,
+    },
+    systemBadgeText: {
+      fontSize: 10,
+      fontWeight: "600",
+      color: "#059669",
+    },
+    cardPrice: {},
+    paidBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      backgroundColor: colors.accentLight,
+      borderRadius: 12,
+    },
+    paidBadgeText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    freeBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      backgroundColor: "#D1FAE5",
+      borderRadius: 12,
+    },
+    freeBadgeText: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: "#059669",
+    },
+    cardTitle: {
+      fontSize: 17,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      marginBottom: 6,
+      lineHeight: 22,
+    },
+    cardMeta: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: THEME.spacing.md,
+    },
+    cardSubject: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      fontWeight: "500",
+    },
+    cardDot: {
+      marginHorizontal: 6,
+      color: colors.textSecondary,
+    },
+    cardLevel: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    cardFooter: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    cardStats: {
+      flexDirection: "row",
+      gap: 16,
+    },
+    statItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    statText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: "500",
+    },
+    cardTutor: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    tutorName: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      maxWidth: 80,
+    },
+    systemIcon: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: "#D1FAE5",
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    lockedOverlay: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: "rgba(0, 0, 0, 0.5)",
+      borderRadius: THEME.radius.xl,
+      justifyContent: "center",
+      alignItems: "center",
+      gap: 8,
+    },
+    lockedText: {
+      color: "white",
+      fontSize: 14,
+      fontWeight: "600",
+    },
 
-  // Filter panel
-  filterOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    justifyContent: "flex-end",
-  },
-  filterPanel: {
-    backgroundColor: THEME.colors.white,
-    borderTopLeftRadius: THEME.radius.xl,
-    borderTopRightRadius: THEME.radius.xl,
-    maxHeight: "80%",
-  },
-  filterPanelHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: THEME.spacing.xxl,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.colors.border,
-  },
-  filterPanelTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: THEME.colors.text,
-  },
-  filterPanelContent: {
-    padding: THEME.spacing.xxl,
-  },
-  filterSection: {
-    marginBottom: THEME.spacing.xl,
-  },
-  filterSectionTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: THEME.colors.text,
-    marginBottom: THEME.spacing.md,
-  },
-  filterChips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: THEME.colors.secondaryLight,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  filterChipActive: {
-    backgroundColor: THEME.colors.primary,
-    borderColor: THEME.colors.primary,
-  },
-  filterChipText: {
-    fontSize: 14,
-    color: THEME.colors.subtext,
-    fontWeight: "500",
-  },
-  filterChipTextActive: {
-    color: THEME.colors.white,
-  },
-  subjectScroll: {
-    marginHorizontal: -THEME.spacing.xxl,
-    paddingHorizontal: THEME.spacing.xxl,
-  },
-  filterPanelFooter: {
-    flexDirection: "row",
-    padding: THEME.spacing.xxl,
-    gap: 12,
-    borderTopWidth: 1,
-    borderTopColor: THEME.colors.border,
-  },
-  clearFiltersBtn: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: THEME.radius.lg,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    alignItems: "center",
-  },
-  clearFiltersText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: THEME.colors.text,
-  },
-  applyFiltersBtn: {
-    flex: 2,
-    paddingVertical: 14,
-    borderRadius: THEME.radius.lg,
-    backgroundColor: THEME.colors.primary,
-    alignItems: "center",
-  },
-  applyFiltersText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: THEME.colors.white,
-  },
+    // Filter panel
+    filterOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0, 0, 0, 0.5)",
+      justifyContent: "flex-end",
+    },
+    filterPanel: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: THEME.radius.xl,
+      borderTopRightRadius: THEME.radius.xl,
+      maxHeight: "80%",
+    },
+    filterPanelHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: THEME.spacing.xxl,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    filterPanelTitle: {
+      fontSize: 20,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    filterPanelContent: {
+      padding: THEME.spacing.xxl,
+    },
+    filterSection: {
+      marginBottom: THEME.spacing.xl,
+    },
+    filterSectionTitle: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: THEME.spacing.md,
+    },
+    filterChips: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    filterChip: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    filterChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    filterChipText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      fontWeight: "500",
+    },
+    filterChipTextActive: {
+      color: colors.textOnPrimary,
+    },
+    subjectScroll: {
+      marginHorizontal: -THEME.spacing.xxl,
+      paddingHorizontal: THEME.spacing.xxl,
+    },
+    filterPanelFooter: {
+      flexDirection: "row",
+      padding: THEME.spacing.xxl,
+      gap: 12,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    clearFiltersBtn: {
+      flex: 1,
+      paddingVertical: 14,
+      borderRadius: THEME.radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+    },
+    clearFiltersText: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    applyFiltersBtn: {
+      flex: 2,
+      paddingVertical: 14,
+      borderRadius: THEME.radius.lg,
+      backgroundColor: colors.primary,
+      alignItems: "center",
+    },
+    applyFiltersText: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textOnPrimary,
+    },
 
-  // Viewer
-  viewer: { flex: 1, backgroundColor: THEME.colors.secondaryLight },
-  viewerHeader: {
-    padding: 16,
-    backgroundColor: THEME.colors.white,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.colors.border,
-  },
-  viewerBackBtn: { padding: 4 },
-  viewerHeaderTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontWeight: "700",
-    fontSize: 16,
-    marginHorizontal: 15,
-  },
-  viewerShareBtn: { padding: 4 },
-  viewerScroll: { padding: THEME.spacing.lg },
-  paperPage: {
-    backgroundColor: THEME.colors.white,
-    borderRadius: THEME.radius.sm,
-    padding: THEME.spacing.xxl,
-    minHeight: 600,
-    boxShadow: THEME.shadows.elevated,
-  },
-  viewerBadges: {
-    flexDirection: "row",
-    gap: 8,
-    marginBottom: 16,
-  },
-  viewerTypeBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
-  viewerTypeBadgeText: {
-    fontWeight: "700",
-    fontSize: 12,
-  },
-  viewerSystemBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: "#D1FAE5",
-    borderRadius: 14,
-  },
-  viewerSystemBadgeText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#059669",
-  },
-  pageSubject: {
-    color: THEME.colors.primary,
-    fontWeight: "700",
-    fontSize: 12,
-    marginBottom: 4,
-  },
-  pageTitle: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: THEME.colors.text,
-    marginBottom: 16,
-    lineHeight: 30,
-  },
-  viewerTutorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  viewerTutorInfo: { marginLeft: 12 },
-  viewerTutorLabel: {
-    fontSize: 11,
-    color: COLORS.subtext,
-  },
-  viewerTutorName: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: THEME.colors.text,
-  },
-  viewerSystemRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  viewerSystemIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#D1FAE5",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  viewerSystemLabel: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: THEME.colors.text,
-  },
-  viewerSystemSublabel: {
-    fontSize: 12,
-    color: COLORS.subtext,
-  },
-  viewerStats: {
-    flexDirection: "row",
-    gap: 20,
-    marginBottom: 16,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.colors.border,
-  },
-  viewerStatItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  viewerStatText: {
-    fontSize: 12,
-    color: COLORS.subtext,
-  },
-  separator: {
-    height: 3,
-    width: 40,
-    backgroundColor: THEME.colors.primary,
-    marginBottom: 20,
-  },
-  realWriting: {
-    fontSize: 16,
-    lineHeight: 26,
-    color: THEME.colors.text,
-    marginBottom: 25,
-  },
-  subHeading: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: THEME.colors.text,
-    marginBottom: 15,
-  },
-  pointRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 12,
-    gap: 10,
-  },
-  pointText: {
-    flex: 1,
-    fontSize: 15,
-    color: COLORS.subtext,
-    lineHeight: 22,
-  },
-  footerNote: {
-    marginTop: 40,
-    paddingTop: 20,
-    borderTopWidth: 1,
-    borderTopColor: THEME.colors.border,
-    alignItems: "center",
-  },
-  noteText: { fontSize: 11, color: THEME.colors.secondaryText },
-  viewerActions: { padding: 20, backgroundColor: THEME.colors.white },
-  mainDownloadBtn: {
-    backgroundColor: THEME.colors.primary,
-    padding: 18,
-    borderRadius: THEME.radius.lg,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 10,
-  },
-  mainDownloadText: {
-    color: THEME.colors.white,
-    fontWeight: "700",
-    fontSize: 16,
-  },
-  buyButton: {
-    backgroundColor: "#F59E0B",
-    padding: 18,
-    borderRadius: THEME.radius.lg,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 10,
-  },
-  buyButtonText: {
-    color: COLORS.white,
-    fontWeight: "700",
-    fontSize: 16,
-  },
-  addToLibraryBtn: {
-    backgroundColor: COLORS.success,
-    padding: 16,
-    borderRadius: 14,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 10,
-  },
-  addToLibraryText: {
-    color: COLORS.white,
-    fontWeight: "700",
-    fontSize: 16,
-  },
+    // Viewer
+    viewer: { flex: 1, backgroundColor: colors.surfaceSecondary },
+    viewerHeader: {
+      padding: 16,
+      backgroundColor: colors.surface,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    viewerBackBtn: { padding: 4 },
+    viewerHeaderTitle: {
+      flex: 1,
+      textAlign: "center",
+      fontWeight: "700",
+      fontSize: 16,
+      marginHorizontal: 15,
+    },
+    viewerShareBtn: { padding: 4 },
+    viewerScroll: { padding: THEME.spacing.lg },
+    paperPage: {
+      backgroundColor: colors.surface,
+      borderRadius: THEME.radius.sm,
+      padding: THEME.spacing.xxl,
+      minHeight: 600,
+      boxShadow: THEME.shadows.elevated,
+    },
+    viewerBadges: {
+      flexDirection: "row",
+      gap: 8,
+      marginBottom: 16,
+    },
+    viewerTypeBadge: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 14,
+    },
+    viewerTypeBadgeText: {
+      fontWeight: "700",
+      fontSize: 12,
+    },
+    viewerSystemBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      backgroundColor: "#D1FAE5",
+      borderRadius: 14,
+    },
+    viewerSystemBadgeText: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: "#059669",
+    },
+    pageSubject: {
+      color: colors.primary,
+      fontWeight: "700",
+      fontSize: 12,
+      marginBottom: 4,
+    },
+    pageTitle: {
+      fontSize: 24,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      marginBottom: 16,
+      lineHeight: 30,
+    },
+    viewerTutorRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: 16,
+    },
+    viewerTutorInfo: { marginLeft: 12 },
+    viewerTutorLabel: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
+    viewerTutorName: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    viewerSystemRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    viewerSystemIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: "#D1FAE5",
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    viewerSystemLabel: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    viewerSystemSublabel: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    viewerStats: {
+      flexDirection: "row",
+      gap: 20,
+      marginBottom: 16,
+      paddingBottom: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    viewerStatItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    viewerStatText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    separator: {
+      height: 3,
+      width: 40,
+      backgroundColor: colors.primary,
+      marginBottom: 20,
+    },
+    realWriting: {
+      fontSize: 16,
+      lineHeight: 26,
+      color: colors.textPrimary,
+      marginBottom: 25,
+    },
+    subHeading: {
+      fontSize: 18,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      marginBottom: 15,
+    },
+    pointRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      marginBottom: 12,
+      gap: 10,
+    },
+    pointText: {
+      flex: 1,
+      fontSize: 15,
+      color: colors.textSecondary,
+      lineHeight: 22,
+    },
+    footerNote: {
+      marginTop: 40,
+      paddingTop: 20,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      alignItems: "center",
+    },
+    noteText: { fontSize: 11, color: colors.textMuted },
+    viewerActions: { padding: 20, backgroundColor: colors.surface },
+    mainDownloadBtn: {
+      backgroundColor: colors.primary,
+      padding: 18,
+      borderRadius: THEME.radius.lg,
+      flexDirection: "row",
+      justifyContent: "center",
+      alignItems: "center",
+      gap: 10,
+    },
+    mainDownloadText: {
+      color: colors.textOnPrimary,
+      fontWeight: "700",
+      fontSize: 16,
+    },
+    buyButton: {
+      backgroundColor: "#F59E0B",
+      padding: 18,
+      borderRadius: THEME.radius.lg,
+      flexDirection: "row",
+      justifyContent: "center",
+      alignItems: "center",
+      gap: 10,
+    },
+    buyButtonText: {
+      color: "white",
+      fontWeight: "700",
+      fontSize: 16,
+    },
+    addToLibraryBtn: {
+      backgroundColor: colors.success,
+      padding: 16,
+      borderRadius: 14,
+      flexDirection: "row",
+      justifyContent: "center",
+      alignItems: "center",
+      gap: 10,
+    },
+    addToLibraryText: {
+      color: "white",
+      fontWeight: "700",
+      fontSize: 16,
+    },
 
-  // Upgrade modal
-  upgradeModalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 24,
-  },
-  upgradeModalContent: {
-    backgroundColor: THEME_COLORS.neutral.white,
-    borderRadius: 24,
-    padding: 24,
-    width: "100%",
-    alignItems: "center",
-    shadowColor: THEME_COLORS.neutral.black,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
-    elevation: 8,
-  },
-  upgradeModalIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 16,
-    backgroundColor: THEME_COLORS.neutral[100],
-  },
-  upgradeModalIconInfo: {
-    backgroundColor: THEME_COLORS.primary[100],
-  },
-  feedbackModalSuccess: {
-    backgroundColor: THEME_COLORS.success + "20",
-  },
-  feedbackModalError: {
-    backgroundColor: THEME_COLORS.error.DEFAULT + "20",
-  },
-  upgradeModalTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    fontWeight: "700",
-    color: THEME_COLORS.secondary[900],
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  upgradeModalMessage: {
-    fontFamily: FONTS.secondary,
-    fontSize: 14,
-    color: THEME_COLORS.secondary[500],
-    textAlign: "center",
-    lineHeight: 20,
-    marginBottom: 24,
-  },
-  upgradeModalButtons: {
-    width: "100%",
-    gap: 10,
-  },
-  upgradeModalBtn: {
-    paddingVertical: 12,
-    borderRadius: RADIUS.full,
-    backgroundColor: THEME_COLORS.neutral[100],
-    alignItems: "center",
-  },
-  upgradeModalBtnPrimary: {
-    backgroundColor: THEME_COLORS.primary.DEFAULT,
-  },
-  upgradeModalBtnText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 15,
-    fontWeight: "600",
-    color: THEME_COLORS.secondary[700],
-  },
-  upgradeModalBtnTextPrimary: {
-    color: THEME_COLORS.neutral.white,
-  },
-  upgradeModalClose: {
-    marginTop: 16,
-    padding: 8,
-  },
-});
+    // Upgrade modal
+    upgradeModalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 24,
+    },
+    upgradeModalContent: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      padding: 24,
+      width: "100%",
+      alignItems: "center",
+      shadowColor: THEME_COLORS.neutral.black,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.15,
+      shadowRadius: 24,
+      elevation: 8,
+    },
+    upgradeModalIcon: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 16,
+      backgroundColor: colors.surfaceTertiary,
+    },
+    upgradeModalIconInfo: {
+      backgroundColor: THEME_COLORS.primary[100],
+    },
+    feedbackModalSuccess: {
+      backgroundColor: THEME_COLORS.success + "20",
+    },
+    feedbackModalError: {
+      backgroundColor: THEME_COLORS.error.DEFAULT + "20",
+    },
+    upgradeModalTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      textAlign: "center",
+      marginBottom: 8,
+    },
+    upgradeModalMessage: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+      lineHeight: 20,
+      marginBottom: 24,
+    },
+    upgradeModalButtons: {
+      width: "100%",
+      gap: 10,
+    },
+    upgradeModalBtn: {
+      paddingVertical: 12,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.surfaceTertiary,
+      alignItems: "center",
+    },
+    upgradeModalBtnPrimary: {
+      backgroundColor: colors.primary,
+    },
+    upgradeModalBtnText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    upgradeModalBtnTextPrimary: {
+      color: colors.textOnPrimary,
+    },
+    upgradeModalClose: {
+      marginTop: 16,
+      padding: 8,
+    },
+  });

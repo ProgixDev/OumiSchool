@@ -5,8 +5,8 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
 } from "react-native";
+import { FeedbackModal } from "@/components/ui";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { usePayment } from "@/hooks/usePayment";
 import { usePaymentMethods } from "@/hooks/api/payment-methods";
@@ -58,6 +58,25 @@ export default function CheckoutScreen() {
   const { payForSession } = usePayment();
   const { data: paymentMethods = [], isLoading: methodsLoading } =
     usePaymentMethods();
+  const [feedback, setFeedback] = useState<{
+    visible: boolean;
+    type: "error" | "success" | "info" | "warning";
+    title: string;
+    message: string;
+    primaryLabel?: string;
+    onPrimaryPress?: () => void;
+  } | null>(null);
+
+  const showFeedback = (
+    type: "error" | "success" | "info" | "warning",
+    title: string,
+    message: string,
+    opts?: { primaryLabel?: string; onPrimaryPress?: () => void },
+  ) => {
+    setFeedback({ visible: true, type, title, message, ...opts });
+  };
+  const closeFeedback = () => setFeedback(null);
+
   const [isProcessing, setIsProcessing] = useState(false);
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
 
@@ -71,7 +90,8 @@ export default function CheckoutScreen() {
 
   const handlePayment = async () => {
     if (!bookingDetails.startTime || !bookingDetails.endTime) {
-      Alert.alert(
+      showFeedback(
+        "error",
         "Erreur",
         "Informations de réservation incomplètes. Veuillez recommencer.",
       );
@@ -92,16 +112,20 @@ export default function CheckoutScreen() {
       });
 
       if (success) {
-        Alert.alert(
-          "Paiement réussi! 🎉",
+        showFeedback(
+          "success",
+          "Paiement réussi!",
           "Votre réservation a été confirmée. Le tuteur sera notifié.",
-          [{ text: "OK", onPress: () => router.push("/(tabs)") }],
+          {
+            primaryLabel: "OK",
+            onPrimaryPress: () => router.push("/(tabs)"),
+          },
         );
       } else {
-        Alert.alert(
+        showFeedback(
+          "error",
           "Erreur de paiement",
           error ?? "Le paiement n'a pas pu être effectué. Veuillez réessayer.",
-          [{ text: "OK" }],
         );
       }
     } finally {
@@ -411,9 +435,28 @@ export default function CheckoutScreen() {
         }}
         onUpgrade={() => {
           setShowSubscriptionModal(false);
-          router.replace("/parent/pricing");
+          router.replace("/parent/profile/subscription");
         }}
       />
+
+      {feedback && (
+        <FeedbackModal
+          visible={feedback.visible}
+          type={feedback.type}
+          title={feedback.title}
+          message={feedback.message}
+          primaryLabel={feedback.primaryLabel}
+          onPrimaryPress={
+            feedback.onPrimaryPress
+              ? () => {
+                  feedback.onPrimaryPress?.();
+                  closeFeedback();
+                }
+              : undefined
+          }
+          onDismiss={closeFeedback}
+        />
+      )}
     </SafeAreaView>
   );
 }

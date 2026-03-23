@@ -18,6 +18,8 @@ import {
   useMessagingContacts,
   useStartConversation,
 } from "@/hooks/api/messaging";
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 
 function titleForContact(contact: MessagingContact): string {
   return contact.name?.trim() || contact.email;
@@ -30,6 +32,8 @@ function subtitleForContact(contact: MessagingContact): string {
 
 export default function NewConversationScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [query, setQuery] = useState("");
   const [pendingUserId, setPendingUserId] = useState<string | null>(null);
   const trimmedQuery = query.trim();
@@ -58,7 +62,7 @@ export default function NewConversationScreen() {
           style={styles.backButton}
           onPress={() => router.back()}
         >
-          <ArrowLeft size={22} color="#1E293B" />
+          <ArrowLeft size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.title}>Nouveau message</Text>
         <View style={styles.spacer} />
@@ -66,13 +70,13 @@ export default function NewConversationScreen() {
 
       <View style={styles.searchContainer}>
         <View style={styles.searchBox}>
-          <Search size={16} color="#94A3B8" />
+          <Search size={16} color={colors.textMuted} />
           <TextInput
             style={styles.searchInput}
             value={query}
             onChangeText={setQuery}
             placeholder="Rechercher un utilisateur..."
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
           />
@@ -81,7 +85,7 @@ export default function NewConversationScreen() {
 
       {isLoading ? (
         <View style={styles.centered}>
-          <ActivityIndicator color="#6366F1" />
+          <ActivityIndicator color={colors.accent} />
         </View>
       ) : (
         <FlatList
@@ -112,7 +116,7 @@ export default function NewConversationScreen() {
                   </Text>
                 </View>
                 {pendingUserId === item.id && startConversation.isPending ? (
-                  <ActivityIndicator size="small" color="#6366F1" />
+                  <ActivityIndicator size="small" color={colors.accent} />
                 ) : null}
               </TouchableOpacity>
             );
@@ -133,115 +137,116 @@ export default function NewConversationScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  header: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  title: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "#0F172A",
-  },
-  spacer: {
-    width: 40,
-  },
-  searchContainer: {
-    padding: 16,
-    paddingBottom: 8,
-  },
-  searchBox: {
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    backgroundColor: "#F8FAFC",
-    paddingHorizontal: 12,
-    gap: 8,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: "#0F172A",
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 20,
-    gap: 10,
-  },
-  contactRow: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  contactAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#EEF2FF",
-  },
-  contactAvatarText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 15,
-    color: "#4F46E5",
-  },
-  contactMeta: {
-    flex: 1,
-    gap: 2,
-  },
-  contactTitle: {
-    fontSize: 14,
-    color: "#0F172A",
-    fontWeight: "600",
-  },
-  contactSubtitle: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-    gap: 6,
-  },
-  emptyTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: "#0F172A",
-  },
-  emptyText: {
-    textAlign: "center",
-    color: "#64748B",
-    fontSize: 13,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    header: {
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    backButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    title: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+    },
+    spacer: {
+      width: 40,
+    },
+    searchContainer: {
+      padding: 16,
+      paddingBottom: 8,
+    },
+    searchBox: {
+      height: 44,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceSecondary,
+      paddingHorizontal: 12,
+      gap: 8,
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 14,
+      color: colors.textPrimary,
+    },
+    listContent: {
+      paddingHorizontal: 16,
+      paddingBottom: 20,
+      gap: 10,
+    },
+    contactRow: {
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    contactAvatar: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.accentLight,
+    },
+    contactAvatarText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 15,
+      color: "#4F46E5",
+    },
+    contactMeta: {
+      flex: 1,
+      gap: 2,
+    },
+    contactTitle: {
+      fontSize: 14,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    contactSubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    centered: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 24,
+      gap: 6,
+    },
+    emptyTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textPrimary,
+    },
+    emptyText: {
+      textAlign: "center",
+      color: colors.textSecondary,
+      fontSize: 13,
+    },
+  });

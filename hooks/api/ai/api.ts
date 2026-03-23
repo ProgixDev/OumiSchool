@@ -146,8 +146,7 @@ export async function streamChat(
 // ─── REST API calls ─────────────────────────────────────────────────────────
 
 export const aiApi = {
-  chat: (input: ChatInput) =>
-    apiClient.post<ChatResponse>("/ai/chat", input),
+  chat: (input: ChatInput) => apiClient.post<ChatResponse>("/ai/chat", input),
 
   getConfig: (role: string) =>
     apiClient.get<AIRoleConfig>(`/ai/config/${role}`),

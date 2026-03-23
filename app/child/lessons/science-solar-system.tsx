@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { ArrowLeft, CheckCircle, ArrowRight } from "lucide-react-native";
@@ -7,6 +7,8 @@ import { LinearGradient } from "expo-linear-gradient";
 
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
+import { type ThemeColors } from "@/constants/theme";
 
 const PLANETS = [
   {
@@ -109,6 +111,8 @@ const LESSON_STEPS = [
 
 export default function ScienceSolarSystemLesson() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [currentStep, setCurrentStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
 
@@ -310,250 +314,251 @@ export default function ScienceSolarSystemLesson() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#ECFDF5",
-  },
-  header: {
-    paddingTop: 56,
-    paddingBottom: 24,
-    paddingHorizontal: 24,
-  },
-  backButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  headerContent: {
-    gap: 16,
-  },
-  title: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 28,
-    color: "white",
-  },
-  progressContainer: {
-    gap: 8,
-  },
-  progressText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    color: "white",
-  },
-  progressBar: {
-    height: 8,
-    backgroundColor: "rgba(255,255,255,0.3)",
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    backgroundColor: "#FBBF24",
-    borderRadius: 4,
-  },
-  content: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 24,
-    paddingBottom: 40,
-  },
-  lessonCard: {
-    backgroundColor: "white",
-    borderRadius: 24,
-    padding: 32,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
-    gap: 20,
-  },
-  visualEmoji: {
-    fontSize: 64,
-    textAlign: "center",
-  },
-  stepTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 26,
-    color: COLORS.secondary[900],
-    textAlign: "center",
-  },
-  stepContent: {
-    fontFamily: FONTS.secondary,
-    fontSize: 18,
-    color: COLORS.secondary[700],
-    lineHeight: 28,
-    textAlign: "center",
-  },
-  solarSystemDiagram: {
-    alignItems: "center",
-    gap: 20,
-    backgroundColor: "#1E293B",
-    padding: 24,
-    borderRadius: 16,
-  },
-  sunContainer: {
-    alignItems: "center",
-    gap: 8,
-  },
-  sunEmoji: {
-    fontSize: 60,
-  },
-  sunLabel: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "#FDE047",
-  },
-  orbitsContainer: {
-    flexDirection: "row",
-    gap: 12,
-    flexWrap: "wrap",
-    justifyContent: "center",
-  },
-  planetOrbit: {
-    alignItems: "center",
-  },
-  planetEmoji: {
-    fontSize: 32,
-  },
-  sunCard: {
-    backgroundColor: "#FEF3C7",
-    padding: 20,
-    borderRadius: 16,
-    gap: 12,
-  },
-  sunFact: {
-    gap: 4,
-  },
-  sunFactLabel: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: COLORS.secondary[700],
-  },
-  sunFactValue: {
-    fontFamily: FONTS.secondary,
-    fontSize: 18,
-    color: COLORS.secondary[900],
-  },
-  planetsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-    justifyContent: "center",
-  },
-  planetCard: {
-    width: "45%",
-    padding: 16,
-    borderRadius: 16,
-    alignItems: "center",
-    gap: 8,
-  },
-  planetCardEmoji: {
-    fontSize: 40,
-  },
-  planetCardName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: COLORS.secondary[900],
-  },
-  planetCardDistance: {
-    fontFamily: FONTS.secondary,
-    fontSize: 12,
-    color: COLORS.secondary[600],
-    textAlign: "center",
-  },
-  earthCard: {
-    backgroundColor: "#DBEAFE",
-    padding: 20,
-    borderRadius: 16,
-    gap: 12,
-  },
-  earthFact: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: "white",
-    padding: 12,
-    borderRadius: 12,
-  },
-  earthFactEmoji: {
-    fontSize: 28,
-  },
-  earthFactText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    color: COLORS.secondary[800],
-    flex: 1,
-  },
-  funFactCard: {
-    backgroundColor: "#FEF3C7",
-    padding: 20,
-    borderRadius: 16,
-    gap: 12,
-  },
-  funFactTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: COLORS.secondary[900],
-  },
-  funFactText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 16,
-    color: COLORS.secondary[700],
-    lineHeight: 24,
-  },
-  navigation: {
-    flexDirection: "row",
-    gap: 12,
-    marginTop: 24,
-  },
-  navButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 20,
-    justifyContent: "center",
-  },
-  navButtonPressed: {
-    transform: [{ scale: 0.95 }],
-  },
-  prevButton: {
-    flex: 1,
-    backgroundColor: "white",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  nextButton: {
-    flex: 1,
-    backgroundColor: "#10B981",
-    shadowColor: "#10B981",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  nextButtonFullWidth: {
-    flex: 1,
-  },
-  prevButtonText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: COLORS.secondary[700],
-  },
-  nextButtonText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "white",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: "#ECFDF5",
+    },
+    header: {
+      paddingTop: 56,
+      paddingBottom: 24,
+      paddingHorizontal: 24,
+    },
+    backButton: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: "rgba(255,255,255,0.2)",
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 16,
+    },
+    headerContent: {
+      gap: 16,
+    },
+    title: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 28,
+      color: "white",
+    },
+    progressContainer: {
+      gap: 8,
+    },
+    progressText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      color: "white",
+    },
+    progressBar: {
+      height: 8,
+      backgroundColor: "rgba(255,255,255,0.3)",
+      borderRadius: 4,
+      overflow: "hidden",
+    },
+    progressFill: {
+      height: "100%",
+      backgroundColor: "#FBBF24",
+      borderRadius: 4,
+    },
+    content: {
+      flex: 1,
+    },
+    scrollContent: {
+      padding: 24,
+      paddingBottom: 40,
+    },
+    lessonCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      padding: 32,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 12,
+      elevation: 4,
+      gap: 20,
+    },
+    visualEmoji: {
+      fontSize: 64,
+      textAlign: "center",
+    },
+    stepTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 26,
+      color: colors.textPrimary,
+      textAlign: "center",
+    },
+    stepContent: {
+      fontFamily: FONTS.secondary,
+      fontSize: 18,
+      color: colors.textSecondary,
+      lineHeight: 28,
+      textAlign: "center",
+    },
+    solarSystemDiagram: {
+      alignItems: "center",
+      gap: 20,
+      backgroundColor: "#1E293B",
+      padding: 24,
+      borderRadius: 16,
+    },
+    sunContainer: {
+      alignItems: "center",
+      gap: 8,
+    },
+    sunEmoji: {
+      fontSize: 60,
+    },
+    sunLabel: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: "#FDE047",
+    },
+    orbitsContainer: {
+      flexDirection: "row",
+      gap: 12,
+      flexWrap: "wrap",
+      justifyContent: "center",
+    },
+    planetOrbit: {
+      alignItems: "center",
+    },
+    planetEmoji: {
+      fontSize: 32,
+    },
+    sunCard: {
+      backgroundColor: "#FEF3C7",
+      padding: 20,
+      borderRadius: 16,
+      gap: 12,
+    },
+    sunFact: {
+      gap: 4,
+    },
+    sunFactLabel: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textSecondary,
+    },
+    sunFactValue: {
+      fontFamily: FONTS.secondary,
+      fontSize: 18,
+      color: colors.textPrimary,
+    },
+    planetsGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 12,
+      justifyContent: "center",
+    },
+    planetCard: {
+      width: "45%",
+      padding: 16,
+      borderRadius: 16,
+      alignItems: "center",
+      gap: 8,
+    },
+    planetCardEmoji: {
+      fontSize: 40,
+    },
+    planetCardName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+    },
+    planetCardDistance: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
+    earthCard: {
+      backgroundColor: "#DBEAFE",
+      padding: 20,
+      borderRadius: 16,
+      gap: 12,
+    },
+    earthFact: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      backgroundColor: colors.surface,
+      padding: 12,
+      borderRadius: 12,
+    },
+    earthFactEmoji: {
+      fontSize: 28,
+    },
+    earthFactText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      color: colors.textPrimary,
+      flex: 1,
+    },
+    funFactCard: {
+      backgroundColor: "#FEF3C7",
+      padding: 20,
+      borderRadius: 16,
+      gap: 12,
+    },
+    funFactTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textPrimary,
+    },
+    funFactText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      color: colors.textSecondary,
+      lineHeight: 24,
+    },
+    navigation: {
+      flexDirection: "row",
+      gap: 12,
+      marginTop: 24,
+    },
+    navButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingVertical: 16,
+      paddingHorizontal: 24,
+      borderRadius: 20,
+      justifyContent: "center",
+    },
+    navButtonPressed: {
+      transform: [{ scale: 0.95 }],
+    },
+    prevButton: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      elevation: 3,
+    },
+    nextButton: {
+      flex: 1,
+      backgroundColor: "#10B981",
+      shadowColor: "#10B981",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    nextButtonFullWidth: {
+      flex: 1,
+    },
+    prevButtonText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textSecondary,
+    },
+    nextButtonText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: "white",
+    },
+  });

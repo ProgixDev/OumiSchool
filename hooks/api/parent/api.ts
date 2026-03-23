@@ -58,10 +58,13 @@ export const parentApi = {
   updateProfile: (body: UpdateParentProfilePayload) =>
     apiClient.put<ParentProfile>("/parents/me", body),
   uploadAvatar: (uri: string, fileName: string) => {
+    // Ensure the filename has an image extension — Android content URIs often lack one
+    const hasImageExt = /\.(jpe?g|png|webp|gif)$/i.test(fileName);
+    const safeName = hasImageExt ? fileName : `${fileName}.jpg`;
     const form = new FormData();
     form.append("avatar", {
       uri,
-      name: fileName,
+      name: safeName,
       type: "image/jpeg",
     } as unknown as Blob);
     return apiClient.postForm<ParentProfile>("/parents/me/avatar", form);

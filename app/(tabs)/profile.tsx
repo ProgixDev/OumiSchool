@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useMemo } from "react";
+import Constants from "expo-constants";
 import {
   View,
   Text,
@@ -6,20 +7,19 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  Image,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Mail,
   Phone,
-  Bell,
   CreditCard,
   LogOut,
   ChevronRight,
   Settings,
   HelpCircle,
   Shield,
-  MessageSquare,
   Sparkles,
   CheckCircle,
   AlertCircle,
@@ -33,16 +33,23 @@ import { useAppSelector, useAppDispatch } from "@/store/hooks";
 import { logout } from "@/store/slices/authSlice";
 import { useLogout } from "@/hooks/api/auth";
 import { useCurrentSubscription } from "@/hooks/api/subscriptions";
+import { useParentMe } from "@/hooks/api/parent";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
 
 export default function ProfileScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.auth.user);
   const logoutMutation = useLogout();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const { data: subscription, isLoading: subscriptionLoading } =
     useCurrentSubscription();
+  const { data: parentProfile } = useParentMe();
+  const avatarUri = user?.avatar || parentProfile?.avatarUrl || "";
 
   const currentPlan = subscription?.plan;
   const isActive =
@@ -92,9 +99,9 @@ export default function ProfileScreen() {
       default:
         return {
           label: subscription.status,
-          color: THEME.colors.secondaryText,
+          color: colors.textSecondary,
           Icon: Clock,
-          bgColor: THEME.colors.secondaryLight,
+          bgColor: colors.surfaceSecondary,
         };
     }
   };
@@ -104,31 +111,19 @@ export default function ProfileScreen() {
 
   const menuItems = [
     {
-      icon: <MessageSquare size={18} color="#64748B" />,
-      title: "Messages",
-      subtitle: "Conversations avec les tuteurs",
-      onPress: () => router.push("/features/messaging"),
-    },
-    {
-      icon: <Settings size={18} color="#64748B" />,
+      icon: <Settings size={18} color={colors.textSecondary} />,
       title: "Paramètres",
       subtitle: "Préférences et notifications",
       onPress: () => router.push("/parent/profile/settings"),
     },
     {
-      icon: <Bell size={18} color="#64748B" />,
-      title: "Notifications",
-      subtitle: "Gérer les alertes",
-      onPress: () => router.push("/parent/profile/notifications"),
-    },
-    {
-      icon: <HelpCircle size={18} color="#64748B" />,
+      icon: <HelpCircle size={18} color={colors.textSecondary} />,
       title: "Aide & Support",
       subtitle: "FAQ et contact",
       onPress: () => router.push("/parent/profile/help"),
     },
     {
-      icon: <Shield size={18} color="#64748B" />,
+      icon: <Shield size={18} color={colors.textSecondary} />,
       title: "Confidentialité",
       subtitle: "Données et sécurité",
       onPress: () => router.push("/parent/profile/privacy"),
@@ -151,19 +146,21 @@ export default function ProfileScreen() {
         {/* Carte profil */}
         <View style={styles.profileCard}>
           <View style={styles.avatarSection}>
-            <View
-              style={[styles.avatar, { backgroundColor: THEME.colors.primary }]}
-            >
-              <Text style={styles.avatarText}>
-                {user?.name?.charAt(0) || "U"}
-              </Text>
-            </View>
+            {avatarUri ? (
+              <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
+            ) : (
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>
+                  {user?.name?.charAt(0) || "U"}
+                </Text>
+              </View>
+            )}
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>
                 {user?.name || "Utilisateur"}
               </Text>
               <View style={styles.roleBadge}>
-                <Sparkles size={12} color="#6366F1" />
+                <Sparkles size={12} color={colors.accent} />
                 <Text style={styles.roleBadgeText}>
                   {user?.role === "parent" ? "Parent" : "Enfant"}
                 </Text>
@@ -174,14 +171,14 @@ export default function ProfileScreen() {
           {/* Infos de contact */}
           <View style={styles.contactSection}>
             <View style={styles.contactItem}>
-              <Mail size={14} color="#64748B" />
+              <Mail size={14} color={colors.textSecondary} />
               <Text style={styles.contactText}>
                 {user?.email || "email@example.com"}
               </Text>
             </View>
             {user?.phoneNumber && (
               <View style={styles.contactItem}>
-                <Phone size={14} color="#64748B" />
+                <Phone size={14} color={colors.textSecondary} />
                 <Text style={styles.contactText}>{user.phoneNumber}</Text>
               </View>
             )}
@@ -193,13 +190,13 @@ export default function ProfileScreen() {
           {subscriptionLoading ? (
             <View style={styles.subscriptionHeader}>
               <View style={styles.subscriptionIcon}>
-                <CreditCard size={24} color={THEME.colors.primary} />
+                <CreditCard size={24} color={colors.accent} />
               </View>
               <View style={styles.subscriptionInfo}>
                 <Text style={styles.subscriptionTitle}>Votre abonnement</Text>
                 <ActivityIndicator
                   size="small"
-                  color={THEME.colors.primary}
+                  color={colors.accent}
                   style={{ marginTop: 8 }}
                 />
               </View>
@@ -208,7 +205,7 @@ export default function ProfileScreen() {
             <>
               <View style={styles.subscriptionHeader}>
                 <View style={styles.subscriptionIcon}>
-                  <CreditCard size={24} color={THEME.colors.primary} />
+                  <CreditCard size={24} color={colors.accent} />
                 </View>
                 <View style={styles.subscriptionInfo}>
                   <Text style={styles.subscriptionTitle}>Votre abonnement</Text>
@@ -263,7 +260,7 @@ export default function ProfileScreen() {
                   {!isActive && (
                     <TouchableOpacity
                       style={styles.upgradeButton}
-                      onPress={() => router.push("/parent/pricing")}
+                      onPress={() => router.push("/parent/profile/subscription")}
                     >
                       <Sparkles size={16} color="white" />
                       <Text style={styles.upgradeButtonText}>
@@ -277,12 +274,12 @@ export default function ProfileScreen() {
                   {isActive && (
                     <TouchableOpacity
                       style={styles.changePlanButton}
-                      onPress={() => router.push("/parent/pricing")}
+                      onPress={() => router.push("/parent/profile/subscription")}
                     >
                       <Text style={styles.changePlanButtonText}>
                         Changer de plan
                       </Text>
-                      <ChevronRight size={16} color={THEME.colors.primary} />
+                      <ChevronRight size={16} color={colors.accent} />
                     </TouchableOpacity>
                   )}
                 </>
@@ -293,7 +290,7 @@ export default function ProfileScreen() {
                   </Text>
                   <TouchableOpacity
                     style={styles.subscribeButton}
-                    onPress={() => router.push("/parent/pricing")}
+                    onPress={() => router.push("/parent/profile/subscription")}
                   >
                     <Text style={styles.subscribeButtonText}>
                       Voir les offres
@@ -354,7 +351,7 @@ export default function ProfileScreen() {
                     )}
                   </View>
                 </View>
-                <ChevronRight size={16} color={THEME.colors.secondaryText} />
+                <ChevronRight size={16} color={colors.textSecondary} />
               </HapticPressable>
             ))}
           </View>
@@ -378,330 +375,339 @@ export default function ProfileScreen() {
 
         {/* Version */}
         <View style={styles.versionContainer}>
-          <Text style={styles.versionText}>Oumi&apos;School v1.0.0</Text>
+          <Text style={styles.versionText}>
+            Oumi&apos;School v{Constants.expoConfig?.version ?? "1.0.0"}
+          </Text>
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: THEME.colors.white,
-  },
-  scrollContent: {
-    paddingBottom: 120,
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    scrollContent: {
+      paddingBottom: 120,
+    },
 
-  // Header
-  header: {
-    paddingHorizontal: THEME.spacing.xxl,
-    paddingTop: 20,
-    paddingBottom: THEME.spacing.lg,
-  },
-  headerLabel: {
-    fontFamily: FONTS.secondary,
-    fontSize: 12,
-    color: THEME.colors.primary,
-    letterSpacing: 1.2,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-  headerTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    color: THEME.colors.text,
-  },
+    // Header
+    header: {
+      paddingHorizontal: THEME.spacing.xxl,
+      paddingTop: 20,
+      paddingBottom: THEME.spacing.lg,
+    },
+    headerLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      color: colors.accent,
+      letterSpacing: 1.2,
+      fontWeight: "700",
+      marginBottom: 4,
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      color: colors.textPrimary,
+    },
 
-  // Profile Card
-  profileCard: {
-    backgroundColor: THEME.colors.secondaryLight,
-    marginHorizontal: THEME.spacing.xxl,
-    marginBottom: THEME.spacing.xxl,
-    padding: 20,
-    borderRadius: THEME.radius.xxl,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  avatarSection: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: THEME.spacing.lg,
-  },
-  avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: THEME.radius.xl,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: THEME.spacing.lg,
-    backgroundColor: THEME.colors.primary,
-  },
-  avatarText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 28,
-    color: THEME.colors.white,
-  },
-  profileInfo: {
-    flex: 1,
-  },
-  profileName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: THEME.colors.text,
-    marginBottom: 6,
-  },
-  roleBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    backgroundColor: THEME.colors.primaryLight,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-  },
-  roleBadgeText: {
-    fontSize: 12,
-    color: THEME.colors.primary,
-    fontWeight: "600",
-  },
-  contactSection: {
-    borderTopWidth: 1,
-    borderTopColor: THEME.colors.border,
-    paddingTop: THEME.spacing.lg,
-  },
-  contactItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: THEME.spacing.sm,
-  },
-  contactText: {
-    fontSize: 14,
-    color: THEME.colors.subtext,
-  },
+    // Profile Card
+    profileCard: {
+      backgroundColor: colors.surfaceSecondary,
+      marginHorizontal: THEME.spacing.xxl,
+      marginBottom: THEME.spacing.xxl,
+      padding: 20,
+      borderRadius: THEME.radius.xxl,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    avatarSection: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: THEME.spacing.lg,
+    },
+    avatar: {
+      width: 64,
+      height: 64,
+      borderRadius: THEME.radius.xl,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: THEME.spacing.lg,
+      backgroundColor: colors.accent,
+    },
+    avatarImage: {
+      width: 64,
+      height: 64,
+      borderRadius: THEME.radius.xl,
+      marginRight: THEME.spacing.lg,
+    },
+    avatarText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 28,
+      color: colors.textOnPrimary,
+    },
+    profileInfo: {
+      flex: 1,
+    },
+    profileName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textPrimary,
+      marginBottom: 6,
+    },
+    roleBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      gap: 6,
+      backgroundColor: colors.accentLight,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 20,
+    },
+    roleBadgeText: {
+      fontSize: 12,
+      color: colors.accent,
+      fontWeight: "600",
+    },
+    contactSection: {
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingTop: THEME.spacing.lg,
+    },
+    contactItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      marginBottom: THEME.spacing.sm,
+    },
+    contactText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
 
-  // Subscription Card
-  subscriptionCard: {
-    backgroundColor: THEME.colors.secondaryLight,
-    marginHorizontal: THEME.spacing.xxl,
-    marginBottom: THEME.spacing.xxl,
-    padding: 20,
-    borderRadius: THEME.radius.xxl,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  subscriptionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: THEME.spacing.lg,
-  },
-  subscriptionIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: THEME.radius.lg,
-    backgroundColor: THEME.colors.primary + "15",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: THEME.spacing.md,
-  },
-  subscriptionInfo: {
-    flex: 1,
-  },
-  subscriptionTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: THEME.colors.text,
-    marginBottom: 6,
-  },
-  statusBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  subscriptionDetails: {
-    backgroundColor: THEME.colors.white,
-    borderRadius: THEME.radius.lg,
-    padding: THEME.spacing.md,
-    marginBottom: THEME.spacing.md,
-  },
-  subscriptionDetailRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.colors.border,
-  },
-  subscriptionDetailLabel: {
-    fontSize: 14,
-    color: THEME.colors.subtext,
-  },
-  subscriptionDetailValue: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: THEME.colors.text,
-  },
-  upgradeButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: THEME.colors.primary,
-    paddingVertical: 14,
-    borderRadius: THEME.radius.lg,
-  },
-  upgradeButtonText: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: THEME.colors.white,
-  },
-  changePlanButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    paddingVertical: 12,
-    borderRadius: THEME.radius.lg,
-    borderWidth: 1,
-    borderColor: THEME.colors.primary,
-  },
-  changePlanButtonText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: THEME.colors.primary,
-  },
-  noSubscription: {
-    alignItems: "center",
-    paddingVertical: THEME.spacing.md,
-  },
-  noSubscriptionText: {
-    fontSize: 14,
-    color: THEME.colors.subtext,
-    marginBottom: THEME.spacing.md,
-  },
-  subscribeButton: {
-    backgroundColor: THEME.colors.primary,
-    paddingHorizontal: THEME.spacing.xl,
-    paddingVertical: 12,
-    borderRadius: THEME.radius.lg,
-  },
-  subscribeButtonText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: THEME.colors.white,
-  },
-  menuStatusBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
-    marginLeft: 8,
-  },
-  menuStatusBadgeText: {
-    fontSize: 10,
-    fontWeight: "600",
-  },
-  menuItemTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
+    // Subscription Card
+    subscriptionCard: {
+      backgroundColor: colors.surfaceSecondary,
+      marginHorizontal: THEME.spacing.xxl,
+      marginBottom: THEME.spacing.xxl,
+      padding: 20,
+      borderRadius: THEME.radius.xxl,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    subscriptionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: THEME.spacing.lg,
+    },
+    subscriptionIcon: {
+      width: 48,
+      height: 48,
+      borderRadius: THEME.radius.lg,
+      backgroundColor: colors.accent + "15",
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: THEME.spacing.md,
+    },
+    subscriptionInfo: {
+      flex: 1,
+    },
+    subscriptionTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textPrimary,
+      marginBottom: 6,
+    },
+    statusBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 12,
+    },
+    statusBadgeText: {
+      fontSize: 11,
+      fontWeight: "600",
+    },
+    subscriptionDetails: {
+      backgroundColor: colors.surface,
+      borderRadius: THEME.radius.lg,
+      padding: THEME.spacing.md,
+      marginBottom: THEME.spacing.md,
+    },
+    subscriptionDetailRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingVertical: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    subscriptionDetailLabel: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    subscriptionDetailValue: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    upgradeButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: colors.accent,
+      paddingVertical: 14,
+      borderRadius: THEME.radius.lg,
+    },
+    upgradeButtonText: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.textOnPrimary,
+    },
+    changePlanButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 4,
+      paddingVertical: 12,
+      borderRadius: THEME.radius.lg,
+      borderWidth: 1,
+      borderColor: colors.accent,
+    },
+    changePlanButtonText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.accent,
+    },
+    noSubscription: {
+      alignItems: "center",
+      paddingVertical: THEME.spacing.md,
+    },
+    noSubscriptionText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginBottom: THEME.spacing.md,
+    },
+    subscribeButton: {
+      backgroundColor: colors.accent,
+      paddingHorizontal: THEME.spacing.xl,
+      paddingVertical: 12,
+      borderRadius: THEME.radius.lg,
+    },
+    subscribeButtonText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textOnPrimary,
+    },
+    menuStatusBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 8,
+      marginLeft: 8,
+    },
+    menuStatusBadgeText: {
+      fontSize: 10,
+      fontWeight: "600",
+    },
+    menuItemTitleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
 
-  // Menu Section
-  menuSection: {
-    paddingHorizontal: THEME.spacing.xxl,
-    marginBottom: THEME.spacing.xxl,
-  },
-  sectionTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: THEME.colors.text,
-    marginBottom: THEME.spacing.md,
-  },
-  menuCard: {
-    backgroundColor: THEME.colors.white,
-    borderRadius: THEME.radius.xl,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    overflow: "hidden",
-  },
-  menuItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: THEME.spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.colors.border,
-  },
-  menuItemLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-  },
-  menuIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: THEME.radius.sm,
-    backgroundColor: THEME.colors.secondaryLight,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: THEME.spacing.md,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  menuItemText: {
-    flex: 1,
-  },
-  menuItemTitle: {
-    fontSize: 15,
-    color: THEME.colors.text,
-    fontWeight: "600",
-    marginBottom: 2,
-  },
-  menuItemSubtitle: {
-    fontSize: 12,
-    color: THEME.colors.subtext,
-  },
+    // Menu Section
+    menuSection: {
+      paddingHorizontal: THEME.spacing.xxl,
+      marginBottom: THEME.spacing.xxl,
+    },
+    sectionTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textPrimary,
+      marginBottom: THEME.spacing.md,
+    },
+    menuCard: {
+      backgroundColor: colors.surface,
+      borderRadius: THEME.radius.xl,
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: "hidden",
+    },
+    menuItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      padding: THEME.spacing.lg,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    menuItemLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      flex: 1,
+    },
+    menuIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: THEME.radius.sm,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: THEME.spacing.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    menuItemText: {
+      flex: 1,
+    },
+    menuItemTitle: {
+      fontSize: 15,
+      color: colors.textPrimary,
+      fontWeight: "600",
+      marginBottom: 2,
+    },
+    menuItemSubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
 
-  // Logout
-  logoutButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: THEME.spacing.sm,
-    backgroundColor: THEME.colors.error + "10",
-    marginHorizontal: THEME.spacing.xxl,
-    paddingVertical: THEME.spacing.md,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: THEME.colors.error + "30",
-  },
-  logoutText: {
-    fontSize: 15,
-    color: THEME.colors.error,
-    fontWeight: "600",
-  },
+    // Logout
+    logoutButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: THEME.spacing.sm,
+      backgroundColor: THEME.colors.error + "10",
+      marginHorizontal: THEME.spacing.xxl,
+      paddingVertical: THEME.spacing.md,
+      borderRadius: 30,
+      borderWidth: 1,
+      borderColor: THEME.colors.error + "30",
+    },
+    logoutText: {
+      fontSize: 15,
+      color: THEME.colors.error,
+      fontWeight: "600",
+    },
 
-  // Version
-  versionContainer: {
-    alignItems: "center",
-    marginTop: 20,
-    marginBottom: 20,
-  },
-  versionText: {
-    fontSize: 12,
-    color: THEME.colors.secondaryText,
-  },
-});
+    // Version
+    versionContainer: {
+      alignItems: "center",
+      marginTop: 20,
+      marginBottom: 20,
+    },
+    versionText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+  });

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,6 +16,8 @@ import {
 } from "lucide-react-native";
 
 import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 import { useAppSelector, useAppDispatch } from "@/store/hooks";
 import { logout } from "@/store/slices/authSlice";
 import { useLogout, useProfile } from "@/hooks/api/auth";
@@ -24,6 +26,8 @@ import { useActivities, usePerformance } from "@/hooks/api/performance";
 import { useSessions } from "@/hooks/api/sessions";
 
 export default function ChildProfileScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.auth.user);
@@ -41,12 +45,12 @@ export default function ChildProfileScreen() {
 
   const menuItems = [
     {
-      icon: <Settings size={22} color="#64748B" />,
+      icon: <Settings size={22} color={colors.textSecondary} />,
       title: "Paramètres",
       onPress: () => console.log("Settings"),
     },
     {
-      icon: <HelpCircle size={22} color="#64748B" />,
+      icon: <HelpCircle size={22} color={colors.textSecondary} />,
       title: "Aide et support",
       onPress: () => console.log("Help"),
     },
@@ -96,7 +100,7 @@ export default function ChildProfileScreen() {
         <AnimatedSection delay={100} style={styles.profileHeader}>
           <View style={styles.avatarWrapper}>
             <View style={styles.avatarInner}>
-              <User size={50} color="#6366F1" />
+              <User size={50} color={colors.accent} />
             </View>
           </View>
 
@@ -149,7 +153,7 @@ export default function ChildProfileScreen() {
               >
                 <View style={styles.menuIconBox}>{item.icon}</View>
                 <Text style={styles.menuItemTitle}>{item.title}</Text>
-                <ChevronRight size={18} color="#CBD5E1" />
+                <ChevronRight size={18} color={colors.divider} />
               </Pressable>
             ))}
           </View>
@@ -180,174 +184,175 @@ export default function ChildProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  scrollContent: {
-    paddingBottom: 100,
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    scrollContent: {
+      paddingBottom: 100,
+    },
 
-  // Header
-  profileHeader: {
-    alignItems: "center",
-    paddingTop: 20,
-    marginBottom: 24,
-  },
-  avatarWrapper: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: "#F8FAFC",
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  avatarInner: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#EEF2FF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  profileName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 24,
-    color: "#1E293B",
-    marginBottom: 4,
-  },
-  profileRole: {
-    fontFamily: FONTS.secondary,
-    fontSize: 14,
-    color: "#64748B",
-    marginBottom: 12,
-  },
-  pointsBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "#FFFBEB",
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: "#FEF3C7",
-  },
-  pointsText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 13,
-    color: "#B45309",
-  },
+    // Header
+    profileHeader: {
+      alignItems: "center",
+      paddingTop: 20,
+      marginBottom: 24,
+    },
+    avatarWrapper: {
+      width: 100,
+      height: 100,
+      borderRadius: 50,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 16,
+    },
+    avatarInner: {
+      width: 80,
+      height: 80,
+      borderRadius: 40,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    profileName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 24,
+      color: colors.textPrimary,
+      marginBottom: 4,
+    },
+    profileRole: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginBottom: 12,
+    },
+    pointsBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: "#FFFBEB",
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      borderRadius: 30,
+      borderWidth: 1,
+      borderColor: "#FEF3C7",
+    },
+    pointsText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 13,
+      color: "#B45309",
+    },
 
-  // Stats Grid
-  statsGrid: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: 24,
-    marginBottom: 32,
-  },
-  statCard: {
-    alignItems: "center",
-    width: 70,
-  },
-  statIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  statValue: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  statLabel: {
-    fontSize: 11,
-    color: "#94A3B8",
-    fontWeight: "600",
-  },
+    // Stats Grid
+    statsGrid: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      paddingHorizontal: 24,
+      marginBottom: 32,
+    },
+    statCard: {
+      alignItems: "center",
+      width: 70,
+    },
+    statIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    statValue: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    statLabel: {
+      fontSize: 11,
+      color: colors.textMuted,
+      fontWeight: "600",
+    },
 
-  // Section
-  section: {
-    paddingHorizontal: 24,
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 18,
-    color: "#1E293B",
-    marginBottom: 12,
-  },
+    // Section
+    section: {
+      paddingHorizontal: 24,
+      marginBottom: 24,
+    },
+    sectionTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+      marginBottom: 12,
+    },
 
-  // Menu
-  menuBox: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    overflow: "hidden",
-  },
-  menuItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  menuItemPressed: {
-    backgroundColor: "#F8FAFC",
-  },
-  menuIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#F1F5F9",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
-  },
-  menuItemTitle: {
-    flex: 1,
-    fontFamily: FONTS.secondary,
-    fontSize: 15,
-    color: "#1E293B",
-    fontWeight: "600",
-  },
+    // Menu
+    menuBox: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      overflow: "hidden",
+    },
+    menuItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    menuItemPressed: {
+      backgroundColor: colors.surfaceSecondary,
+    },
+    menuIconBox: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceTertiary,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 12,
+    },
+    menuItemTitle: {
+      flex: 1,
+      fontFamily: FONTS.secondary,
+      fontSize: 15,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
 
-  // Logout
-  logoutWrapper: {
-    marginTop: 20,
-    alignItems: "center",
-  },
-  logoutButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 30,
-    backgroundColor: "#FEF2F2",
-  },
-  logoutText: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 15,
-    color: "#EF4444",
-  },
-  versionText: {
-    fontFamily: FONTS.secondary,
-    fontSize: 11,
-    color: "#CBD5E1",
-    marginTop: 16,
-  },
-  btnPressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.98 }],
-  },
-});
+    // Logout
+    logoutWrapper: {
+      marginTop: 20,
+      alignItems: "center",
+    },
+    logoutButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingHorizontal: 20,
+      paddingVertical: 12,
+      borderRadius: 30,
+      backgroundColor: "#FEF2F2",
+    },
+    logoutText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 15,
+      color: "#EF4444",
+    },
+    versionText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 11,
+      color: colors.divider,
+      marginTop: 16,
+    },
+    btnPressed: {
+      opacity: 0.7,
+      transform: [{ scale: 0.98 }],
+    },
+  });

@@ -1,5 +1,7 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { View, Text, StyleSheet, ViewStyle, TextStyle } from "react-native";
+import { useTheme } from "@/hooks/use-theme";
+import { ThemeColors } from "@/constants/theme";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 
@@ -27,6 +29,9 @@ export const Badge: React.FC<BadgeProps> = ({
   style,
   textStyle,
 }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const getVariantColors = () => {
     switch (variant) {
       case "success":
@@ -88,7 +93,7 @@ export const Badge: React.FC<BadgeProps> = ({
     }
   };
 
-  const colors = getVariantColors();
+  const variantColors = getVariantColors();
   const sizeStyles = getSizeStyles();
 
   return (
@@ -96,7 +101,7 @@ export const Badge: React.FC<BadgeProps> = ({
       style={[
         styles.badge,
         {
-          backgroundColor: colors.backgroundColor,
+          backgroundColor: variantColors.backgroundColor,
           paddingHorizontal: sizeStyles.paddingHorizontal,
           paddingVertical: sizeStyles.paddingVertical,
           borderRadius: sizeStyles.borderRadius,
@@ -108,7 +113,7 @@ export const Badge: React.FC<BadgeProps> = ({
         style={[
           styles.text,
           {
-            color: colors.color,
+            color: variantColors.color,
             fontSize: sizeStyles.fontSize,
           },
           textStyle,
@@ -120,15 +125,16 @@ export const Badge: React.FC<BadgeProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
-  badge: {
-    alignSelf: "flex-start",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  text: {
-    fontFamily: FONTS.secondary,
-    fontWeight: "600",
-    textAlign: "center",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    badge: {
+      alignSelf: "flex-start",
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    text: {
+      fontFamily: FONTS.secondary,
+      fontWeight: "600",
+      textAlign: "center",
+    },
+  });

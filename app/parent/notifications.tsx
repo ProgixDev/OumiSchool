@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   StatusBar,
+  ActivityIndicator,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -26,6 +27,7 @@ import { LinearGradient } from "expo-linear-gradient";
 
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
+import { FeedbackModal } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
 import {
@@ -101,10 +103,28 @@ function adaptNotification(notification: ApiNotification): Notification {
 export default function NotificationsScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
-  const { data: notificationsData = [] } = useNotifications();
+  const { data: notificationsData = [], isLoading } = useNotifications();
   const markOneRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+  const [feedback, setFeedback] = useState<{
+    visible: boolean;
+    type: "error" | "success" | "info" | "warning";
+    title: string;
+    message: string;
+    primaryLabel?: string;
+    onPrimaryPress?: () => void;
+  } | null>(null);
+
+  const showFeedback = (
+    type: "error" | "success" | "info" | "warning",
+    title: string,
+    message: string,
+    opts?: { primaryLabel?: string; onPrimaryPress?: () => void },
+  ) => {
+    setFeedback({ visible: true, type, title, message, ...opts });
+  };
+  const closeFeedback = () => setFeedback(null);
 
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const notifications = useMemo(
@@ -158,12 +178,26 @@ export default function NotificationsScreen() {
       (notification) => notification.id === id,
     );
     if (!current || current.read) return;
-    await markOneRead.mutateAsync(id).catch(() => {});
+    await markOneRead.mutateAsync(id).catch((err) => {
+      console.warn("Failed to mark notification as read:", err);
+      showFeedback(
+        "error",
+        "Erreur",
+        "Impossible de marquer la notification comme lue",
+      );
+    });
   };
 
   const handleMarkAllAsRead = async () => {
     if (!notifications.some((notification) => !notification.read)) return;
-    await markAllRead.mutateAsync().catch(() => {});
+    await markAllRead.mutateAsync().catch((err) => {
+      console.warn("Failed to mark all notifications as read:", err);
+      showFeedback(
+        "error",
+        "Erreur",
+        "Impossible de marquer les notifications comme lues",
+      );
+    });
   };
 
   const handleDismiss = (id: string) => {
@@ -194,168 +228,165 @@ export default function NotificationsScreen() {
         backgroundColor={colors.background}
       />
 
-      {/* Organic blob background */}
-      <View style={styles.blobContainer}>
-        <View style={[styles.blob, styles.blob1]} />
-        <View style={[styles.blob, styles.blob2]} />
-      </View>
-
-      {/* Header */}
-      <Animated.View
-        entering={FadeInDown.delay(100).duration(600).springify()}
-        style={styles.header}
-      >
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backButton}
-        >
-          <ArrowLeft size={22} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Notifications</Text>
-          {unreadCount > 0 && (
-            <View style={styles.headerBadge}>
-              <Text style={styles.headerBadgeText}>{unreadCount} non lues</Text>
-            </View>
-          )}
+      {isLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={COLORS.primary.DEFAULT} />
         </View>
-        <View style={styles.placeholder} />
-      </Animated.View>
+      ) : (
+        <>
+          {/* Organic blob background */}
+          <View style={styles.blobContainer}>
+            <View style={[styles.blob, styles.blob1]} />
+            <View style={[styles.blob, styles.blob2]} />
+          </View>
 
-      {/* Notifications List */}
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Hero Stats Card */}
-        <Animated.View
-          entering={FadeInDown.delay(150).duration(600).springify()}
-          style={styles.heroCard}
-        >
-          <LinearGradient
-            colors={["#6366F1", "#8B5CF6", "#A855F7"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.heroGradient}
+          {/* Header */}
+          <Animated.View
+            entering={FadeInDown.delay(100).duration(600).springify()}
+            style={styles.header}
           >
-            <View style={styles.heroContent}>
-              <View style={styles.heroTop}>
-                <View style={styles.sparkleContainer}>
-                  <Sparkles size={18} color="rgba(255,255,255,0.9)" />
-                </View>
-                <Text style={styles.heroLabel}>Centre de notifications</Text>
-              </View>
-              <Text style={styles.heroAmount}>
-                {notifications.length}
-                <Text style={styles.heroSuffix}> alertes</Text>
-              </Text>
-              <View style={styles.heroBadge}>
-                <Zap size={14} color="#FCD34D" />
-                <Text style={styles.heroBadgeText}>
-                  {unreadCount} en attente de lecture
-                </Text>
-              </View>
-            </View>
-            {/* Decorative circles */}
-            <View style={styles.heroCircle1} />
-            <View style={styles.heroCircle2} />
-          </LinearGradient>
-        </Animated.View>
-
-        {Object.entries(groupedNotifications).map(
-          ([date, notifs], groupIndex) => (
-            <Animated.View
-              key={date}
-              entering={FadeInDown.delay(200 + groupIndex * 100)
-                .duration(500)
-                .springify()}
-              style={styles.dateGroup}
+            <TouchableOpacity
+              onPress={() => router.back()}
+              style={styles.backButton}
             >
-              {/* Date Header */}
-              <View style={styles.dateHeader}>
-                <Text style={styles.dateText}>
-                  {date === "TODAY"
-                    ? "AUJOURD'HUI"
-                    : date === "Yesterday"
-                      ? "Hier"
-                      : date}
-                </Text>
-                {date === "TODAY" && (
-                  <TouchableOpacity onPress={handleMarkAllAsRead}>
-                    <Text style={styles.markAsReadText}>
-                      Tout marquer comme lu
+              <ArrowLeft size={22} color={colors.textPrimary} />
+            </TouchableOpacity>
+            <View style={styles.headerCenter}>
+              <Text style={styles.headerTitle}>Notifications</Text>
+              {unreadCount > 0 && (
+                <View style={styles.headerBadge}>
+                  <Text style={styles.headerBadgeText}>
+                    {unreadCount} non lues
+                  </Text>
+                </View>
+              )}
+            </View>
+            <View style={styles.placeholder} />
+          </Animated.View>
+
+          {/* Notifications List */}
+          <ScrollView
+            style={styles.scrollView}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {Object.entries(groupedNotifications).map(
+              ([date, notifs], groupIndex) => (
+                <Animated.View
+                  key={date}
+                  entering={FadeInDown.delay(200 + groupIndex * 100)
+                    .duration(500)
+                    .springify()}
+                  style={styles.dateGroup}
+                >
+                  {/* Date Header */}
+                  <View style={styles.dateHeader}>
+                    <Text style={styles.dateText}>
+                      {date === "TODAY"
+                        ? "AUJOURD'HUI"
+                        : date === "Yesterday"
+                          ? "Hier"
+                          : date}
                     </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {/* Notifications Card */}
-              <View style={styles.notificationsCard}>
-                {notifs.map((notification, index) => (
-                  <View
-                    key={notification.id}
-                    style={[
-                      styles.notificationItem,
-                      index !== notifs.length - 1 &&
-                        styles.notificationItemBorder,
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.notificationIcon,
-                        {
-                          backgroundColor: getNotificationColor(
-                            notification.type,
-                          ),
-                        },
-                      ]}
-                    >
-                      {getNotificationIcon(notification.type)}
-                    </View>
-
-                    <View style={styles.notificationContent}>
-                      <View style={styles.notificationTop}>
-                        <Text style={styles.notificationTitle}>
-                          {notification.title}
+                    {date === "TODAY" && (
+                      <TouchableOpacity onPress={handleMarkAllAsRead}>
+                        <Text style={styles.markAsReadText}>
+                          Tout marquer comme lu
                         </Text>
-                        {!notification.read && (
-                          <View style={styles.unreadDot} />
-                        )}
-                      </View>
-                      <Text style={styles.notificationMessage}>
-                        {notification.message}
-                      </Text>
-                      <Text style={styles.notificationTime}>
-                        {notification.time}
-                      </Text>
-                    </View>
-
-                    <View style={styles.notificationActions}>
-                      {!notification.read && (
-                        <TouchableOpacity
-                          onPress={() => handleMarkAsRead(notification.id)}
-                          style={styles.actionButton}
-                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        >
-                          <Check size={18} color="#4ADE80" />
-                        </TouchableOpacity>
-                      )}
-                      <TouchableOpacity
-                        onPress={() => handleDismiss(notification.id)}
-                        style={styles.actionButton}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                      >
-                        <X size={18} color="#8E8E93" />
                       </TouchableOpacity>
-                    </View>
+                    )}
                   </View>
-                ))}
-              </View>
-            </Animated.View>
-          ),
-        )}
-      </ScrollView>
+
+                  {/* Notifications Card */}
+                  <View style={styles.notificationsCard}>
+                    {notifs.map((notification, index) => (
+                      <View
+                        key={notification.id}
+                        style={[
+                          styles.notificationItem,
+                          index !== notifs.length - 1 &&
+                            styles.notificationItemBorder,
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.notificationIcon,
+                            {
+                              backgroundColor: getNotificationColor(
+                                notification.type,
+                              ),
+                            },
+                          ]}
+                        >
+                          {getNotificationIcon(notification.type)}
+                        </View>
+
+                        <View style={styles.notificationContent}>
+                          <View style={styles.notificationTop}>
+                            <Text style={styles.notificationTitle}>
+                              {notification.title}
+                            </Text>
+                            {!notification.read && (
+                              <View style={styles.unreadDot} />
+                            )}
+                          </View>
+                          <Text style={styles.notificationMessage}>
+                            {notification.message}
+                          </Text>
+                          <Text style={styles.notificationTime}>
+                            {notification.time}
+                          </Text>
+                        </View>
+
+                        <View style={styles.notificationActions}>
+                          {!notification.read && (
+                            <TouchableOpacity
+                              onPress={() => handleMarkAsRead(notification.id)}
+                              style={styles.actionButton}
+                              hitSlop={{
+                                top: 10,
+                                bottom: 10,
+                                left: 10,
+                                right: 10,
+                              }}
+                            >
+                              <Check size={18} color="#4ADE80" />
+                            </TouchableOpacity>
+                          )}
+                          <TouchableOpacity
+                            onPress={() => handleDismiss(notification.id)}
+                            style={styles.actionButton}
+                            hitSlop={{
+                              top: 10,
+                              bottom: 10,
+                              left: 10,
+                              right: 10,
+                            }}
+                          >
+                            <X size={18} color="#8E8E93" />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </Animated.View>
+              ),
+            )}
+          </ScrollView>
+        </>
+      )}
+
+      {feedback && (
+        <FeedbackModal
+          visible={feedback.visible}
+          type={feedback.type}
+          title={feedback.title}
+          message={feedback.message}
+          primaryLabel={feedback.primaryLabel}
+          onPrimaryPress={feedback.onPrimaryPress}
+          onDismiss={closeFeedback}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -365,6 +396,11 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     container: {
       flex: 1,
       backgroundColor: colors.background,
+    },
+    loadingContainer: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
     },
     // Blob Background
     blobContainer: {
