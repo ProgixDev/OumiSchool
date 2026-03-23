@@ -514,6 +514,10 @@ export default function LibraryScreen() {
             promptUpgrade();
             return;
           }
+          if (item.isPaid && !item.hasEntitlement) {
+            handleDownload(item);
+            return;
+          }
           if (item.type === "Interactive") {
             handleLaunchInteractive(item);
             return;
@@ -603,7 +607,11 @@ export default function LibraryScreen() {
           <View style={styles.lockedOverlay}>
             <Lock size={20} color="white" />
             <Text style={styles.lockedText}>
-              {blockedByPlan ? "Abonnement requis" : "Réservé aux abonnés"}
+              {blockedByPlan
+                ? "Abonnement requis"
+                : item.price
+                  ? `${(item.price / 100).toFixed(2)} €`
+                  : "Payant"}
             </Text>
           </View>
         )}
