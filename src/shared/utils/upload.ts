@@ -52,11 +52,24 @@ const ALLOWED_EXTENSIONS = new Set([
   ".mov",
   ".avi",
   ".html",
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".gif",
 ]);
 
-const ALLOWED_MIME_TYPES = new Set(
-  Object.values(RESOURCE_TYPE_MIME_RULES).flat(),
-);
+const IMAGE_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+];
+
+const ALLOWED_MIME_TYPES = new Set([
+  ...Object.values(RESOURCE_TYPE_MIME_RULES).flat(),
+  ...IMAGE_MIME_TYPES,
+]);
 
 export function isMimeAllowedForResourceType(
   resourceType: string,
@@ -76,6 +89,7 @@ export const uploadMiddleware = multer({
   },
   fileFilter: (_req, file, cb) => {
     const extension = path.extname(file.originalname).toLowerCase();
+    console.log("[upload] originalname:", file.originalname, "ext:", extension, "mime:", file.mimetype);
     if (!extension || !ALLOWED_EXTENSIONS.has(extension)) {
       cb(new ValidationError("Unsupported file extension"));
       return;
