@@ -238,7 +238,11 @@ export async function listResources(
     let hasEntitlement = false;
     if (!isOwner) {
       if (record.isPaid) {
-        hasEntitlement = entitledIds.has(record.id) || hasPaidAccess;
+        // Platform (admin) paid resources are included with the plan;
+        // tutor paid resources require a purchased entitlement.
+        const isPlatform = record.uploader?.role === UserRole.ADMIN;
+        hasEntitlement =
+          entitledIds.has(record.id) || (isPlatform && hasPaidAccess);
       } else {
         hasEntitlement = entitledIds.has(record.id) || hasFreeAccess;
       }
@@ -528,8 +532,6 @@ export async function getSecureDownloadPath(
           "Ce ressource payante nécessite un abonnement incluant l'accès aux ressources payantes",
         );
       }
-      await checkDownloadQuota(parentId);
-      await incrementDownloadQuota(parentId);
     }
   }
 
