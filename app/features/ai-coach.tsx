@@ -1,13 +1,17 @@
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import {
   View,
   Text,
   ScrollView,
   TouchableOpacity,
   KeyboardAvoidingView,
-  Modal,
-  FlatList,
+  Pressable,
 } from "react-native";
+import BottomSheet, {
+  BottomSheetBackdrop,
+  BottomSheetBackdropProps,
+  BottomSheetFlatList,
+} from "@gorhom/bottom-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
@@ -45,6 +49,8 @@ import {
 } from "@/store/slices/aiContextSlice";
 import { getRoleBasedConfig, getIconForPrompt } from "@/utils/chatbotConfig";
 import { AIChatMessage } from "@/types";
+import { useChildren } from "@/hooks/api/parent/hooks";
+import { Child } from "@/hooks/api/parent/api";
 import { streamChat } from "@/hooks/api/ai/api";
 
 import {
@@ -113,192 +119,210 @@ const QuickPrompt: React.FC<QuickPromptProps> = ({ Icon, text, onPress }) => (
   </TouchableOpacity>
 );
 
-interface ChildSelectorModalProps {
-  visible: boolean;
+interface ChildSelectorSheetProps {
+  isOpen: boolean;
   onClose: () => void;
   onSelectChild: (childId: string) => void;
 }
 
-const ChildSelectorModal: React.FC<ChildSelectorModalProps> = ({
-  visible,
+const ChildSelectorSheet: React.FC<ChildSelectorSheetProps> = ({
+  isOpen,
   onClose,
   onSelectChild,
 }) => {
-  const children = useAppSelector((state) => state.children.children);
+  const { data: children = [] } = useChildren();
+  const sheetRef = useRef<BottomSheet>(null);
+  const snapPoints = useMemo(() => ["70%"], []);
+
+  useEffect(() => {
+    if (isOpen) {
+      sheetRef.current?.snapToIndex(0);
+    } else {
+      sheetRef.current?.close();
+    }
+  }, [isOpen]);
+
+  const handleSheetChange = useCallback(
+    (index: number) => {
+      if (index === -1) {
+        onClose();
+      }
+    },
+    [onClose],
+  );
+
+  const renderBackdrop = useCallback(
+    (props: BottomSheetBackdropProps) => (
+      <BottomSheetBackdrop
+        {...props}
+        disappearsOnIndex={-1}
+        appearsOnIndex={0}
+        pressBehavior="close"
+      />
+    ),
+    [],
+  );
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+    <BottomSheet
+      ref={sheetRef}
+      index={-1}
+      snapPoints={snapPoints}
+      enablePanDownToClose
+      onChange={handleSheetChange}
+      backdropComponent={renderBackdrop}
+      backgroundStyle={{
+        backgroundColor: COLORS.neutral.white,
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+      }}
+      handleIndicatorStyle={{
+        backgroundColor: COLORS.neutral[300],
+        width: 40,
+        height: 4,
+        borderRadius: 2,
+      }}
     >
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
-        <TouchableOpacity
-          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }}
-          onPress={onClose}
-          activeOpacity={1}
-        />
-        <View
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+          padding: 20,
+          borderBottomWidth: 1,
+          borderBottomColor: COLORS.neutral[100],
+        }}
+      >
+        <Text
           style={{
-            backgroundColor: COLORS.neutral.white,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
-            maxHeight: "70%",
-            paddingBottom: 32,
+            fontFamily: FONTS.fredoka,
+            fontSize: 20,
+            color: COLORS.secondary[900],
           }}
         >
-          <View
-            style={{
-              width: 40,
-              height: 4,
-              backgroundColor: COLORS.neutral[300],
-              borderRadius: 2,
-              alignSelf: "center",
-              marginTop: 12,
-              marginBottom: 8,
+          Sélectionner un enfant
+        </Text>
+        <Pressable
+          onPress={onClose}
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: COLORS.neutral[100],
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <X size={24} color={COLORS.secondary[700]} />
+        </Pressable>
+      </View>
+      <BottomSheetFlatList<Child>
+        data={children}
+        keyExtractor={(item: Child) => item.id}
+        renderItem={({ item }: { item: Child }) => (
+          <TouchableOpacity
+            onPress={() => {
+              onSelectChild(item.id);
+              onClose();
             }}
-          />
-          <View
             style={{
               flexDirection: "row",
-              justifyContent: "space-between",
               alignItems: "center",
-              padding: 20,
+              padding: 16,
               borderBottomWidth: 1,
               borderBottomColor: COLORS.neutral[100],
             }}
           >
-            <Text
+            <View
               style={{
-                fontFamily: FONTS.fredoka,
-                fontSize: 20,
-                color: COLORS.secondary[900],
-              }}
-            >
-              Sélectionner un enfant
-            </Text>
-            <TouchableOpacity
-              onPress={onClose}
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 16,
-                backgroundColor: COLORS.neutral[100],
+                width: 52,
+                height: 52,
+                borderRadius: 26,
                 justifyContent: "center",
                 alignItems: "center",
+                marginRight: 14,
+                backgroundColor: COLORS.purple.DEFAULT + "20",
               }}
             >
-              <X size={24} color={COLORS.secondary[700]} />
-            </TouchableOpacity>
-          </View>
-          <FlatList
-            data={children}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-              <TouchableOpacity
-                onPress={() => {
-                  onSelectChild(item.id);
-                  onClose();
-                }}
+              <User size={20} color={COLORS.purple.DEFAULT} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text
+                selectable
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  padding: 16,
-                  borderBottomWidth: 1,
-                  borderBottomColor: COLORS.neutral[100],
+                  fontFamily: FONTS.fredoka,
+                  fontSize: 17,
+                  color: COLORS.secondary[900],
+                  marginBottom: 4,
                 }}
               >
-                <View
-                  style={{
-                    width: 52,
-                    height: 52,
-                    borderRadius: 26,
-                    justifyContent: "center",
-                    alignItems: "center",
-                    marginRight: 14,
-                    backgroundColor: item.color + "20",
-                  }}
-                >
-                  <User size={20} color={item.color} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    selectable
-                    style={{
-                      fontFamily: FONTS.fredoka,
-                      fontSize: 17,
-                      color: COLORS.secondary[900],
-                      marginBottom: 4,
-                    }}
-                  >
-                    {item.name}
-                  </Text>
-                  <Text
-                    style={{
-                      fontFamily: FONTS.secondary,
-                      fontSize: 14,
-                      color: COLORS.secondary[500],
-                    }}
-                  >
-                    {item.grade} • {item.progress}% de progression
-                  </Text>
-                </View>
-                <View
-                  style={{
-                    paddingHorizontal: 14,
-                    paddingVertical: 8,
-                    borderRadius: 12,
-                    borderWidth: 1.5,
-                    borderColor: item.color,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: FONTS.secondary,
-                      fontSize: 13,
-                      fontWeight: "600",
-                      color: item.color,
-                    }}
-                  >
-                    Choisir
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            )}
-            contentContainerStyle={
-              children.length === 0 && { flex: 1, justifyContent: "center" }
-            }
-            ListEmptyComponent={
-              <View style={{ alignItems: "center", paddingVertical: 48 }}>
-                <User size={48} color={COLORS.neutral[300]} />
-                <Text
-                  selectable
-                  style={{
-                    fontFamily: FONTS.fredoka,
-                    fontSize: 18,
-                    color: COLORS.secondary[600],
-                    marginTop: 16,
-                  }}
-                >
-                  Aucun enfant enregistré
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: FONTS.secondary,
-                    fontSize: 14,
-                    color: COLORS.secondary[400],
-                    marginTop: 4,
-                  }}
-                >
-                  Ajoutez un enfant pour commencer
-                </Text>
-              </View>
-            }
-          />
-        </View>
-      </View>
-    </Modal>
+                {item.name}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: FONTS.secondary,
+                  fontSize: 14,
+                  color: COLORS.secondary[500],
+                }}
+              >
+                {item.grade}
+              </Text>
+            </View>
+            <View
+              style={{
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                borderRadius: 12,
+                borderWidth: 1.5,
+                borderColor: COLORS.purple.DEFAULT,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: FONTS.secondary,
+                  fontSize: 13,
+                  fontWeight: "600",
+                  color: COLORS.purple.DEFAULT,
+                }}
+              >
+                Choisir
+              </Text>
+            </View>
+          </TouchableOpacity>
+        )}
+        contentContainerStyle={
+          children.length === 0
+            ? { flex: 1, justifyContent: "center" }
+            : { paddingBottom: 32 }
+        }
+        ListEmptyComponent={
+          <View style={{ alignItems: "center", paddingVertical: 48 }}>
+            <User size={48} color={COLORS.neutral[300]} />
+            <Text
+              selectable
+              style={{
+                fontFamily: FONTS.fredoka,
+                fontSize: 18,
+                color: COLORS.secondary[600],
+                marginTop: 16,
+              }}
+            >
+              Aucun enfant enregistré
+            </Text>
+            <Text
+              style={{
+                fontFamily: FONTS.secondary,
+                fontSize: 14,
+                color: COLORS.secondary[400],
+                marginTop: 4,
+              }}
+            >
+              Ajoutez un enfant pour commencer
+            </Text>
+          </View>
+        }
+      />
+    </BottomSheet>
   );
 };
 
@@ -309,7 +333,7 @@ export default function AICoachScreen() {
   const scrollViewRef = useRef<ScrollView>(null);
 
   const user = useAppSelector((state) => state.auth.user);
-  const children = useAppSelector((state) => state.children.children);
+  const { data: children = [] } = useChildren();
   const context = useAppSelector((state) => state.aiContext.context);
   const messagesFromStore = useAppSelector((state) => state.aiContext.messages);
   const isTypingFromStore = useAppSelector((state) => state.aiContext.isTyping);
@@ -321,7 +345,7 @@ export default function AICoachScreen() {
   );
   const [sessionId, setSessionId] = useState<string | undefined>();
   const [streamingContent, setStreamingContent] = useState("");
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const abortRef = useRef<{ abort: () => void } | null>(null);
 
   const roleConfig = getRoleBasedConfig(user?.role || "child");
 
@@ -404,7 +428,7 @@ export default function AICoachScreen() {
 
       let accumulated = "";
 
-      abortControllerRef.current = await streamChat(
+      abortRef.current = await streamChat(
         chatInput,
         // onChunk - accumulate streaming text
         (chunk) => {
@@ -502,7 +526,7 @@ export default function AICoachScreen() {
   // Cleanup abort controller on unmount
   useEffect(() => {
     return () => {
-      abortControllerRef.current?.abort();
+      abortRef.current?.abort();
     };
   }, []);
 
@@ -538,6 +562,7 @@ export default function AICoachScreen() {
   const mode = getMode();
 
   return (
+    <>
     <View
       style={{
         flex: 1,
@@ -557,7 +582,7 @@ export default function AICoachScreen() {
                 if (process.env.EXPO_OS === "ios") {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 }
-                abortControllerRef.current?.abort();
+                abortRef.current?.abort();
                 if (router.canGoBack()) {
                   router.back();
                 } else {
@@ -1015,12 +1040,6 @@ export default function AICoachScreen() {
           )}
         </ScrollView>
 
-        <ChildSelectorModal
-          visible={showChildSelector}
-          onClose={() => setShowChildSelector(false)}
-          onSelectChild={handleSelectChild}
-        />
-
         {user?.role === "parent" && (
           <View
             style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}
@@ -1063,5 +1082,11 @@ export default function AICoachScreen() {
         />
       </KeyboardAvoidingView>
     </View>
+    <ChildSelectorSheet
+      isOpen={showChildSelector}
+      onClose={() => setShowChildSelector(false)}
+      onSelectChild={handleSelectChild}
+    />
+    </>
   );
 }

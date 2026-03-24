@@ -14,6 +14,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { BackHandler, Platform } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 import { Provider, useDispatch } from "react-redux";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -76,23 +77,27 @@ export default function RootLayout() {
   }
 
   return (
-    <Provider store={store}>
-      <QueryClientProvider client={queryClient}>
-        <StripeProvider
-          publishableKey={process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? ""}
-          urlScheme="oumischool"
-        >
-          <MessagingSocketProvider>
-            <PushNotificationsProvider>
-              <RootLayoutWithTheme />
-            </PushNotificationsProvider>
-          </MessagingSocketProvider>
-        </StripeProvider>
-      </QueryClientProvider>
-      {!isSplashFinished && (
-        <AnimatedSplashScreen onFinish={() => setSplashFinished(true)} />
-      )}
-    </Provider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <Provider store={store}>
+        <QueryClientProvider client={queryClient}>
+          <StripeProvider
+            publishableKey={
+              process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? ""
+            }
+            urlScheme="oumischool"
+          >
+            <MessagingSocketProvider>
+              <PushNotificationsProvider>
+                <RootLayoutWithTheme />
+              </PushNotificationsProvider>
+            </MessagingSocketProvider>
+          </StripeProvider>
+        </QueryClientProvider>
+        {!isSplashFinished && (
+          <AnimatedSplashScreen onFinish={() => setSplashFinished(true)} />
+        )}
+      </Provider>
+    </GestureHandlerRootView>
   );
 }
 
