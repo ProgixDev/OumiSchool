@@ -18,6 +18,12 @@ import {
   Alert,
 } from "react-native";
 import * as FileSystem from "expo-file-system";
+import { useLocalSearchParams } from "expo-router";
+import {
+  PdfViewer,
+  VideoViewer,
+  WebViewViewer,
+} from "@/components/resource-viewers";
 import * as Sharing from "expo-sharing";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -105,11 +111,13 @@ function SkeletonBox({
   height,
   borderRadius = 8,
   style,
+  color,
 }: {
   width?: number | string;
   height: number;
   borderRadius?: number;
   style?: object;
+  color?: string;
 }) {
   const opacity = useRef(new Animated.Value(0.35)).current;
 
@@ -139,7 +147,7 @@ function SkeletonBox({
           width: width ?? "100%",
           height,
           borderRadius,
-          backgroundColor: "#E2E8F0",
+          backgroundColor: color ?? "#E2E8F0",
           opacity,
         },
         style,
@@ -148,9 +156,15 @@ function SkeletonBox({
   );
 }
 
-function StatCardSkeleton() {
+function StatCardSkeleton({
+  skeletonColor,
+  cardStyle,
+}: {
+  skeletonColor?: string;
+  cardStyle?: object;
+}) {
   return (
-    <View style={skeletonStyles.statCard}>
+    <View style={[skeletonStyles.statCard, cardStyle]}>
       <SkeletonBox width={28} height={28} borderRadius={8} />
       <SkeletonBox
         width={36}
@@ -168,9 +182,15 @@ function StatCardSkeleton() {
   );
 }
 
-function ResourceCardSkeleton() {
+function ResourceCardSkeleton({
+  skeletonColor,
+  cardStyle,
+}: {
+  skeletonColor?: string;
+  cardStyle?: object;
+}) {
   return (
-    <View style={skeletonStyles.card}>
+    <View style={[skeletonStyles.card, cardStyle]}>
       {/* Header row */}
       <View style={skeletonStyles.headerRow}>
         <SkeletonBox width={44} height={44} borderRadius={12} />
@@ -818,6 +838,7 @@ interface Resource {
 export default function TutorResourcesScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { openModal } = useLocalSearchParams<{ openModal?: string }>();
   const { data: tutorProfile } = useMyTutorProfile();
   const {
     data: apiResources = [],
@@ -868,11 +889,24 @@ export default function TutorResourcesScreen() {
   const [selectedResource, setSelectedResource] = useState<Resource | null>(
     null,
   );
-  const [downloadingResourceId, setDownloadingResourceId] = useState<
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const [_downloadingResourceId, setDownloadingResourceId] = useState<
     string | null
   >(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+
+  useEffect(() => {
+    if (openModal === "true") {
+      setShowShareModal(true);
+    }
+  }, [openModal]);
+
+  const [activeViewer, setActiveViewer] = useState<{
+    type: "webview" | "pdf" | "video";
+    resourceId: string;
+    resourceTitle: string;
+  } | null>(null);
   const [formTouched, setFormTouched] = useState(false);
 
   const videoPlayer = useVideoPlayer(null);
@@ -1398,18 +1432,34 @@ export default function TutorResourcesScreen() {
           )}
           <TouchableOpacity
             style={styles.actionBtn}
-            onPress={() => handleDownloadResource(resource)}
-            disabled={downloadingResourceId === resource.id}
+            onPress={() => {
+              const t = resource.type;
+              if (t === "interactive") {
+                setActiveViewer({
+                  type: "webview",
+                  resourceId: resource.id,
+                  resourceTitle: resource.title,
+                });
+              } else if (t === "document") {
+                setActiveViewer({
+                  type: "pdf",
+                  resourceId: resource.id,
+                  resourceTitle: resource.title,
+                });
+              } else if (t === "video") {
+                setActiveViewer({
+                  type: "video",
+                  resourceId: resource.id,
+                  resourceTitle: resource.title,
+                });
+              } else {
+                handleDownloadResource(resource);
+              }
+            }}
           >
-            {downloadingResourceId === resource.id ? (
-              <ActivityIndicator size={16} color="#10B981" />
-            ) : (
-              <Download size={16} color="#10B981" />
-            )}
+            <Eye size={16} color="#10B981" />
             <Text style={[styles.actionText, { color: "#10B981" }]}>
-              {downloadingResourceId === resource.id
-                ? "Téléch…"
-                : "Télécharger"}
+              Ouvrir
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -2420,6 +2470,30 @@ export default function TutorResourcesScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      {activeViewer?.type === "pdf" && (
+        <PdfViewer
+          visible
+          resourceId={activeViewer.resourceId}
+          resourceTitle={activeViewer.resourceTitle}
+          onClose={() => setActiveViewer(null)}
+        />
+      )}
+      {activeViewer?.type === "video" && (
+        <VideoViewer
+          visible
+          resourceId={activeViewer.resourceId}
+          resourceTitle={activeViewer.resourceTitle}
+          onClose={() => setActiveViewer(null)}
+        />
+      )}
+      {activeViewer?.type === "webview" && (
+        <WebViewViewer
+          visible
+          resourceId={activeViewer.resourceId}
+          resourceTitle={activeViewer.resourceTitle}
+          onClose={() => setActiveViewer(null)}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -2477,795 +2551,821 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textSecondary,
       marginTop: 2,
     },
-  revenueCard: {
-    marginHorizontal: 20,
-    backgroundColor: "#10B981",
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-  },
-  revenueInfo: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  revenueLabel: {
-    fontSize: 14,
-    color: "white",
-    opacity: 0.9,
-  },
-  revenueValue: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "white",
-  },
-  revenueSub: {
-    fontSize: 12,
-    color: "white",
-    opacity: 0.8,
-    marginTop: 4,
-  },
-  filterSection: {
-    paddingHorizontal: 20,
-    marginBottom: 16,
-  },
-  searchBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 12,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    fontSize: 15,
-    color: colors.textPrimary,
-  },
-  filterRow: {
-    marginBottom: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
-    backgroundColor: colors.surfaceSecondary,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginRight: 8,
-  },
-  filterChipSmall: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  filterChipActive: {
-    backgroundColor: colors.accentLight,
-    borderColor: colors.accent,
-  },
-  filterChipText: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: colors.textSecondary,
-  },
-  filterChipTextSmall: {
-    fontSize: 12,
-  },
-  filterChipTextActive: {
-    color: colors.accent,
-  },
-  filterDropdownRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 4,
-  },
-  filterDropdown: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: colors.surfaceSecondary,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    gap: 6,
-  },
-  filterDropdownActive: {
-    backgroundColor: colors.accentLight,
-    borderColor: colors.accent,
-  },
-  filterDropdownText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: "500",
-    color: colors.textSecondary,
-  },
-  filterDropdownTextActive: {
-    color: colors.accent,
-  },
-  filterDropdownCaret: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  bottomActionBar: {
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 12,
-  },
-  addResourceBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: colors.accent,
-    borderRadius: 14,
-    paddingVertical: 14,
-  },
-  addResourceBtnText: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "white",
-  },
-  refreshBtn: {
-    width: 50,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.accentLight,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#C7D2FE",
-  },
-  refreshBtnLoading: {
-    opacity: 0.7,
-  },
-  filterDropdownDisabled: {
-    opacity: 0.5,
-  },
-  dropdownOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    justifyContent: "flex-end",
-  },
-  dropdownSheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingBottom: 32,
-    paddingTop: 8,
-  },
-  dropdownHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.surfaceTertiary,
-    marginBottom: 4,
-  },
-  dropdownTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.textPrimary,
-  },
-  dropdownOption: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-  },
-  dropdownOptionActive: {
-    backgroundColor: "#F5F3FF",
-  },
-  dropdownOptionText: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: colors.textSecondary,
-  },
-  dropdownOptionTextActive: {
-    color: colors.accent,
-    fontWeight: "700",
-  },
-  resourcesList: {
-    paddingHorizontal: 20,
-    paddingBottom: 100,
-  },
-  resourceCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-  },
-  typeIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cardInfo: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: colors.textPrimary,
-  },
-  cardMeta: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 4,
-    gap: 8,
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: "700",
-  },
-  cardDate: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  moreBtn: {
-    padding: 4,
-  },
-  cardDetails: {
-    flexDirection: "row",
-    marginTop: 12,
-    gap: 8,
-  },
-  subjectBadge: {
-    backgroundColor: colors.surfaceTertiary,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  subjectText: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    fontWeight: "500",
-  },
-  priceBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.accentLight,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    gap: 4,
-  },
-  freeBadge: {
-    backgroundColor: "#DCFCE7",
-  },
-  priceText: {
-    fontSize: 12,
-    color: colors.accent,
-    fontWeight: "600",
-  },
-  freeText: {
-    color: "#10B981",
-  },
-  cardStats: {
-    flexDirection: "row",
-    marginTop: 14,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: colors.surfaceTertiary,
-  },
+    revenueCard: {
+      marginHorizontal: 20,
+      backgroundColor: "#10B981",
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 16,
+    },
+    revenueInfo: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    revenueLabel: {
+      fontSize: 14,
+      color: "white",
+      opacity: 0.9,
+    },
+    revenueValue: {
+      fontSize: 24,
+      fontWeight: "bold",
+      color: "white",
+    },
+    revenueSub: {
+      fontSize: 12,
+      color: "white",
+      opacity: 0.8,
+      marginTop: 4,
+    },
+    filterSection: {
+      paddingHorizontal: 20,
+      marginBottom: 16,
+    },
+    searchBox: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      marginBottom: 12,
+    },
+    searchInput: {
+      flex: 1,
+      paddingVertical: 12,
+      paddingHorizontal: 10,
+      fontSize: 15,
+      color: colors.textPrimary,
+    },
+    filterRow: {
+      marginBottom: 8,
+    },
+    filterChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 20,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+      marginRight: 8,
+    },
+    filterChipSmall: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+    },
+    filterChipActive: {
+      backgroundColor: colors.accentLight,
+      borderColor: colors.accent,
+    },
+    filterChipText: {
+      fontSize: 13,
+      fontWeight: "500",
+      color: colors.textSecondary,
+    },
+    filterChipTextSmall: {
+      fontSize: 12,
+    },
+    filterChipTextActive: {
+      color: colors.accent,
+    },
+    filterDropdownRow: {
+      flexDirection: "row",
+      gap: 10,
+      marginTop: 4,
+    },
+    filterDropdown: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      gap: 6,
+    },
+    filterDropdownActive: {
+      backgroundColor: colors.accentLight,
+      borderColor: colors.accent,
+    },
+    filterDropdownText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: "500",
+      color: colors.textSecondary,
+    },
+    filterDropdownTextActive: {
+      color: colors.accent,
+    },
+    filterDropdownCaret: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    bottomActionBar: {
+      flexDirection: "row",
+      gap: 10,
+      marginBottom: 12,
+    },
+    addResourceBtn: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: colors.accent,
+      borderRadius: 14,
+      paddingVertical: 14,
+    },
+    addResourceBtnText: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: "white",
+    },
+    refreshBtn: {
+      width: 50,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.accentLight,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: "#C7D2FE",
+    },
+    refreshBtnLoading: {
+      opacity: 0.7,
+    },
+    filterDropdownDisabled: {
+      opacity: 0.5,
+    },
+    dropdownOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.35)",
+      justifyContent: "flex-end",
+    },
+    dropdownSheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 20,
+      borderTopRightRadius: 20,
+      paddingBottom: 32,
+      paddingTop: 8,
+    },
+    dropdownHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      paddingVertical: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+      marginBottom: 4,
+    },
+    dropdownTitle: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    dropdownOption: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      paddingVertical: 14,
+    },
+    dropdownOptionActive: {
+      backgroundColor: "#F5F3FF",
+    },
+    dropdownOptionText: {
+      fontSize: 14,
+      fontWeight: "500",
+      color: colors.textSecondary,
+    },
+    dropdownOptionTextActive: {
+      color: colors.accent,
+      fontWeight: "700",
+    },
+    resourcesList: {
+      paddingHorizontal: 20,
+      paddingBottom: 100,
+    },
+    resourceCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    cardHeader: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+    },
+    typeIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    cardInfo: {
+      flex: 1,
+      marginLeft: 12,
+    },
+    cardTitle: {
+      fontSize: 16,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    cardMeta: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginTop: 4,
+      gap: 8,
+    },
+    statusBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    statusText: {
+      fontSize: 10,
+      fontWeight: "700",
+    },
+    cardDate: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    moreBtn: {
+      padding: 4,
+    },
+    cardDetails: {
+      flexDirection: "row",
+      marginTop: 12,
+      gap: 8,
+    },
+    subjectBadge: {
+      backgroundColor: colors.surfaceTertiary,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 8,
+    },
+    subjectText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: "500",
+    },
+    priceBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.accentLight,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 8,
+      gap: 4,
+    },
+    freeBadge: {
+      backgroundColor: "#DCFCE7",
+    },
+    priceText: {
+      fontSize: 12,
+      color: colors.accent,
+      fontWeight: "600",
+    },
+    freeText: {
+      color: "#10B981",
+    },
+    cardStats: {
+      flexDirection: "row",
+      marginTop: 14,
+      paddingTop: 14,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceTertiary,
+    },
 
-  statItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  statValue: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.textPrimary,
-  },
-  statDivider: {
-    width: 1,
-    height: 16,
-    backgroundColor: colors.border,
-    marginHorizontal: 12,
-  },
-  cardActions: {
-    flexDirection: "row",
-    marginTop: 14,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: colors.surfaceTertiary,
-    gap: 8,
-  },
-  actionBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: colors.surfaceSecondary,
-  },
-  actionText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.accent,
-  },
-  emptyState: {
-    alignItems: "center",
-    paddingVertical: 60,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: colors.textSecondary,
-    marginTop: 16,
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    color: colors.textMuted,
-    marginTop: 8,
-    textAlign: "center",
-  },
-  centeredModalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 24,
-  },
-  bottomSheetOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "flex-end",
-  },
-  statusModal: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    padding: 24,
-    width: "85%",
-    maxWidth: 340,
-  },
-  statusLoadingContainer: {
-    alignItems: "center",
-    paddingVertical: 24,
-    gap: 12,
-  },
-  statusLoadingText: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    fontWeight: "500",
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: colors.textPrimary,
-  },
-  modalSubtitle: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginBottom: 20,
-  },
-  statusOptions: {
-    gap: 10,
-  },
-  statusOption: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  statusOptionActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  statusOptionDanger: {
-    borderColor: "#FEE2E2",
-  },
-  statusOptionText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: colors.textPrimary,
-  },
-  statusOptionTextDanger: {
-    color: "#991B1B",
-  },
-  shareButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.accent,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  shareModalContent: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    padding: 24,
-    height: "92%",
-  },
-  modalHeaderRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 20,
-  },
-  modalTitleText: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: colors.textPrimary,
-  },
-  modalSubtitleText: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginBottom: 20,
-  },
-  inputLabelField: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.textSecondary,
-    marginBottom: 10,
-    marginTop: 12,
-  },
-  inputField: {
-    backgroundColor: colors.surfaceSecondary,
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    fontSize: 15,
-    color: colors.textPrimary,
-  },
-  uploadZoneField: {
-    borderWidth: 2,
-    borderColor: "#E0E7FF",
-    borderStyle: "dashed",
-    borderRadius: 14,
-    padding: 20,
-    alignItems: "center",
-    backgroundColor: "#F5F7FF",
-  },
-  uploadedFileRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    width: "100%",
-  },
-  uploadedFileNameText: { fontSize: 13, color: colors.textPrimary, fontWeight: "600" },
-  uploadedFileSizeText: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
-  uploadLabelText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.accent,
-    marginTop: 6,
-  },
-  uploadSubText: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
-  fieldLabelRow: {
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
-    gap: 3,
-  },
-  requiredStar: {
-    fontSize: 13,
-    color: "#EF4444",
-    fontWeight: "700" as const,
-    marginBottom: 10,
-    marginTop: 12,
-  },
-  fieldError: {
-    fontSize: 11,
-    color: "#EF4444",
-    marginTop: 4,
-    marginLeft: 2,
-  },
-  inputFieldError: {
-    borderColor: "#EF4444",
-    backgroundColor: "#FEF2F2",
-  },
-  chipError: {
-    borderColor: "#FCA5A5",
-    backgroundColor: "#FEF2F2",
-  },
-  modalHeaderSubtitle: {
-    fontSize: 13,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  modalCloseBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: colors.surfaceTertiary,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-  },
-  inputFieldMultiline: {
-    minHeight: 80,
-    paddingTop: 12,
-  },
-  typeCardRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginBottom: 8,
-  },
-  typeCard: {
-    flex: 1,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: 14,
-    padding: 12,
-    alignItems: "flex-start",
-    backgroundColor: colors.surface,
-    gap: 6,
-  },
-  typeCardIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  typeCardLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.textPrimary,
-  },
-  typeCardHint: {
-    fontSize: 10,
-    color: colors.textMuted,
-  },
-  videoPreviewContainer: {
-    marginTop: 10,
-    borderRadius: 14,
-    overflow: "hidden",
-    backgroundColor: "#000",
-    height: 200,
-  },
-  videoPreview: {
-    width: "100%",
-    height: "100%",
-  },
-  pdfReadyCard: {
-    marginTop: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#C7D2FE",
-    backgroundColor: "#EEF2FF",
-    padding: 14,
-  },
-  pdfReadyTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#4338CA",
-  },
-  pdfReadySubtitle: {
-    fontSize: 11,
-    color: "#6366F1",
-    marginTop: 2,
-  },
-  pdfReadyBadge: {
-    backgroundColor: "#6366F1",
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  pdfReadyBadgeText: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: "white",
-  },
-  tagsInputContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 6,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surfaceSecondary,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 44,
-  },
-  tagChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#EEF2FF",
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  tagChipText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#4338CA",
-  },
-  tagInputInline: {
-    fontSize: 13,
-    color: colors.textPrimary,
-    minWidth: 100,
-    flex: 1,
-    paddingVertical: 2,
-  },
-  chipsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 8,
-  },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 8,
-  },
-  chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { fontSize: 13, fontWeight: "600", color: colors.textPrimary },
-  chipTextActive: { color: "white" },
-  miniAvatarImg: { width: 24, height: 24, borderRadius: 12 },
-  formatChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  formatChipActive: { backgroundColor: colors.textPrimary, borderColor: colors.textPrimary },
-  formatChipText: { color: colors.textSecondary, fontWeight: "600" },
-  formatChipTextActive: { color: "white" },
-  accessChip: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  accessChipActiveGreen: { backgroundColor: "#10B981", borderColor: "#10B981" },
-  accessChipActivePurple: {
-    backgroundColor: "#6366F1",
-    borderColor: "#6366F1",
-  },
-  accessChipText: { fontSize: 14, fontWeight: "600", color: colors.textSecondary },
-  accessChipTextActive: { color: "white" },
-  priceRowField: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surfaceSecondary,
-    paddingHorizontal: 14,
-    marginTop: 12,
-  },
-  priceSymbolText: { fontSize: 18, color: colors.textSecondary, marginRight: 8 },
-  priceInputField: {
-    flex: 1,
-    fontSize: 16,
-    paddingVertical: 14,
-    color: colors.textPrimary,
-  },
-  buttonsRow: {
-    flexDirection: "row",
-    gap: 12,
-    marginTop: 24,
-  },
-  submitBtnField: {
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 15,
-    alignItems: "center",
-    flex: 1,
-  },
-  draftBtnField: {
-    backgroundColor: colors.surfaceTertiary,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  draftBtnTextField: { color: colors.textSecondary, fontSize: 15, fontWeight: "600" },
-  publishBtnField: { backgroundColor: colors.accent },
-  submitBtnTextField: { color: "white", fontSize: 15, fontWeight: "bold" },
-  feedbackModalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 32,
-  },
-  feedbackModalContent: {
-    backgroundColor: colors.surface,
-    borderRadius: 24,
-    padding: 28,
-    width: "100%",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
-    elevation: 8,
-  },
-  feedbackModalIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    justifyContent: "center" as const,
-    alignItems: "center" as const,
-    marginBottom: 16,
-  },
-  feedbackModalIconSuccess: {
-    backgroundColor: "#10B98120",
-  },
-  feedbackModalIconError: {
-    backgroundColor: "#EF444420",
-  },
-  feedbackModalTitle: {
-    fontSize: 20,
-    fontWeight: "700" as const,
-    color: colors.textPrimary,
-    textAlign: "center" as const,
-    marginBottom: 8,
-  },
-  feedbackModalMessage: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    textAlign: "center" as const,
-    lineHeight: 20,
-    marginBottom: 24,
-  },
-  feedbackModalBtn: {
-    width: "100%",
-    paddingVertical: 14,
-    borderRadius: 50,
-    alignItems: "center" as const,
-  },
-  feedbackModalBtnSuccess: {
-    backgroundColor: colors.accent,
-  },
-  feedbackModalBtnError: {
-    backgroundColor: "#EF4444",
-  },
-  feedbackModalBtnText: {
-    fontSize: 15,
-    fontWeight: "600" as const,
-    color: "white",
-  },
+    statItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    statValue: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    statDivider: {
+      width: 1,
+      height: 16,
+      backgroundColor: colors.border,
+      marginHorizontal: 12,
+    },
+    cardActions: {
+      flexDirection: "row",
+      marginTop: 14,
+      paddingTop: 14,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceTertiary,
+      gap: 8,
+    },
+    actionBtn: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 10,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceSecondary,
+    },
+    actionText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.accent,
+    },
+    emptyState: {
+      alignItems: "center",
+      paddingVertical: 60,
+    },
+    emptyTitle: {
+      fontSize: 18,
+      fontWeight: "600",
+      color: colors.textSecondary,
+      marginTop: 16,
+    },
+    emptySubtitle: {
+      fontSize: 14,
+      color: colors.textMuted,
+      marginTop: 8,
+      textAlign: "center",
+    },
+    centeredModalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 24,
+    },
+    bottomSheetOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      justifyContent: "flex-end",
+    },
+    statusModal: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      padding: 24,
+      width: "85%",
+      maxWidth: 340,
+    },
+    statusLoadingContainer: {
+      alignItems: "center",
+      paddingVertical: 24,
+      gap: 12,
+    },
+    statusLoadingText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      fontWeight: "500",
+    },
+    modalHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    modalTitle: {
+      fontSize: 18,
+      fontWeight: "bold",
+      color: colors.textPrimary,
+    },
+    modalSubtitle: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginBottom: 20,
+    },
+    statusOptions: {
+      gap: 10,
+    },
+    statusOption: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      padding: 14,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    statusOptionActive: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    statusOptionDanger: {
+      borderColor: "#FEE2E2",
+    },
+    statusOptionText: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    statusOptionTextDanger: {
+      color: "#991B1B",
+    },
+    shareButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 14,
+      backgroundColor: colors.accent,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    shareModalContent: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 30,
+      borderTopRightRadius: 30,
+      padding: 24,
+      height: "92%",
+    },
+    modalHeaderRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      marginBottom: 20,
+    },
+    modalTitleText: {
+      fontSize: 20,
+      fontWeight: "bold",
+      color: colors.textPrimary,
+    },
+    modalSubtitleText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginBottom: 20,
+    },
+    inputLabelField: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textSecondary,
+      marginBottom: 10,
+      marginTop: 12,
+    },
+    inputField: {
+      backgroundColor: colors.surfaceSecondary,
+      padding: 16,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      fontSize: 15,
+      color: colors.textPrimary,
+    },
+    uploadZoneField: {
+      borderWidth: 2,
+      borderColor: "#E0E7FF",
+      borderStyle: "dashed",
+      borderRadius: 14,
+      padding: 20,
+      alignItems: "center",
+      backgroundColor: "#F5F7FF",
+    },
+    uploadedFileRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      width: "100%",
+    },
+    uploadedFileNameText: {
+      fontSize: 13,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    uploadedFileSizeText: {
+      fontSize: 11,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    uploadLabelText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.accent,
+      marginTop: 6,
+    },
+    uploadSubText: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
+    fieldLabelRow: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: 3,
+    },
+    requiredStar: {
+      fontSize: 13,
+      color: "#EF4444",
+      fontWeight: "700" as const,
+      marginBottom: 10,
+      marginTop: 12,
+    },
+    fieldError: {
+      fontSize: 11,
+      color: "#EF4444",
+      marginTop: 4,
+      marginLeft: 2,
+    },
+    inputFieldError: {
+      borderColor: "#EF4444",
+      backgroundColor: "#FEF2F2",
+    },
+    chipError: {
+      borderColor: "#FCA5A5",
+      backgroundColor: "#FEF2F2",
+    },
+    modalHeaderSubtitle: {
+      fontSize: 13,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    modalCloseBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceTertiary,
+      alignItems: "center" as const,
+      justifyContent: "center" as const,
+    },
+    inputFieldMultiline: {
+      minHeight: 80,
+      paddingTop: 12,
+    },
+    typeCardRow: {
+      flexDirection: "row",
+      gap: 8,
+      marginBottom: 8,
+    },
+    typeCard: {
+      flex: 1,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      borderRadius: 14,
+      padding: 12,
+      alignItems: "flex-start",
+      backgroundColor: colors.surface,
+      gap: 6,
+    },
+    typeCardIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    typeCardLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    typeCardHint: {
+      fontSize: 10,
+      color: colors.textMuted,
+    },
+    videoPreviewContainer: {
+      marginTop: 10,
+      borderRadius: 14,
+      overflow: "hidden",
+      backgroundColor: "#000",
+      height: 200,
+    },
+    videoPreview: {
+      width: "100%",
+      height: "100%",
+    },
+    pdfReadyCard: {
+      marginTop: 10,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: "#C7D2FE",
+      backgroundColor: "#EEF2FF",
+      padding: 14,
+    },
+    pdfReadyTitle: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: "#4338CA",
+    },
+    pdfReadySubtitle: {
+      fontSize: 11,
+      color: "#6366F1",
+      marginTop: 2,
+    },
+    pdfReadyBadge: {
+      backgroundColor: "#6366F1",
+      borderRadius: 6,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+    },
+    pdfReadyBadgeText: {
+      fontSize: 10,
+      fontWeight: "700",
+      color: "white",
+    },
+    tagsInputContainer: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: 6,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      minHeight: 44,
+    },
+    tagChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: "#EEF2FF",
+      borderRadius: 20,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    tagChipText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: "#4338CA",
+    },
+    tagInputInline: {
+      fontSize: 13,
+      color: colors.textPrimary,
+      minWidth: 100,
+      flex: 1,
+      paddingVertical: 2,
+    },
+    chipsRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginBottom: 8,
+    },
+    chip: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: 10,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 8,
+    },
+    chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+    chipText: { fontSize: 13, fontWeight: "600", color: colors.textPrimary },
+    chipTextActive: { color: "white" },
+    miniAvatarImg: { width: 24, height: 24, borderRadius: 12 },
+    formatChip: {
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    formatChipActive: {
+      backgroundColor: colors.textPrimary,
+      borderColor: colors.textPrimary,
+    },
+    formatChipText: { color: colors.textSecondary, fontWeight: "600" },
+    formatChipTextActive: { color: "white" },
+    accessChip: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    accessChipActiveGreen: {
+      backgroundColor: "#10B981",
+      borderColor: "#10B981",
+    },
+    accessChipActivePurple: {
+      backgroundColor: "#6366F1",
+      borderColor: "#6366F1",
+    },
+    accessChipText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    accessChipTextActive: { color: "white" },
+    priceRowField: {
+      flexDirection: "row",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      paddingHorizontal: 14,
+      marginTop: 12,
+    },
+    priceSymbolText: {
+      fontSize: 18,
+      color: colors.textSecondary,
+      marginRight: 8,
+    },
+    priceInputField: {
+      flex: 1,
+      fontSize: 16,
+      paddingVertical: 14,
+      color: colors.textPrimary,
+    },
+    buttonsRow: {
+      flexDirection: "row",
+      gap: 12,
+      marginTop: 24,
+    },
+    submitBtnField: {
+      paddingVertical: 16,
+      paddingHorizontal: 24,
+      borderRadius: 15,
+      alignItems: "center",
+      flex: 1,
+    },
+    draftBtnField: {
+      backgroundColor: colors.surfaceTertiary,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    draftBtnTextField: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      fontWeight: "600",
+    },
+    publishBtnField: { backgroundColor: colors.accent },
+    submitBtnTextField: { color: "white", fontSize: 15, fontWeight: "bold" },
+    feedbackModalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 32,
+    },
+    feedbackModalContent: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      padding: 28,
+      width: "100%",
+      alignItems: "center",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.15,
+      shadowRadius: 24,
+      elevation: 8,
+    },
+    feedbackModalIcon: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      justifyContent: "center" as const,
+      alignItems: "center" as const,
+      marginBottom: 16,
+    },
+    feedbackModalIconSuccess: {
+      backgroundColor: "#10B98120",
+    },
+    feedbackModalIconError: {
+      backgroundColor: "#EF444420",
+    },
+    feedbackModalTitle: {
+      fontSize: 20,
+      fontWeight: "700" as const,
+      color: colors.textPrimary,
+      textAlign: "center" as const,
+      marginBottom: 8,
+    },
+    feedbackModalMessage: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center" as const,
+      lineHeight: 20,
+      marginBottom: 24,
+    },
+    feedbackModalBtn: {
+      width: "100%",
+      paddingVertical: 14,
+      borderRadius: 50,
+      alignItems: "center" as const,
+    },
+    feedbackModalBtnSuccess: {
+      backgroundColor: colors.accent,
+    },
+    feedbackModalBtnError: {
+      backgroundColor: "#EF4444",
+    },
+    feedbackModalBtnText: {
+      fontSize: 15,
+      fontWeight: "600" as const,
+      color: "white",
+    },
   });

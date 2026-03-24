@@ -11,7 +11,6 @@ import { ArrowLeft, Star, Trophy } from "lucide-react-native";
 import Animated, { FadeInDown, ZoomIn, ZoomOut } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 
-import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { useTheme } from "@/hooks/use-theme";
 import { type ThemeColors } from "@/constants/theme";

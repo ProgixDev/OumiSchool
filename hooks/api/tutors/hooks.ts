@@ -107,6 +107,18 @@ export function useUpdateTutorProfile() {
   });
 }
 
+export function useUploadTutorAvatar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ uri, fileName }: { uri: string; fileName: string }) =>
+      tutorApi.uploadAvatar(uri, fileName),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: tutorKeys.myProfile() });
+      qc.invalidateQueries({ queryKey: tutorKeys.all });
+    },
+  });
+}
+
 export function useAddAvailability() {
   const qc = useQueryClient();
   return useMutation({

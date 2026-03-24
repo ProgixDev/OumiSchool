@@ -26,31 +26,18 @@ import { FONTS } from "@/config/fonts";
 import { useConversations, useUnreadCount } from "@/hooks/api/messaging";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
+import { resolveAvatarUrl } from "@/hooks/api/auth";
 
 interface Conversation {
   id: string;
   participantId: string;
   participantName: string;
-  participantAvatar?: string;
+  participantAvatar?: string | null;
   participantRole: "tutor" | "parent";
   lastMessage: string;
   lastMessageTime: Date;
   unreadCount: number;
   isOnline: boolean;
-}
-
-// Images pour les avatars
-const avatarImages = [
-  "https://cdn-icons-png.flaticon.com/512/4140/4140048.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140049.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140050.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140051.png",
-];
-
-function avatarFor(id: string): string {
-  let sum = 0;
-  for (let i = 0; i < id.length; i += 1) sum += id.charCodeAt(i);
-  return avatarImages[sum % avatarImages.length];
 }
 
 const ConversationCard: React.FC<{
@@ -80,10 +67,18 @@ const ConversationCard: React.FC<{
         activeOpacity={0.7}
       >
         <View style={styles.conversationAvatar}>
-          <Image
-            source={{ uri: conversation.participantAvatar }}
-            style={styles.avatar}
-          />
+          {conversation.participantAvatar ? (
+            <Image
+              source={{ uri: conversation.participantAvatar }}
+              style={styles.avatar}
+            />
+          ) : (
+            <View style={[styles.avatar, styles.avatarPlaceholder]}>
+              <Text style={styles.avatarInitial}>
+                {conversation.participantName.charAt(0).toUpperCase()}
+              </Text>
+            </View>
+          )}
           {conversation.isOnline && <View style={styles.onlineDot} />}
         </View>
         <View style={styles.conversationContent}>
@@ -132,7 +127,7 @@ export default function MessagingScreen() {
       id: conversation.id,
       participantId,
       participantName,
-      participantAvatar: avatarFor(participantId),
+      participantAvatar: resolveAvatarUrl(participant?.avatarUrl) ?? null,
       participantRole: participant?.role === "PARENT" ? "parent" : "tutor",
       lastMessage: conversation.lastMessage ?? "Aucun message",
       lastMessageTime: conversation.lastMessageAt
@@ -254,14 +249,6 @@ export default function MessagingScreen() {
           </View>
         }
       />
-
-      {/* Bouton Add source */}
-      <TouchableOpacity
-        style={styles.sourceButton}
-        onPress={() => router.push("/features/messaging/new")}
-      >
-        <Text style={styles.sourceButtonText}>+ Nouveau message</Text>
-      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -404,6 +391,17 @@ const createStyles = (colors: ThemeColors) =>
       height: 52,
       borderRadius: 16,
     },
+    avatarPlaceholder: {
+      backgroundColor: colors.accent,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    avatarInitial: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 22,
+      fontWeight: "600",
+      color: "white",
+    },
     onlineDot: {
       position: "absolute",
       bottom: 2,
@@ -468,24 +466,5 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 14,
       color: colors.textSecondary,
       textAlign: "center",
-    },
-
-    // Source Button
-    sourceButton: {
-      position: "absolute",
-      bottom: 20,
-      left: 20,
-      right: 20,
-      backgroundColor: colors.surfaceTertiary,
-      paddingVertical: 14,
-      borderRadius: 30,
-      alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    sourceButtonText: {
-      fontSize: 15,
-      color: colors.textSecondary,
-      fontWeight: "600",
     },
   });

@@ -192,7 +192,10 @@ export default function PublicProfileSettings() {
                 </View>
               ) : (
                 <View
-                  style={[styles.statusIcon, { backgroundColor: colors.surfaceTertiary }]}
+                  style={[
+                    styles.statusIcon,
+                    { backgroundColor: colors.surfaceTertiary },
+                  ]}
                 >
                   <EyeOff size={18} color={colors.textSecondary} />
                 </View>
@@ -211,7 +214,10 @@ export default function PublicProfileSettings() {
             <Switch
               value={profileActive}
               onValueChange={setProfileActive}
-              trackColor={{ false: colors.switchTrack, true: colors.switchTrackActive }}
+              trackColor={{
+                false: colors.switchTrack,
+                true: colors.switchTrackActive,
+              }}
               thumbColor="white"
             />
           </View>
@@ -270,7 +276,10 @@ export default function PublicProfileSettings() {
                     value={item.value}
                     onValueChange={item.setter}
                     disabled={!profileActive}
-                    trackColor={{ false: colors.switchTrack, true: colors.switchTrackActive }}
+                    trackColor={{
+                      false: colors.switchTrack,
+                      true: colors.switchTrackActive,
+                    }}
                     thumbColor="white"
                   />
                 </View>

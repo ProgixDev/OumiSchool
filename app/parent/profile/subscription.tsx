@@ -26,7 +26,6 @@ import {
   Zap,
   Download,
   AlertCircle,
-  ChevronRight,
   Sparkles,
   TrendingUp,
   TrendingDown,
@@ -47,7 +46,7 @@ import {
   useSubscriptionChangePreview,
 } from "@/hooks/api/subscriptions";
 import type { SubscriptionPlan } from "@/hooks/api/subscriptions";
-import { usePaymentMethods, useParentOrders } from "@/hooks/api/payments";
+import { useParentOrders } from "@/hooks/api/payments";
 import type { Order } from "@/hooks/api/payments";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
@@ -262,9 +261,7 @@ const PlanCard: React.FC<PlanCardProps> = ({
         <View style={s.pricingSection}>
           <View style={s.priceRow}>
             <Text style={s.currency}>{currency}</Text>
-            <Text style={[s.price, isPopular && s.pricePopular]}>
-              {price}
-            </Text>
+            <Text style={[s.price, isPopular && s.pricePopular]}>{price}</Text>
             <Text style={s.period}>/mois</Text>
           </View>
         </View>
@@ -272,9 +269,7 @@ const PlanCard: React.FC<PlanCardProps> = ({
         <View style={s.featuresSection}>
           {features.map((feature, index) => (
             <View key={index} style={s.featureRow}>
-              <View
-                style={[s.checkIcon, isPopular && s.checkIconPopular]}
-              >
+              <View style={[s.checkIcon, isPopular && s.checkIconPopular]}>
                 <Check size={14} color="white" strokeWidth={3} />
               </View>
               <Text style={s.featureText}>{feature}</Text>
@@ -310,16 +305,9 @@ const PlanCard: React.FC<PlanCardProps> = ({
           </View>
         )}
         {changeType === "downgrade" && creditDays !== undefined && (
-          <View
-            style={[s.changePreviewBanner, s.changePreviewDowngrade]}
-          >
+          <View style={[s.changePreviewBanner, s.changePreviewDowngrade]}>
             <TrendingDown size={14} color={COLORS.warning} />
-            <Text
-              style={[
-                s.changePreviewText,
-                s.changePreviewDowngradeText,
-              ]}
-            >
+            <Text style={[s.changePreviewText, s.changePreviewDowngradeText]}>
               {`+${creditDays} jours offerts grâce à votre crédit`}
             </Text>
           </View>
@@ -351,9 +339,7 @@ const PlanCard: React.FC<PlanCardProps> = ({
               {changeType === "downgrade" && (
                 <TrendingDown size={16} color={colors.textSecondary} />
               )}
-              {!changeType && isPopular && (
-                <Sparkles size={18} color="white" />
-              )}
+              {!changeType && isPopular && <Sparkles size={18} color="white" />}
               <Text
                 style={[
                   s.selectButtonText,
@@ -386,7 +372,6 @@ export default function ParentSubscriptionScreen() {
     useCurrentSubscription();
   const { data: serverPlans = [], isLoading: plansLoading } =
     useSubscriptionPlans();
-  const { data: paymentMethods = [] } = usePaymentMethods();
   const { data: allOrders = [] } = useParentOrders();
   const cancelSubscription = useCancelSubscription();
   const { payForSubscription } = usePayment();
@@ -423,9 +408,6 @@ export default function ParentSubscriptionScreen() {
   const subscriptionOrders: Order[] = allOrders.filter(
     (o) => o.type === "SUBSCRIPTION" && o.status === "PAID",
   );
-
-  const defaultMethod =
-    paymentMethods.find((m) => m.isDefault) ?? paymentMethods[0];
 
   const confirmAndPay = async (serverPlanId: string) => {
     setConfirmVisible(false);
@@ -464,11 +446,7 @@ export default function ParentSubscriptionScreen() {
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erreur inconnue";
-      showFeedback(
-        "error",
-        "Erreur",
-        `Une erreur s'est produite : ${message}`,
-      );
+      showFeedback("error", "Erreur", `Une erreur s'est produite : ${message}`);
     } finally {
       setProcessingPlanId(null);
       setPendingPlanId(null);
@@ -671,14 +649,11 @@ export default function ParentSubscriptionScreen() {
                         (exp.getTime() - start.getTime()) / 86_400_000,
                       ) || 30;
                     const daysLeft = Math.ceil(
-                      Math.max(0, exp.getTime() - now.getTime()) /
-                        86_400_000,
+                      Math.max(0, exp.getTime() - now.getTime()) / 86_400_000,
                     );
                     const creditCents = Math.round(
                       (daysLeft / totalDays) *
-                        Math.round(
-                          (subscription.plan.price ?? 0) * 100,
-                        ),
+                        Math.round((subscription.plan.price ?? 0) * 100),
                     );
                     return Math.round(
                       (creditCents / Math.round(plan.price * 100)) * 30,
@@ -696,14 +671,11 @@ export default function ParentSubscriptionScreen() {
                         (exp.getTime() - start.getTime()) / 86_400_000,
                       ) || 30;
                     const daysLeft = Math.ceil(
-                      Math.max(0, exp.getTime() - now.getTime()) /
-                        86_400_000,
+                      Math.max(0, exp.getTime() - now.getTime()) / 86_400_000,
                     );
                     const creditCents = Math.round(
                       (daysLeft / totalDays) *
-                        Math.round(
-                          (subscription.plan.price ?? 0) * 100,
-                        ),
+                        Math.round((subscription.plan.price ?? 0) * 100),
                     );
                     return Math.max(
                       0,
@@ -731,55 +703,6 @@ export default function ParentSubscriptionScreen() {
               />
             );
           })}
-        </Animated.View>
-
-        {/* Moyen de paiement */}
-        <Animated.View
-          entering={FadeInDown.delay(350).duration(400)}
-          style={styles.section}
-        >
-          <View style={styles.sectionHeader}>
-            <CreditCard size={16} color={colors.accent} />
-            <Text style={styles.sectionTitle}>Paiement</Text>
-          </View>
-          <View style={styles.paymentCard}>
-            {defaultMethod ? (
-              <View style={styles.paymentRow}>
-                <View style={styles.paymentIcon}>
-                  <CreditCard size={16} color={colors.accent} />
-                </View>
-                <View style={styles.paymentInfo}>
-                  <Text style={styles.cardNumber}>
-                    {defaultMethod.last4
-                      ? `\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 ${defaultMethod.last4}`
-                      : defaultMethod.type}
-                  </Text>
-                  {defaultMethod.expiryDate && (
-                    <Text style={styles.cardExpiry}>
-                      Expire {defaultMethod.expiryDate}
-                    </Text>
-                  )}
-                </View>
-                <TouchableOpacity
-                  style={styles.changeButton}
-                  onPress={() => router.push("/parent/profile/checkout")}
-                >
-                  <Text style={styles.changeButtonText}>Modifier</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <TouchableOpacity
-                style={styles.addPaymentRow}
-                onPress={() => router.push("/parent/profile/checkout")}
-              >
-                <CreditCard size={18} color={colors.textMuted} />
-                <Text style={styles.addPaymentText}>
-                  Ajouter un moyen de paiement
-                </Text>
-                <ChevronRight size={16} color={colors.textMuted} />
-              </TouchableOpacity>
-            )}
-          </View>
         </Animated.View>
 
         {/* Historique de paiements */}
@@ -879,9 +802,7 @@ export default function ParentSubscriptionScreen() {
             <>
               <TouchableOpacity
                 style={[styles.bottomSheetBtn, styles.bottomSheetBtnPrimary]}
-                onPress={() =>
-                  pendingPlanId && confirmAndPay(pendingPlanId)
-                }
+                onPress={() => pendingPlanId && confirmAndPay(pendingPlanId)}
               >
                 <Text style={styles.bottomSheetBtnTextPrimary}>
                   {preview.isDowngrade
@@ -929,18 +850,12 @@ export default function ParentSubscriptionScreen() {
                   <>
                     <TrendingUp size={14} color={colors.primary} />
                     <Text
-                      style={[
-                        styles.prorateLabel,
-                        styles.prorateTotalLabel,
-                      ]}
+                      style={[styles.prorateLabel, styles.prorateTotalLabel]}
                     >
                       À payer aujourd&apos;hui
                     </Text>
                     <Text
-                      style={[
-                        styles.prorateValue,
-                        styles.prorateTotalValue,
-                      ]}
+                      style={[styles.prorateValue, styles.prorateTotalValue]}
                     >
                       {(preview.amountDueCents / 100).toFixed(2)} €
                     </Text>
@@ -949,18 +864,12 @@ export default function ParentSubscriptionScreen() {
                   <>
                     <Calendar size={14} color={COLORS.success} />
                     <Text
-                      style={[
-                        styles.prorateLabel,
-                        styles.prorateTotalLabel,
-                      ]}
+                      style={[styles.prorateLabel, styles.prorateTotalLabel]}
                     >
                       Jours offerts sur la nouvelle offre
                     </Text>
                     <Text
-                      style={[
-                        styles.prorateValue,
-                        { color: COLORS.success },
-                      ]}
+                      style={[styles.prorateValue, { color: COLORS.success }]}
                     >
                       +
                       {Math.round(

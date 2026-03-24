@@ -10,7 +10,6 @@ import {
 import { useRouter } from "expo-router";
 import { Mail, Lock, ArrowRight } from "lucide-react-native";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
-import { AntDesign } from "@expo/vector-icons";
 
 import { FONTS } from "@/config/fonts";
 import { ASSETS } from "@/config/assets";
@@ -19,7 +18,11 @@ import { Input } from "@/components/Input";
 import { ErrorAlert } from "@/components/ui";
 import { useAppDispatch } from "@/store/hooks";
 import { loginSuccess } from "@/store/slices/authSlice";
-import { useLogin, extractDisplayName, extractAvatarUrl } from "@/hooks/api/auth";
+import {
+  useLogin,
+  extractDisplayName,
+  extractAvatarUrl,
+} from "@/hooks/api/auth";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
 
@@ -203,23 +206,6 @@ export default function SignInScreen() {
             style={styles.signInButton}
             icon={<ArrowRight size={18} color="white" />}
           />
-
-          {/* Séparateur */}
-          <View style={styles.dividerContainer}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>Ou continuer avec</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          {/* Boutons sociaux */}
-          <View style={styles.socialButtons}>
-            <TouchableOpacity style={styles.socialButton}>
-              <AntDesign name="google" size={22} color={colors.textPrimary} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.socialButton}>
-              <AntDesign name="apple" size={22} color={colors.textPrimary} />
-            </TouchableOpacity>
-          </View>
         </Animated.View>
 
         {/* Footer */}
@@ -333,40 +319,6 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: 30,
       backgroundColor: colors.accent,
       marginBottom: 16,
-    },
-
-    // Divider
-    dividerContainer: {
-      flexDirection: "row",
-      alignItems: "center",
-      marginBottom: 24,
-    },
-    dividerLine: {
-      flex: 1,
-      height: 1,
-      backgroundColor: colors.surfaceTertiary,
-    },
-    dividerText: {
-      fontSize: 13,
-      color: colors.textMuted,
-      marginHorizontal: 12,
-    },
-
-    // Social buttons
-    socialButtons: {
-      flexDirection: "row",
-      justifyContent: "center",
-      gap: 16,
-    },
-    socialButton: {
-      width: 56,
-      height: 56,
-      borderRadius: 18,
-      backgroundColor: colors.surfaceSecondary,
-      justifyContent: "center",
-      alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
     },
 
     // Footer

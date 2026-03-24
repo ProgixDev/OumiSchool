@@ -123,6 +123,12 @@ export default function ProfileScreen() {
       onPress: () => router.push("/parent/profile/help"),
     },
     {
+      icon: <CreditCard size={18} color={colors.textSecondary} />,
+      title: "Paiements",
+      subtitle: "Historique des paiements",
+      onPress: () => router.push("/parent/profile/payments"),
+    },
+    {
       icon: <Shield size={18} color={colors.textSecondary} />,
       title: "Confidentialité",
       subtitle: "Données et sécurité",
@@ -260,7 +266,9 @@ export default function ProfileScreen() {
                   {!isActive && (
                     <TouchableOpacity
                       style={styles.upgradeButton}
-                      onPress={() => router.push("/parent/profile/subscription")}
+                      onPress={() =>
+                        router.push("/parent/profile/subscription")
+                      }
                     >
                       <Sparkles size={16} color="white" />
                       <Text style={styles.upgradeButtonText}>
@@ -274,7 +282,9 @@ export default function ProfileScreen() {
                   {isActive && (
                     <TouchableOpacity
                       style={styles.changePlanButton}
-                      onPress={() => router.push("/parent/profile/subscription")}
+                      onPress={() =>
+                        router.push("/parent/profile/subscription")
+                      }
                     >
                       <Text style={styles.changePlanButtonText}>
                         Changer de plan

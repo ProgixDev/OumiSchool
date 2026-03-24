@@ -19,11 +19,8 @@ import {
   Bell,
   Check,
   X,
-  Sparkles,
-  Zap,
 } from "lucide-react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { LinearGradient } from "expo-linear-gradient";
 
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
@@ -34,6 +31,7 @@ import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useNotifications,
+  useDismissNotification,
 } from "@/hooks/api/notifications";
 import type { Notification as ApiNotification } from "@/hooks/api/notifications/api";
 
@@ -106,7 +104,7 @@ export default function NotificationsScreen() {
   const { data: notificationsData = [], isLoading } = useNotifications();
   const markOneRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
-  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+  const dismissMutation = useDismissNotification();
   const [feedback, setFeedback] = useState<{
     visible: boolean;
     type: "error" | "success" | "info" | "warning";
@@ -128,11 +126,8 @@ export default function NotificationsScreen() {
 
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const notifications = useMemo(
-    () =>
-      notificationsData
-        .map(adaptNotification)
-        .filter((notification) => !dismissedIds.includes(notification.id)),
-    [dismissedIds, notificationsData],
+    () => notificationsData.map(adaptNotification),
+    [notificationsData],
   );
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -201,7 +196,14 @@ export default function NotificationsScreen() {
   };
 
   const handleDismiss = (id: string) => {
-    setDismissedIds((prev) => [...prev, id]);
+    dismissMutation.mutateAsync(id).catch((err) => {
+      console.warn("Failed to dismiss notification:", err);
+      showFeedback(
+        "error",
+        "Erreur",
+        "Impossible de supprimer la notification",
+      );
+    });
   };
 
   // Group notifications by date

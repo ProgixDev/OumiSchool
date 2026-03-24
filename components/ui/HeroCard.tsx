@@ -4,7 +4,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Sparkles } from "lucide-react-native";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
-import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 
 interface HeroCardProps {

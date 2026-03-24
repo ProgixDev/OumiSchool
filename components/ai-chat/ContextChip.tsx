@@ -1,9 +1,7 @@
-import React, { useMemo } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import Animated, { FadeIn, FadeOut, Layout } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { X, User, BookOpen, Sparkles } from "lucide-react-native";
-import { useTheme } from "@/hooks/use-theme";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 
@@ -24,7 +22,6 @@ export function ContextChip({
   onRemove,
   onPress,
 }: ContextChipProps) {
-  const { colors } = useTheme();
   const Icon = type === "child" ? User : BookOpen;
 
   return (
@@ -123,8 +120,6 @@ export function ContextIndicator({
   onClearContext,
   onSelectChild,
 }: ContextIndicatorProps) {
-  const { colors } = useTheme();
-
   if (!childName && !subjectName) {
     return (
       <TouchableOpacity

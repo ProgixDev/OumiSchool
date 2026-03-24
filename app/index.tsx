@@ -1,7 +1,11 @@
 import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
 
-import { authApi, extractDisplayName, extractAvatarUrl } from "@/hooks/api/auth";
+import {
+  authApi,
+  extractDisplayName,
+  extractAvatarUrl,
+} from "@/hooks/api/auth";
 import { clearTokens, getToken } from "@/hooks/api/client";
 import { useAppDispatch } from "@/store/hooks";
 import { loginSuccess, logout } from "@/store/slices/authSlice";

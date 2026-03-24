@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect } from "react";
 import { View } from "react-native";
 import Animated, {
   useSharedValue,
@@ -10,14 +10,12 @@ import Animated, {
   Easing,
 } from "react-native-reanimated";
 import { Sparkles } from "lucide-react-native";
-import { useTheme } from "@/hooks/use-theme";
 
 interface TypingIndicatorProps {
   size?: "small" | "large";
 }
 
 export function TypingIndicator({ size = "small" }: TypingIndicatorProps) {
-  const { colors } = useTheme();
   const dot1Opacity = useSharedValue(0.4);
   const dot2Opacity = useSharedValue(0.4);
   const dot3Opacity = useSharedValue(0.4);

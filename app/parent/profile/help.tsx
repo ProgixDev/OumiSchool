@@ -280,7 +280,10 @@ export default function ParentHelpScreen() {
         </View>
 
         {/* Bouton Add source */}
-        <TouchableOpacity style={styles.sourceButton}>
+        <TouchableOpacity
+          style={styles.sourceButton}
+          onPress={() => Linking.openURL("https://help.oumischool.com")}
+        >
           <Text style={styles.sourceButtonText}>
             + Consulter la base de connaissances
           </Text>

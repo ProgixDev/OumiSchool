@@ -48,7 +48,7 @@ import { FeedbackModal } from "@/components/ui";
 const fallbackTutor = {
   id: "1",
   name: "Marie Dupont",
-  avatar: "https://cdn-icons-png.flaticon.com/512/4140/4140048.png",
+  avatar: null as string | null,
   rating: 4.8,
   reviewsCount: 45,
   bio: "Professeure passionnée avec plus de 8 ans d'expérience en enseignement. Je me spécialise dans l'aide aux élèves qui ont des difficultés en mathématiques et en français.",
@@ -298,7 +298,26 @@ export default function TutorProfileScreen() {
         {/* Profile Card */}
         <View style={styles.profileCard}>
           <View style={styles.profileHeader}>
-            <Image source={{ uri: tutor.avatar }} style={styles.avatar} />
+            {tutor.avatar ? (
+              <Image source={{ uri: tutor.avatar }} style={styles.avatar} />
+            ) : (
+              <View
+                style={[
+                  styles.avatar,
+                  {
+                    backgroundColor: "#6366F120",
+                    justifyContent: "center",
+                    alignItems: "center",
+                  },
+                ]}
+              >
+                <Text
+                  style={{ fontSize: 28, fontWeight: "600", color: "#6366F1" }}
+                >
+                  {tutor.name.charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
             <View style={styles.profileInfo}>
               <Text style={styles.tutorName}>{tutor.name}</Text>
               <View style={styles.ratingRow}>
@@ -769,10 +788,8 @@ export default function TutorProfileScreen() {
                         : undefined,
                     startTime,
                     endTime,
-                    mode:
-                      selectedMode === "inPerson" ? "presential" : "online",
-                    type:
-                      selectedChildren.length > 1 ? "group" : "individual",
+                    mode: selectedMode === "inPerson" ? "presential" : "online",
+                    type: selectedChildren.length > 1 ? "group" : "individual",
                   });
                   setBookingModalVisible(false);
                   setFeedback({
@@ -797,9 +814,7 @@ export default function TutorProfileScreen() {
               {requestSession.isPending ? (
                 <ActivityIndicator color="#fff" />
               ) : (
-                <Text style={styles.confirmButtonText}>
-                  Envoyer la demande
-                </Text>
+                <Text style={styles.confirmButtonText}>Envoyer la demande</Text>
               )}
             </TouchableOpacity>
           </View>
@@ -842,591 +857,591 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: "center",
       borderWidth: 1,
       borderColor: colors.surfaceTertiary,
-  },
-  favoriteButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: colors.surfaceSecondary,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-  },
-  scrollContent: {
-    paddingBottom: 100,
-  },
-  profileCard: {
-    backgroundColor: colors.surfaceSecondary,
-    marginHorizontal: 16,
-    borderRadius: 24,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-  },
-  profileHeader: {
-    flexDirection: "row",
-    gap: 16,
-    marginBottom: 16,
-  },
-  avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 20,
-  },
-  profileInfo: {
-    flex: 1,
-    justifyContent: "center",
-  },
-  tutorName: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: colors.textPrimary,
-    marginBottom: 4,
-  },
-  ratingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginBottom: 4,
-  },
-  ratingText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.textPrimary,
-  },
-  reviewCount: {
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  locationRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  locationText: {
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  statsRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: colors.surfaceTertiary,
-  },
-  statItem: {
-    alignItems: "center",
-    gap: 4,
-  },
-  statValue: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.textPrimary,
-  },
-  statDivider: {
-    width: 1,
-    height: "100%",
-    backgroundColor: colors.surfaceTertiary,
-  },
-  section: {
-    paddingHorizontal: 16,
-    marginTop: 20,
-  },
-  sectionTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 16,
-    color: colors.textPrimary,
-    marginBottom: 10,
-  },
-  bioText: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    lineHeight: 20,
-  },
-  chipContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: colors.surfaceSecondary,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-  },
-  chipText: {
-    fontSize: 12,
-    color: colors.textPrimary,
-  },
-  subjectsContainer: {
-    gap: 8,
-  },
-  subjectCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 16,
-    padding: 12,
-    borderLeftWidth: 4,
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-    gap: 10,
-  },
-  subjectName: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.textPrimary,
-  },
-  subjectBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  subjectBadgeText: {
-    fontSize: 10,
-    fontWeight: "600",
-  },
-  curriculumCard: {
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-    marginBottom: 8,
-  },
-  curriculumHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 14,
-  },
-  curriculumLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    flex: 1,
-  },
-  curriculumDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  curriculumTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.textPrimary,
-    marginBottom: 2,
-  },
-  curriculumMeta: {
-    fontSize: 11,
-    color: colors.textSecondary,
-  },
-  curriculumExpanded: {
-    padding: 14,
-    paddingTop: 0,
-  },
-  curriculumDescription: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginBottom: 10,
-  },
-  lessonItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 6,
-  },
-  lessonDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-  },
-  lessonText: {
-    fontSize: 13,
-    color: colors.textPrimary,
-  },
-  methodologyCard: {
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-  },
-  methodologyQuote: {
-    fontSize: 14,
-    color: colors.textPrimary,
-    fontStyle: "italic",
-    marginBottom: 12,
-  },
-  techniquesContainer: {
-    gap: 6,
-  },
-  techniqueItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  techniqueText: {
-    fontSize: 13,
-    color: colors.textSecondary,
-  },
-  reviewCard: {
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-  },
-  reviewHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  reviewStars: {
-    flexDirection: "row",
-    gap: 2,
-  },
-  reviewDate: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  reviewComment: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginBottom: 10,
-    lineHeight: 18,
-  },
-  reviewAuthor: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  reviewAuthorAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: colors.accentLight,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  reviewAuthorInitial: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.accent,
-  },
-  reviewAuthorName: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.textPrimary,
-  },
-  bottomBar: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.surfaceTertiary,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  priceContainer: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 2,
-  },
-  priceLabel: {
-    fontSize: 11,
-    color: colors.textSecondary,
-  },
-  priceValue: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 22,
-    color: colors.accent,
-  },
-  priceUnit: {
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  bottomActions: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  messageButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: colors.surfaceSecondary,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-  },
-  bookButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: colors.accent,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 30,
-  },
-  bookButtonText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "white",
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "flex-end",
-  },
-  modalContent: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingBottom: 30,
-    maxHeight: "90%",
-  },
-  modalHandle: {
-    width: 40,
-    height: 4,
-    backgroundColor: colors.border,
-    borderRadius: 2,
-    alignSelf: "center",
-    marginTop: 10,
-    marginBottom: 6,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.surfaceTertiary,
-  },
-  modalTitle: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: colors.textPrimary,
-  },
-  modalSubtitle: {
-    fontSize: 13,
-    color: colors.textSecondary,
-  },
-  modalClose: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: colors.surfaceSecondary,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-  },
-  modalSection: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-  },
-  modalSectionTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: colors.textPrimary,
-    marginBottom: 12,
-  },
-  childItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-  },
-  childItemSelected: {
-    backgroundColor: colors.accentLight,
-    borderColor: colors.accent,
-  },
-  childInfo: {
-    flex: 1,
-  },
-  childName: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: colors.textPrimary,
-    marginBottom: 2,
-  },
-  childDetails: {
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  childCheck: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: colors.divider,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  childCheckSelected: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  modeContainer: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  modeCard: {
-    flex: 1,
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 16,
-    padding: 14,
-    alignItems: "center",
-    gap: 6,
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-  },
-  modeCardSelected: {
-    backgroundColor: colors.accent,
-  },
-  modeText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.textPrimary,
-  },
-  modeTextSelected: {
-    color: "white",
-  },
-  modePrice: {
-    fontSize: 13,
-    color: colors.textSecondary,
-  },
-  modePriceSelected: {
-    color: "white",
-  },
-  daysContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  dayChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-  },
-  dayChipSelected: {
-    backgroundColor: colors.accent,
-  },
-  dayChipDisabled: {
-    opacity: 0.4,
-  },
-  dayChipText: {
-    fontSize: 13,
-    color: colors.textPrimary,
-  },
-  dayChipTextSelected: {
-    color: "white",
-  },
-  dayChipTextDisabled: {
-    color: colors.textMuted,
-  },
-  timeSlotsContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  timeSlot: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-  },
-  timeSlotSelected: {
-    backgroundColor: colors.accent,
-  },
-  timeSlotText: {
-    fontSize: 12,
-    color: colors.textPrimary,
-  },
-  timeSlotTextSelected: {
-    color: "white",
-  },
-  summaryCard: {
-    marginHorizontal: 20,
-    marginTop: 8,
-    marginBottom: 20,
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.surfaceTertiary,
-  },
-  summaryRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  summaryLabel: {
-    fontSize: 13,
-    color: colors.textSecondary,
-  },
-  summaryValue: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.textPrimary,
-  },
-  summaryDivider: {
-    height: 1,
-    backgroundColor: colors.surfaceTertiary,
-    marginVertical: 10,
-  },
-  summaryTotalLabel: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: colors.textPrimary,
-  },
-  summaryTotalValue: {
-    fontFamily: FONTS.fredoka,
-    fontSize: 20,
-    color: colors.accent,
-  },
-  confirmButton: {
-    marginHorizontal: 20,
-    marginTop: 12,
-    backgroundColor: colors.accent,
-    borderRadius: 30,
-    paddingVertical: 16,
-    alignItems: "center",
-  },
-  confirmButtonDisabled: {
-    backgroundColor: colors.divider,
-  },
-  confirmButtonText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "white",
-  },
+    },
+    favoriteButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    scrollContent: {
+      paddingBottom: 100,
+    },
+    profileCard: {
+      backgroundColor: colors.surfaceSecondary,
+      marginHorizontal: 16,
+      borderRadius: 24,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    profileHeader: {
+      flexDirection: "row",
+      gap: 16,
+      marginBottom: 16,
+    },
+    avatar: {
+      width: 80,
+      height: 80,
+      borderRadius: 20,
+    },
+    profileInfo: {
+      flex: 1,
+      justifyContent: "center",
+    },
+    tutorName: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textPrimary,
+      marginBottom: 4,
+    },
+    ratingRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      marginBottom: 4,
+    },
+    ratingText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    reviewCount: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    locationRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    locationText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    statsRow: {
+      flexDirection: "row",
+      justifyContent: "space-around",
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceTertiary,
+    },
+    statItem: {
+      alignItems: "center",
+      gap: 4,
+    },
+    statValue: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    statDivider: {
+      width: 1,
+      height: "100%",
+      backgroundColor: colors.surfaceTertiary,
+    },
+    section: {
+      paddingHorizontal: 16,
+      marginTop: 20,
+    },
+    sectionTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textPrimary,
+      marginBottom: 10,
+    },
+    bioText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      lineHeight: 20,
+    },
+    chipContainer: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    chip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: colors.surfaceSecondary,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 30,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    chipText: {
+      fontSize: 12,
+      color: colors.textPrimary,
+    },
+    subjectsContainer: {
+      gap: 8,
+    },
+    subjectCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 12,
+      borderLeftWidth: 4,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      gap: 10,
+    },
+    subjectName: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    subjectBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 4,
+    },
+    subjectBadgeText: {
+      fontSize: 10,
+      fontWeight: "600",
+    },
+    curriculumCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      marginBottom: 8,
+    },
+    curriculumHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: 14,
+    },
+    curriculumLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      flex: 1,
+    },
+    curriculumDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    curriculumTitle: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    curriculumMeta: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
+    curriculumExpanded: {
+      padding: 14,
+      paddingTop: 0,
+    },
+    curriculumDescription: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginBottom: 10,
+    },
+    lessonItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 6,
+    },
+    lessonDot: {
+      width: 4,
+      height: 4,
+      borderRadius: 2,
+    },
+    lessonText: {
+      fontSize: 13,
+      color: colors.textPrimary,
+    },
+    methodologyCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    methodologyQuote: {
+      fontSize: 14,
+      color: colors.textPrimary,
+      fontStyle: "italic",
+      marginBottom: 12,
+    },
+    techniquesContainer: {
+      gap: 6,
+    },
+    techniqueItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    techniqueText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    reviewCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    reviewHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    reviewStars: {
+      flexDirection: "row",
+      gap: 2,
+    },
+    reviewDate: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    reviewComment: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginBottom: 10,
+      lineHeight: 18,
+    },
+    reviewAuthor: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    reviewAuthorAvatar: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    reviewAuthorInitial: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.accent,
+    },
+    reviewAuthorName: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    bottomBar: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceTertiary,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    priceContainer: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      gap: 2,
+    },
+    priceLabel: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
+    priceValue: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 22,
+      color: colors.accent,
+    },
+    priceUnit: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    bottomActions: {
+      flexDirection: "row",
+      gap: 8,
+    },
+    messageButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    bookButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: colors.accent,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderRadius: 30,
+    },
+    bookButtonText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: "white",
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      justifyContent: "flex-end",
+    },
+    modalContent: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      paddingBottom: 30,
+      maxHeight: "90%",
+    },
+    modalHandle: {
+      width: 40,
+      height: 4,
+      backgroundColor: colors.border,
+      borderRadius: 2,
+      alignSelf: "center",
+      marginTop: 10,
+      marginBottom: 6,
+    },
+    modalHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 20,
+      paddingVertical: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    modalTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.textPrimary,
+    },
+    modalSubtitle: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    modalClose: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    modalSection: {
+      paddingHorizontal: 20,
+      paddingVertical: 16,
+    },
+    modalSectionTitle: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 12,
+    },
+    childItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    childItemSelected: {
+      backgroundColor: colors.accentLight,
+      borderColor: colors.accent,
+    },
+    childInfo: {
+      flex: 1,
+    },
+    childName: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    childDetails: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    childCheck: {
+      width: 24,
+      height: 24,
+      borderRadius: 6,
+      borderWidth: 2,
+      borderColor: colors.divider,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    childCheckSelected: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    modeContainer: {
+      flexDirection: "row",
+      gap: 12,
+    },
+    modeCard: {
+      flex: 1,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 14,
+      alignItems: "center",
+      gap: 6,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    modeCardSelected: {
+      backgroundColor: colors.accent,
+    },
+    modeText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    modeTextSelected: {
+      color: "white",
+    },
+    modePrice: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    modePriceSelected: {
+      color: "white",
+    },
+    daysContainer: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    dayChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 30,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    dayChipSelected: {
+      backgroundColor: colors.accent,
+    },
+    dayChipDisabled: {
+      opacity: 0.4,
+    },
+    dayChipText: {
+      fontSize: 13,
+      color: colors.textPrimary,
+    },
+    dayChipTextSelected: {
+      color: "white",
+    },
+    dayChipTextDisabled: {
+      color: colors.textMuted,
+    },
+    timeSlotsContainer: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    timeSlot: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 30,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    timeSlotSelected: {
+      backgroundColor: colors.accent,
+    },
+    timeSlotText: {
+      fontSize: 12,
+      color: colors.textPrimary,
+    },
+    timeSlotTextSelected: {
+      color: "white",
+    },
+    summaryCard: {
+      marginHorizontal: 20,
+      marginTop: 8,
+      marginBottom: 20,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    summaryRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    summaryLabel: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    summaryValue: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    summaryDivider: {
+      height: 1,
+      backgroundColor: colors.surfaceTertiary,
+      marginVertical: 10,
+    },
+    summaryTotalLabel: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    summaryTotalValue: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      color: colors.accent,
+    },
+    confirmButton: {
+      marginHorizontal: 20,
+      marginTop: 12,
+      backgroundColor: colors.accent,
+      borderRadius: 30,
+      paddingVertical: 16,
+      alignItems: "center",
+    },
+    confirmButtonDisabled: {
+      backgroundColor: colors.divider,
+    },
+    confirmButtonText: {
+      fontSize: 16,
+      fontWeight: "600",
+      color: "white",
+    },
   });

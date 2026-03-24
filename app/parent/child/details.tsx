@@ -8,6 +8,7 @@ import {
   TextInput,
   Modal,
   Platform,
+  Image,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -34,12 +35,20 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Camera,
 } from "lucide-react-native";
 
+import * as ImagePicker from "expo-image-picker";
 import { FONTS } from "@/config/fonts";
 import { useAppSelector, useAppDispatch } from "@/store/hooks";
 import { updateChild } from "@/store/slices/childrenSlice";
-import { useChild, useUpdateChild, useDeleteChild } from "@/hooks/api/parent";
+import {
+  useChild,
+  useUpdateChild,
+  useDeleteChild,
+  useUploadChildAvatar,
+} from "@/hooks/api/parent";
+import { resolveAvatarUrl } from "@/hooks/api/auth";
 import { useSessions } from "@/hooks/api/sessions";
 import { resolveSubjectDisplayName } from "@/utils/sessionDisplay";
 import { THEME } from "@/config/theme";
@@ -134,17 +143,20 @@ export default function ChildDetailsScreen() {
   const { data: apiChild, isLoading: isChildLoading } = useChild(childId);
   const updateChildMutation = useUpdateChild();
   const deleteChildMutation = useDeleteChild();
+  const uploadChildAvatar = useUploadChildAvatar();
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
   const { data: sessionsData = [] } = useSessions();
 
   const localChild = useAppSelector((state) =>
     state.children.children.find((c) => c.id === childId),
   );
   const child = useMemo(() => {
-    if (localChild) return {
-      ...localChild,
-      userId: apiChild?.userId ?? null,
-      user: apiChild?.user ?? null,
-    };
+    if (localChild)
+      return {
+        ...localChild,
+        userId: apiChild?.userId ?? null,
+        user: apiChild?.user ?? null,
+      };
     if (!apiChild) return undefined;
     return {
       id: apiChild.id,
@@ -168,8 +180,7 @@ export default function ChildDetailsScreen() {
     return rows
       .filter(
         (session: any) =>
-          session?.childId === childId ||
-          session?.child?.id === childId,
+          session?.childId === childId || session?.child?.id === childId,
       )
       .sort((a: any, b: any) => {
         const dateA = new Date(a?.startTime ?? 0).getTime();
@@ -265,7 +276,9 @@ export default function ChildDetailsScreen() {
       return;
     }
     if (editedPassword && editedPassword.length < 8) {
-      setCredentialError("Le mot de passe doit contenir au moins 8 caractères.");
+      setCredentialError(
+        "Le mot de passe doit contenir au moins 8 caractères.",
+      );
       return;
     }
     if (editedPassword && editedPassword !== confirmPassword) {
@@ -316,7 +329,16 @@ export default function ChildDetailsScreen() {
     } finally {
       setIsCreatingCredentials(false);
     }
-  }, [editedEmail, editedPassword, confirmPassword, childId, child?.user?.email, hasCredentials, updateChildMutation, showModal]);
+  }, [
+    editedEmail,
+    editedPassword,
+    confirmPassword,
+    childId,
+    child?.user?.email,
+    hasCredentials,
+    updateChildMutation,
+    showModal,
+  ]);
 
   const handleCredentialCancel = useCallback(() => {
     setEditedEmail("");
@@ -337,38 +359,113 @@ export default function ChildDetailsScreen() {
           >
             {/* Skeleton header */}
             <View style={styles.topNav}>
-              <Skeleton width={40} height={40} borderRadius={12} style={{ backgroundColor: colors.surfaceTertiary }} />
+              <Skeleton
+                width={40}
+                height={40}
+                borderRadius={12}
+                style={{ backgroundColor: colors.surfaceTertiary }}
+              />
               <View style={{ flex: 1 }} />
-              <Skeleton width={40} height={40} borderRadius={12} style={{ backgroundColor: colors.surfaceTertiary }} />
+              <Skeleton
+                width={40}
+                height={40}
+                borderRadius={12}
+                style={{ backgroundColor: colors.surfaceTertiary }}
+              />
             </View>
 
             {/* Skeleton profile card */}
             <View style={[styles.profileCard, { borderColor: colors.border }]}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 16 }}>
-                <Skeleton width={72} height={72} borderRadius={20} style={{ backgroundColor: colors.surfaceTertiary }} />
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 16,
+                  marginBottom: 16,
+                }}
+              >
+                <Skeleton
+                  width={72}
+                  height={72}
+                  borderRadius={20}
+                  style={{ backgroundColor: colors.surfaceTertiary }}
+                />
                 <View style={{ flex: 1, gap: 8 }}>
-                  <Skeleton width="60%" height={22} borderRadius={8} style={{ backgroundColor: colors.surfaceTertiary }} />
-                  <Skeleton width="40%" height={14} borderRadius={6} style={{ backgroundColor: colors.surfaceTertiary }} />
+                  <Skeleton
+                    width="60%"
+                    height={22}
+                    borderRadius={8}
+                    style={{ backgroundColor: colors.surfaceTertiary }}
+                  />
+                  <Skeleton
+                    width="40%"
+                    height={14}
+                    borderRadius={6}
+                    style={{ backgroundColor: colors.surfaceTertiary }}
+                  />
                 </View>
               </View>
               <View style={{ flexDirection: "row", gap: 12 }}>
-                <Skeleton width="30%" height={36} borderRadius={10} style={{ backgroundColor: colors.surfaceTertiary }} />
-                <Skeleton width="30%" height={36} borderRadius={10} style={{ backgroundColor: colors.surfaceTertiary }} />
-                <Skeleton width="30%" height={36} borderRadius={10} style={{ backgroundColor: colors.surfaceTertiary }} />
+                <Skeleton
+                  width="30%"
+                  height={36}
+                  borderRadius={10}
+                  style={{ backgroundColor: colors.surfaceTertiary }}
+                />
+                <Skeleton
+                  width="30%"
+                  height={36}
+                  borderRadius={10}
+                  style={{ backgroundColor: colors.surfaceTertiary }}
+                />
+                <Skeleton
+                  width="30%"
+                  height={36}
+                  borderRadius={10}
+                  style={{ backgroundColor: colors.surfaceTertiary }}
+                />
               </View>
             </View>
 
             {/* Skeleton stats */}
-            <View style={{ flexDirection: "row", gap: 12, marginBottom: 20, paddingHorizontal: 20 }}>
-              <Skeleton height={80} borderRadius={16} style={{ flex: 1, backgroundColor: colors.surfaceTertiary }} />
-              <Skeleton height={80} borderRadius={16} style={{ flex: 1, backgroundColor: colors.surfaceTertiary }} />
+            <View
+              style={{
+                flexDirection: "row",
+                gap: 12,
+                marginBottom: 20,
+                paddingHorizontal: 20,
+              }}
+            >
+              <Skeleton
+                height={80}
+                borderRadius={16}
+                style={{ flex: 1, backgroundColor: colors.surfaceTertiary }}
+              />
+              <Skeleton
+                height={80}
+                borderRadius={16}
+                style={{ flex: 1, backgroundColor: colors.surfaceTertiary }}
+              />
             </View>
 
             {/* Skeleton sessions */}
             <View style={{ paddingHorizontal: 20, gap: 12 }}>
-              <Skeleton width="45%" height={18} borderRadius={8} style={{ backgroundColor: colors.surfaceTertiary }} />
-              <Skeleton height={64} borderRadius={16} style={{ backgroundColor: colors.surfaceTertiary }} />
-              <Skeleton height={64} borderRadius={16} style={{ backgroundColor: colors.surfaceTertiary }} />
+              <Skeleton
+                width="45%"
+                height={18}
+                borderRadius={8}
+                style={{ backgroundColor: colors.surfaceTertiary }}
+              />
+              <Skeleton
+                height={64}
+                borderRadius={16}
+                style={{ backgroundColor: colors.surfaceTertiary }}
+              />
+              <Skeleton
+                height={64}
+                borderRadius={16}
+                style={{ backgroundColor: colors.surfaceTertiary }}
+              />
             </View>
           </ScrollView>
         </SafeAreaView>
@@ -379,7 +476,13 @@ export default function ChildDetailsScreen() {
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>Enfant non trouvé</Text>
           <TouchableOpacity
-            style={[styles.backButton, { borderColor: colors.border, backgroundColor: colors.surfaceSecondary }]}
+            style={[
+              styles.backButton,
+              {
+                borderColor: colors.border,
+                backgroundColor: colors.surfaceSecondary,
+              },
+            ]}
             onPress={() => router.back()}
           >
             <Text style={styles.backButtonText}>Retour</Text>
@@ -440,6 +543,45 @@ export default function ChildDetailsScreen() {
     setEditedColor(child.color);
     setSaveError(null);
     setEditSheetVisible(false);
+  };
+
+  const pickChildImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      showModal({
+        type: "error",
+        title: "Permission refusée",
+        message:
+          "Nous avons besoin de l'accès à la galerie pour changer la photo.",
+      });
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (!result.canceled) {
+      const asset = result.assets[0];
+      setAvatarUri(asset.uri);
+      const fileName = asset.uri.split("/").pop() ?? "avatar.jpg";
+      try {
+        await uploadChildAvatar.mutateAsync({
+          childId,
+          uri: asset.uri,
+          fileName,
+        });
+      } catch (err) {
+        console.error("[child avatar upload]", err);
+        setAvatarUri(null);
+        showModal({
+          type: "error",
+          title: "Erreur",
+          message: "Impossible de mettre à jour la photo.",
+        });
+      }
+    }
   };
 
   return (
@@ -503,7 +645,12 @@ export default function ChildDetailsScreen() {
                   disabled={isDeleting}
                 >
                   <Trash2 size={16} color={THEME.colors.error} />
-                  <Text style={[styles.dropdownItemText, { color: THEME.colors.error }]}>
+                  <Text
+                    style={[
+                      styles.dropdownItemText,
+                      { color: THEME.colors.error },
+                    ]}
+                  >
                     Supprimer
                   </Text>
                 </TouchableOpacity>
@@ -515,13 +662,27 @@ export default function ChildDetailsScreen() {
         {/* Carte profil */}
         <View style={[styles.profileCard, { borderColor: childColor + "40" }]}>
           <View style={styles.profileHeader}>
-            <View
+            <TouchableOpacity
               style={[styles.avatarCircle, { backgroundColor: childColor }]}
+              onPress={pickChildImage}
+              activeOpacity={0.7}
             >
-              <Text style={styles.avatarInitial}>
-                {child.name.charAt(0).toUpperCase()}
-              </Text>
-            </View>
+              {avatarUri || resolveAvatarUrl(apiChild?.avatarUrl) ? (
+                <Image
+                  source={{
+                    uri: avatarUri ?? resolveAvatarUrl(apiChild?.avatarUrl)!,
+                  }}
+                  style={styles.avatarImage}
+                />
+              ) : (
+                <Text style={styles.avatarInitial}>
+                  {child.name.charAt(0).toUpperCase()}
+                </Text>
+              )}
+              <View style={styles.avatarCameraOverlay}>
+                <Camera size={14} color="white" />
+              </View>
+            </TouchableOpacity>
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>{child.name}</Text>
               <Text style={styles.profileDetails}>
@@ -541,7 +702,11 @@ export default function ChildDetailsScreen() {
             <View style={styles.statItem}>
               <TrendingUp size={16} color={childColor} />
               <Text style={styles.statValue}>
-                {childSessions.filter((s: any) => s?.status?.toUpperCase() === "COMPLETED").length}
+                {
+                  childSessions.filter(
+                    (s: any) => s?.status?.toUpperCase() === "COMPLETED",
+                  ).length
+                }
               </Text>
               <Text style={styles.statLabel}>Terminées</Text>
             </View>
@@ -569,16 +734,29 @@ export default function ChildDetailsScreen() {
             <View
               style={[
                 styles.scheduleIcon,
-                { backgroundColor: hasCredentials ? "#10B98115" : childColor + "15" },
+                {
+                  backgroundColor: hasCredentials
+                    ? "#10B98115"
+                    : childColor + "15",
+                },
               ]}
             >
-              <KeyRound size={20} color={hasCredentials ? "#10B981" : childColor} />
+              <KeyRound
+                size={20}
+                color={hasCredentials ? "#10B981" : childColor}
+              />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.scheduleTitle}>
                 {hasCredentials ? "Compte actif" : "Connexion enfant"}
               </Text>
-              <Text style={hasCredentials ? credStyles.credentialEmail : styles.scheduleSubtitle}>
+              <Text
+                style={
+                  hasCredentials
+                    ? credStyles.credentialEmail
+                    : styles.scheduleSubtitle
+                }
+              >
                 {hasCredentials ? child.user?.email : "Créer un compte"}
               </Text>
             </View>
@@ -623,7 +801,8 @@ export default function ChildDetailsScreen() {
           ) : (
             childSessions.map((session: any) => {
               const tutorName = session.tutor
-                ? `${session.tutor.firstName ?? ""} ${session.tutor.lastName ?? ""}`.trim() || "Tuteur"
+                ? `${session.tutor.firstName ?? ""} ${session.tutor.lastName ?? ""}`.trim() ||
+                  "Tuteur"
                 : "Tuteur";
               const subjectName = resolveSubjectDisplayName(session, "Cours");
               const statusColor = getSessionStatusColor(session.status);
@@ -742,10 +921,7 @@ export default function ChildDetailsScreen() {
               <Text style={styles.inputLabelText}>Date de naissance</Text>
             </View>
             <TouchableOpacity
-              style={[
-                styles.dateButton,
-                { borderColor: childColor + "50" },
-              ]}
+              style={[styles.dateButton, { borderColor: childColor + "50" }]}
               onPress={() => setShowDatePicker(true)}
             >
               <Text style={styles.dateButtonText}>
@@ -865,12 +1041,17 @@ export default function ChildDetailsScreen() {
             <View style={styles.inputLabel}>
               <Lock size={14} color={colors.textSecondary} />
               <Text style={styles.inputLabelText}>
-                {hasCredentials ? "Nouveau mot de passe (optionnel)" : "Mot de passe (min. 8 caractères)"}
+                {hasCredentials
+                  ? "Nouveau mot de passe (optionnel)"
+                  : "Mot de passe (min. 8 caractères)"}
               </Text>
             </View>
             <View style={credStyles.passwordInputWrapper}>
               <TextInput
-                style={[credStyles.passwordInput, { borderColor: childColor + "50" }]}
+                style={[
+                  credStyles.passwordInput,
+                  { borderColor: childColor + "50" },
+                ]}
                 value={editedPassword}
                 onChangeText={(text) => {
                   setEditedPassword(text);
@@ -898,7 +1079,9 @@ export default function ChildDetailsScreen() {
           <View style={styles.inputGroup}>
             <View style={styles.inputLabel}>
               <Lock size={14} color={colors.textSecondary} />
-              <Text style={styles.inputLabelText}>Confirmer le mot de passe</Text>
+              <Text style={styles.inputLabelText}>
+                Confirmer le mot de passe
+              </Text>
             </View>
             <TextInput
               style={[styles.input, { borderColor: childColor + "50" }]}
@@ -1130,6 +1313,22 @@ const createStyles = (colors: ThemeColors) =>
       height: 80,
       borderRadius: 40,
       marginBottom: 12,
+      justifyContent: "center",
+      alignItems: "center",
+      overflow: "hidden",
+    },
+    avatarImage: {
+      width: 80,
+      height: 80,
+      borderRadius: 40,
+    },
+    avatarCameraOverlay: {
+      position: "absolute",
+      bottom: 0,
+      right: 0,
+      left: 0,
+      height: 24,
+      backgroundColor: "rgba(0,0,0,0.45)",
       justifyContent: "center",
       alignItems: "center",
     },

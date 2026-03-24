@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Plus, TrendingUp, Calendar, Edit, Users } from "lucide-react-native";
+import { Plus, TrendingUp, Calendar, Users } from "lucide-react-native";
 
 import { THEME } from "@/config/theme";
 import { FONTS } from "@/config/fonts";
@@ -24,23 +24,16 @@ import {
 } from "@/hooks/api/parent";
 import { useCurrentSubscription } from "@/hooks/api/subscriptions";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
+import { resolveAvatarUrl } from "@/hooks/api/auth";
 
 interface Child {
   id: string;
   name: string;
   grade: string;
   dateOfBirth: string;
-  avatar: string;
+  avatarUrl: string | null;
   color: string;
 }
-
-// Images pour les enfants (comme dans tuteur)
-const childImages = [
-  "https://cdn-icons-png.flaticon.com/512/4140/4140048.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140049.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140050.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140051.png",
-];
 
 const CHILD_COLORS = [
   "#3B82F6",
@@ -106,7 +99,7 @@ function AggregateStats({ childIds }: { childIds: string[] }) {
 }
 
 export default function ChildrenTab() {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const { data: childrenFromApi = [], isLoading, refetch } = useChildren();
@@ -129,7 +122,7 @@ export default function ChildrenTab() {
     name: child.name,
     grade: child.grade,
     dateOfBirth: child.dateOfBirth ?? "",
-    avatar: childImages[index % childImages.length],
+    avatarUrl: child.avatarUrl ?? null,
     color: colorFromId(child.id),
   }));
 
@@ -266,7 +259,16 @@ function ChildCard({ child, onPress }: { child: Child; onPress: () => void }) {
             },
           ]}
         >
-          <Image source={{ uri: child.avatar }} style={styles.avatar} />
+          {resolveAvatarUrl(child.avatarUrl) ? (
+            <Image
+              source={{ uri: resolveAvatarUrl(child.avatarUrl) }}
+              style={styles.avatar}
+            />
+          ) : (
+            <Text style={[styles.avatarInitial, { color: child.color }]}>
+              {child.name.charAt(0).toUpperCase()}
+            </Text>
+          )}
         </View>
         <View style={styles.childInfo}>
           <Text style={styles.childName}>{child.name}</Text>
@@ -274,18 +276,6 @@ function ChildCard({ child, onPress }: { child: Child; onPress: () => void }) {
             {calculateAge(child.dateOfBirth)} ans • {child.grade}
           </Text>
         </View>
-        <TouchableOpacity
-          style={[
-            styles.editButton,
-            {
-              borderColor: child.color + "40",
-              backgroundColor: child.color + "10",
-            },
-          ]}
-          onPress={onPress}
-        >
-          <Edit size={16} color={child.color} />
-        </TouchableOpacity>
       </View>
 
       {progressLoading ? (
@@ -490,6 +480,11 @@ const createStyles = (colors: ThemeColors) =>
       height: 40,
       borderRadius: THEME.radius.md,
     },
+    avatarInitial: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 20,
+      fontWeight: "600",
+    },
     childInfo: {
       flex: 1,
     },
@@ -502,14 +497,6 @@ const createStyles = (colors: ThemeColors) =>
     childDetails: {
       fontSize: 13,
       color: colors.textSecondary,
-    },
-    editButton: {
-      width: 32,
-      height: 32,
-      borderRadius: THEME.radius.sm,
-      justifyContent: "center",
-      alignItems: "center",
-      borderWidth: 1.5,
     },
 
     // Stats

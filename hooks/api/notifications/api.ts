@@ -19,4 +19,5 @@ export const notificationsApi = {
   markRead: (id: string) =>
     apiClient.post<Notification>(`/notifications/${id}/read`),
   markAllRead: () => apiClient.post<void>("/notifications/read-all"),
+  dismiss: (id: string) => apiClient.post<void>(`/notifications/${id}/dismiss`),
 };

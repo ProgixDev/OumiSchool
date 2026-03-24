@@ -17,8 +17,16 @@ export interface AuthUser {
   id: string;
   email: string;
   role: string;
-  parent?: { firstName: string; lastName: string; avatarUrl?: string | null } | null;
-  tutor?: { firstName?: string; lastName?: string } | null;
+  parent?: {
+    firstName: string;
+    lastName: string;
+    avatarUrl?: string | null;
+  } | null;
+  tutor?: {
+    firstName?: string;
+    lastName?: string;
+    avatarUrl?: string | null;
+  } | null;
 }
 
 export interface AuthResponse {
@@ -34,7 +42,11 @@ export interface UserProfile {
   email: string;
   role: string;
   status: string;
-  parent?: { firstName: string; lastName: string; avatarUrl?: string | null } | null;
+  parent?: {
+    firstName: string;
+    lastName: string;
+    avatarUrl?: string | null;
+  } | null;
   tutor?: { firstName?: string; lastName?: string } | null;
   child?: {
     id: string;
@@ -103,13 +115,26 @@ export function extractDisplayName(user: {
 
 const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000";
 
+/** Resolve a relative avatar path (e.g. /uploads/file.jpg) to a full URL */
+export function resolveAvatarUrl(
+  url: string | null | undefined,
+): string | undefined {
+  if (!url) return undefined;
+  if (url.startsWith("/")) return `${API_BASE}${url}`;
+  return url;
+}
+
 export function extractAvatarUrl(user: {
   role: string;
   parent?: { avatarUrl?: string | null } | null;
+  tutor?: { avatarUrl?: string | null } | null;
 }): string | undefined {
-  const url = user.role.toUpperCase() === "PARENT" ? user.parent?.avatarUrl : undefined;
-  if (!url) return undefined;
-  // Backend stores relative paths like /uploads/file.jpg — resolve to full URL
-  if (url.startsWith("/")) return `${API_BASE}${url}`;
-  return url;
+  const role = user.role.toUpperCase();
+  const url =
+    role === "PARENT"
+      ? user.parent?.avatarUrl
+      : role === "TUTOR"
+        ? user.tutor?.avatarUrl
+        : undefined;
+  return resolveAvatarUrl(url);
 }

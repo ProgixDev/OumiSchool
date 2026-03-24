@@ -42,9 +42,7 @@ export default function CheckoutScreen() {
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
-  const { data: session, isLoading: sessionLoading } = useSession(
-    params.sessionId ?? "",
-  );
+  const { data: session } = useSession(params.sessionId ?? "");
 
   const tutorName = session?.tutor?.user
     ? `${session.tutor.user.firstName ?? ""} ${session.tutor.user.lastName ?? ""}`.trim()
@@ -375,9 +373,7 @@ export default function CheckoutScreen() {
         <View style={styles.bottomContent}>
           <View style={styles.bottomLeft}>
             <Text style={styles.bottomLabel}>Total</Text>
-            <Text style={styles.bottomAmount}>
-              {totalPrice.toFixed(2)} €
-            </Text>
+            <Text style={styles.bottomAmount}>{totalPrice.toFixed(2)} €</Text>
           </View>
 
           <TouchableOpacity

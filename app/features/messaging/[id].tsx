@@ -12,13 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
-import {
-  ArrowLeft,
-  Phone,
-  Video,
-  MoreVertical,
-  Shield,
-} from "lucide-react-native";
+import { ArrowLeft, Shield } from "lucide-react-native";
 
 import { FONTS } from "@/config/fonts";
 import { MessageBubble } from "@/components/messaging/MessageBubble";
@@ -34,6 +28,7 @@ import { useAppSelector } from "@/store/hooks";
 import { useMessagingSocket } from "@/components/providers/MessagingSocketProvider";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
+import { resolveAvatarUrl } from "@/hooks/api/auth";
 
 interface Message {
   id: string;
@@ -49,22 +44,8 @@ interface Message {
   };
 }
 
-// Images pour les avatars
-const avatarImages = [
-  "https://cdn-icons-png.flaticon.com/512/4140/4140048.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140049.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140050.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140051.png",
-];
-
 const markReadCooldownByConversation = new Map<string, number>();
 const MARK_READ_COOLDOWN_MS = 10_000;
-
-function avatarFor(id: string): string {
-  let sum = 0;
-  for (let i = 0; i < id.length; i += 1) sum += id.charCodeAt(i);
-  return avatarImages[sum % avatarImages.length];
-}
 
 export default function MessageThreadScreen() {
   const router = useRouter();
@@ -97,7 +78,7 @@ export default function MessageThreadScreen() {
   const participantDisplay = {
     id: participant?.id ?? "unknown",
     name: participant?.name || participant?.email || "Conversation",
-    avatar: avatarFor(participant?.id ?? "unknown"),
+    avatar: resolveAvatarUrl(participant?.avatarUrl) ?? null,
     isOnline: false,
   };
   const hasUnreadForCurrentUser =
@@ -176,10 +157,18 @@ export default function MessageThreadScreen() {
 
         <View style={styles.participantInfo}>
           <View style={styles.avatarWrapper}>
-            <Image
-              source={{ uri: participantDisplay.avatar }}
-              style={styles.avatar}
-            />
+            {participantDisplay.avatar ? (
+              <Image
+                source={{ uri: participantDisplay.avatar }}
+                style={styles.avatar}
+              />
+            ) : (
+              <View style={[styles.avatar, styles.avatarPlaceholder]}>
+                <Text style={styles.avatarInitial}>
+                  {participantDisplay.name.charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
             {participantDisplay.isOnline && <View style={styles.onlineDot} />}
           </View>
           <View>
@@ -190,18 +179,6 @@ export default function MessageThreadScreen() {
               {participantDisplay.isOnline ? "En ligne" : "Hors ligne"}
             </Text>
           </View>
-        </View>
-
-        <View style={styles.headerActions}>
-          <TouchableOpacity style={styles.actionButton}>
-            <Phone size={18} color={colors.textSecondary} />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.actionButton}>
-            <Video size={18} color={colors.textSecondary} />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.actionButton}>
-            <MoreVertical size={18} color={colors.textSecondary} />
-          </TouchableOpacity>
         </View>
       </View>
 
@@ -228,7 +205,11 @@ export default function MessageThreadScreen() {
               timestamp={item.timestamp}
               isOwn={item.isOwn}
               senderName={item.isOwn ? undefined : participantDisplay.name}
-              senderAvatar={item.isOwn ? undefined : participantDisplay.avatar}
+              senderAvatar={
+                item.isOwn
+                  ? undefined
+                  : (participantDisplay.avatar ?? undefined)
+              }
               isRead={item.isRead}
             />
           )}
@@ -288,6 +269,17 @@ const createStyles = (colors: ThemeColors) =>
       height: 44,
       borderRadius: 12,
     },
+    avatarPlaceholder: {
+      backgroundColor: colors.accent,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    avatarInitial: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      fontWeight: "600",
+      color: "white",
+    },
     onlineDot: {
       position: "absolute",
       bottom: 2,
@@ -308,20 +300,6 @@ const createStyles = (colors: ThemeColors) =>
     participantStatus: {
       fontSize: 12,
       color: colors.textSecondary,
-    },
-    headerActions: {
-      flexDirection: "row",
-      gap: 8,
-    },
-    actionButton: {
-      width: 36,
-      height: 36,
-      borderRadius: 10,
-      backgroundColor: colors.surfaceSecondary,
-      justifyContent: "center",
-      alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
     },
 
     // Security Badge

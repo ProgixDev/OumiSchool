@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -101,12 +100,6 @@ function getFirstDayOfMonth(year: number, month: number): number {
   const raw = new Date(year, month, 1).getDay();
   return raw === 0 ? 6 : raw - 1;
 }
-
-const childImages = [
-  "https://cdn-icons-png.flaticon.com/512/4140/4140048.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140049.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140050.png",
-];
 
 export default function WeeklyPlanScreen() {
   const router = useRouter();
@@ -313,10 +306,22 @@ export default function WeeklyPlanScreen() {
                 ]}
                 onPress={() => setSelectedChildIdx(idx)}
               >
-                <Image
-                  source={{ uri: childImages[idx % childImages.length] }}
-                  style={styles.childPillAvatar}
-                />
+                <View
+                  style={[
+                    styles.childPillAvatar,
+                    {
+                      backgroundColor: colors.accent,
+                      justifyContent: "center",
+                      alignItems: "center",
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{ fontSize: 12, fontWeight: "600", color: "white" }}
+                  >
+                    {child.name.charAt(0).toUpperCase()}
+                  </Text>
+                </View>
                 <Text
                   style={[
                     styles.childPillName,

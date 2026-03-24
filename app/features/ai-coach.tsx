@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   View,
   Text,
@@ -46,8 +46,6 @@ import {
 import { getRoleBasedConfig, getIconForPrompt } from "@/utils/chatbotConfig";
 import { AIChatMessage } from "@/types";
 import { streamChat } from "@/hooks/api/ai/api";
-import { useTheme } from "@/hooks/use-theme";
-import type { ThemeColors } from "@/constants/theme";
 
 import {
   TypingIndicator,
@@ -309,7 +307,6 @@ export default function AICoachScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const scrollViewRef = useRef<ScrollView>(null);
-  const { colors: themeColors } = useTheme();
 
   const user = useAppSelector((state) => state.auth.user);
   const children = useAppSelector((state) => state.children.children);

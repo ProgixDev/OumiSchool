@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  Image,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -116,6 +117,7 @@ function ChildCard({
     id: string;
     name: string;
     grade: string;
+    avatarUrl?: string | null;
     lessonsCompleted: number;
     totalLessons: number;
     scheduledLessons: number;
@@ -141,9 +143,20 @@ function ChildCard({
     >
       <View style={styles.childCardHeader}>
         <View style={styles.childAvatarPlaceholder}>
-          <Text style={styles.childAvatarText}>
-            {child.name.charAt(0).toUpperCase()}
-          </Text>
+          {child.avatarUrl ? (
+            <Image
+              source={{
+                uri: child.avatarUrl.startsWith("/")
+                  ? `${process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000"}${child.avatarUrl}`
+                  : child.avatarUrl,
+              }}
+              style={styles.childAvatarImage}
+            />
+          ) : (
+            <Text style={styles.childAvatarText}>
+              {child.name.charAt(0).toUpperCase()}
+            </Text>
+          )}
         </View>
         <View style={styles.childInfo}>
           <Text style={styles.childName}>{child.name}</Text>
@@ -205,6 +218,7 @@ export default function HomeScreen() {
     id: child.id,
     name: child.name,
     grade: child.grade,
+    avatarUrl: child.avatarUrl,
     lessonsCompleted: 0,
     totalLessons: 0,
     scheduledLessons: 0,
@@ -556,6 +570,11 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 20,
       fontWeight: "600",
       color: "white",
+    },
+    childAvatarImage: {
+      width: 48,
+      height: 48,
+      borderRadius: THEME.radius.lg,
     },
     childInfo: {
       flex: 1,

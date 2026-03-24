@@ -99,9 +99,21 @@ export default function SessionDetailScreen() {
     string,
     { label: string; color: string; bg: string }
   > = {
-    REQUESTED: { label: "En attente du tuteur", color: "#F59E0B", bg: "#F59E0B20" },
-    ACCEPTED: { label: "En attente de paiement", color: "#8B5CF6", bg: "#8B5CF620" },
-    PENDING_PAYMENT: { label: "Paiement en cours", color: "#6366F1", bg: "#6366F120" },
+    REQUESTED: {
+      label: "En attente du tuteur",
+      color: "#F59E0B",
+      bg: "#F59E0B20",
+    },
+    ACCEPTED: {
+      label: "En attente de paiement",
+      color: "#8B5CF6",
+      bg: "#8B5CF620",
+    },
+    PENDING_PAYMENT: {
+      label: "Paiement en cours",
+      color: "#6366F1",
+      bg: "#6366F120",
+    },
     SCHEDULED: { label: "Programmée", color: "#10B981", bg: "#10B98120" },
     COMPLETED: { label: "Terminée", color: "#6B7280", bg: "#6B728020" },
     CANCELLED: { label: "Annulée", color: "#EF4444", bg: "#EF444420" },
@@ -109,7 +121,12 @@ export default function SessionDetailScreen() {
   };
   const badge = statusConfig[status] ?? statusConfig.REQUESTED;
 
-  const canCancel = ["REQUESTED", "ACCEPTED", "PENDING_PAYMENT", "SCHEDULED"].includes(status);
+  const canCancel = [
+    "REQUESTED",
+    "ACCEPTED",
+    "PENDING_PAYMENT",
+    "SCHEDULED",
+  ].includes(status);
 
   const showError = (message: string) =>
     setFeedback({ visible: true, type: "error", title: "Erreur", message });
@@ -216,7 +233,13 @@ export default function SessionDetailScreen() {
             colors={colors}
           />
           <InfoRow
-            icon={isOnline ? <Video size={18} color="#6366F1" /> : <Home size={18} color="#6366F1" />}
+            icon={
+              isOnline ? (
+                <Video size={18} color="#6366F1" />
+              ) : (
+                <Home size={18} color="#6366F1" />
+              )
+            }
             label="Mode"
             value={isOnline ? "En ligne" : "En personne"}
             colors={colors}
@@ -269,7 +292,9 @@ export default function SessionDetailScreen() {
                     !meetingLinkInput.trim() && styles.addLinkButtonDisabled,
                   ]}
                   onPress={handleAddMeetingLink}
-                  disabled={!meetingLinkInput.trim() || addMeetingLink.isPending}
+                  disabled={
+                    !meetingLinkInput.trim() || addMeetingLink.isPending
+                  }
                 >
                   {addMeetingLink.isPending ? (
                     <ActivityIndicator size="small" color="#fff" />
@@ -365,9 +390,7 @@ export default function SessionDetailScreen() {
               onPress={(e) => e.stopPropagation()}
             >
               <Text style={styles.confirmTitle}>{confirmAction.title}</Text>
-              <Text style={styles.confirmMessage}>
-                {confirmAction.message}
-              </Text>
+              <Text style={styles.confirmMessage}>{confirmAction.message}</Text>
               <View style={styles.confirmActions}>
                 <TouchableOpacity
                   style={styles.confirmCancelBtn}

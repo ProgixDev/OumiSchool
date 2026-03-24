@@ -6,348 +6,368 @@ import {
   ScrollView,
   TouchableOpacity,
 } from "react-native";
+import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
+  ArrowLeft,
   DollarSign,
-  TrendingUp,
   Calendar,
+  BookOpen,
   Download,
+  Wallet,
+  TrendingUp,
 } from "lucide-react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { LinearGradient } from "expo-linear-gradient";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
 
-import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { useMyEarnings, useMyRevenue, useMyPayouts } from "@/hooks/api/tutors";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
 
-export default function PaymentsScreen() {
+const STATUS_CONFIG: Record<
+  string,
+  { label: string; color: string; bg: string }
+> = {
+  PAID: { label: "Payé", color: "#10B981", bg: "#10B98115" },
+  FAILED: { label: "Échoué", color: "#EF4444", bg: "#EF444415" },
+  RECORDED: { label: "Enregistré", color: "#F59E0B", bg: "#F59E0B15" },
+};
+
+function formatDate(dateStr: string): string {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}
+
+function resolveStudentName(revenue: any): string {
+  if (revenue.session?.child?.name) return revenue.session.child.name;
+  const u = revenue.session?.child?.user;
+  if (u?.firstName || u?.lastName)
+    return `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim();
+  return "Élève";
+}
+
+export default function TutorPaymentsScreen() {
+  const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [selectedPeriod, setSelectedPeriod] = useState("month");
-  const { data: earningsData, isLoading: earningsLoading } = useMyEarnings();
+
+  const [selectedPeriod, setSelectedPeriod] = useState<
+    "week" | "month" | "total"
+  >("month");
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+
+  const { data: earningsData } = useMyEarnings();
   const { data: revenueData = [], isLoading: revenueLoading } = useMyRevenue();
   const { data: payoutsData = [], isLoading: payoutsLoading } = useMyPayouts();
 
   const weekStart = useMemo(() => {
-    const now = new Date();
-    const d = new Date(now);
-    d.setDate(now.getDate() - 7);
+    const d = new Date();
+    d.setDate(d.getDate() - 7);
     return d;
   }, []);
 
+  const allRevenue = useMemo(
+    () => (Array.isArray(revenueData) ? revenueData : []),
+    [revenueData],
+  );
+  const allPayouts = Array.isArray(payoutsData) ? payoutsData : [];
+
   const earnings = useMemo(() => {
-    const weeklyRevenue = (Array.isArray(revenueData) ? revenueData : [])
-      .filter((r) => {
-        const sessionDate = r.session?.startTime
+    if (selectedPeriod === "week") {
+      return allRevenue
+        .filter((r: any) => {
+          const date = r.session?.startTime
+            ? new Date(r.session.startTime)
+            : new Date(r.createdAt);
+          return date >= weekStart;
+        })
+        .reduce((sum: number, r: any) => sum + Number(r.net ?? 0), 0);
+    }
+    if (selectedPeriod === "month") return earningsData?.thisMonth ?? 0;
+    return earningsData?.total ?? 0;
+  }, [selectedPeriod, allRevenue, earningsData, weekStart]);
+
+  const sessionCount = allRevenue.filter((r: any) => !!r.session).length;
+  const resourceCount = allRevenue.filter(
+    (r: any) => !r.session && !!r.resource,
+  ).length;
+
+  const periods = [
+    { id: "week" as const, label: "Semaine" },
+    { id: "month" as const, label: "Mois" },
+    { id: "total" as const, label: "Total" },
+  ];
+
+  const generateAndSharePdf = async () => {
+    setIsGeneratingPdf(true);
+    try {
+      const filtered = allRevenue.filter((r: any) => {
+        const date = r.session?.startTime
           ? new Date(r.session.startTime)
           : r.createdAt
             ? new Date(r.createdAt)
             : null;
-        return sessionDate && sessionDate >= weekStart;
-      })
-      .reduce((sum, r) => sum + Number(r.net ?? 0), 0);
-
-    return {
-      month: Number(earningsData?.thisMonth ?? 0),
-      week: Number(weeklyRevenue),
-      total: Number(earningsData?.total ?? 0),
-    };
-  }, [earningsData, revenueData, weekStart]);
-
-  const periods = [
-    { id: "week", label: "Semaine" },
-    { id: "month", label: "Mois" },
-    { id: "total", label: "Total" },
-  ];
+        if (!date) return true;
+        if (selectedPeriod === "week") return date >= weekStart;
+        if (selectedPeriod === "month") {
+          const now = new Date();
+          return (
+            date.getMonth() === now.getMonth() &&
+            date.getFullYear() === now.getFullYear()
+          );
+        }
+        return true;
+      });
+      const total = filtered.reduce(
+        (sum: number, r: any) => sum + Number(r.net ?? 0),
+        0,
+      );
+      const periodLabel =
+        selectedPeriod === "week"
+          ? "Semaine"
+          : selectedPeriod === "month"
+            ? "Mois"
+            : "Total";
+      const rows = filtered
+        .map((r: any) => {
+          const isResource = !r.session && !!r.resource;
+          const label = isResource
+            ? (r.resource?.title ?? "Ressource")
+            : resolveStudentName(r);
+          const date = r.session?.startTime
+            ? new Date(r.session.startTime).toLocaleDateString("fr-FR")
+            : new Date(r.createdAt).toLocaleDateString("fr-FR");
+          return `<tr><td>${date}</td><td>${label}</td><td>+${Number(r.net ?? 0).toFixed(2)} MAD</td></tr>`;
+        })
+        .join("");
+      const html = `<html><head><style>body{font-family:Helvetica,sans-serif;padding:40px;color:#1E293B}h1{color:#6366F1;font-size:22px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #E2E8F0;padding:10px;text-align:left;font-size:13px}th{background:#F8FAFC;font-weight:600}.total{font-weight:bold;font-size:18px;margin-top:20px;color:#10B981}</style></head><body><h1>Relevé de revenus — ${periodLabel}</h1><p>Généré le ${new Date().toLocaleDateString("fr-FR")}</p><table><tr><th>Date</th><th>Description</th><th>Montant</th></tr>${rows || '<tr><td colspan="3" style="text-align:center">Aucun revenu</td></tr>'}</table><p class="total">Total: ${total.toFixed(2)} MAD</p></body></html>`;
+      const { uri } = await Print.printToFileAsync({ html });
+      await Sharing.shareAsync(uri, {
+        mimeType: "application/pdf",
+        dialogTitle: "Relevé de revenus",
+      });
+    } catch (err) {
+      console.error("[pdf export]", err);
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
+      <View style={styles.purpleBlob} />
+
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.back()}
+        >
+          <ArrowLeft size={20} color={colors.textPrimary} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Revenus</Text>
+        <View style={styles.headerRight}>
+          <TrendingUp size={16} color={colors.accent} />
+        </View>
+      </View>
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <Animated.View
-          entering={FadeInDown.delay(100).duration(500)}
-          style={styles.earningsCard}
-        >
-          <LinearGradient
-            colors={["#8B5CF6", "#6366F1"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.earningsGradient}
-          >
-            <View style={styles.earningsHeader}>
-              <DollarSign size={32} color={COLORS.neutral.white} />
-              <Text style={styles.earningsLabel}>Revenus</Text>
-            </View>
-            <Text style={styles.earningsAmount}>
-              {earningsLoading
-                ? "-"
-                : `${earnings[selectedPeriod as keyof typeof earnings].toFixed(2)} €`}
-            </Text>
+        {/* Earnings Summary */}
+        <Animated.View entering={FadeInDown.delay(100).duration(400)}>
+          <View style={styles.earningsCard}>
             <View style={styles.periodSelector}>
-              {periods.map((period) => (
+              {periods.map((p) => (
                 <TouchableOpacity
-                  key={period.id}
+                  key={p.id}
                   style={[
-                    styles.periodButton,
-                    selectedPeriod === period.id && styles.periodButtonActive,
+                    styles.periodOption,
+                    selectedPeriod === p.id && styles.periodOptionActive,
                   ]}
-                  onPress={() => setSelectedPeriod(period.id)}
+                  onPress={() => setSelectedPeriod(p.id)}
                 >
                   <Text
                     style={[
-                      styles.periodButtonText,
-                      selectedPeriod === period.id &&
-                        styles.periodButtonTextActive,
+                      styles.periodText,
+                      selectedPeriod === p.id && styles.periodTextActive,
                     ]}
                   >
-                    {period.label}
+                    {p.label}
                   </Text>
                 </TouchableOpacity>
               ))}
             </View>
-          </LinearGradient>
-        </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(200).duration(500)}>
-          <View style={styles.statsRow}>
-            <View style={styles.statCard}>
-              <TrendingUp size={24} color="#10B981" />
-              <Text style={styles.statValue}>
-                {earningsLoading ? "-" : `${Math.round(earnings.month)}€`}
-              </Text>
-              <Text style={styles.statLabel}>Ce mois</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Calendar size={24} color="#8B5CF6" />
-              <Text style={styles.statValue}>
-                {revenueLoading ? "-" : revenueData.length}
-              </Text>
-              <Text style={styles.statLabel}>Revenus</Text>
-            </View>
-          </View>
-        </Animated.View>
+            <Text style={styles.earningsAmount}>{earnings.toFixed(2)} MAD</Text>
 
-        <Animated.View entering={FadeInDown.delay(350).duration(500)}>
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Revenus récents</Text>
-              <TouchableOpacity>
-                <Text style={styles.viewAllText}>Tout voir</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.transactionsCard}>
-              {revenueLoading ? (
-                <View style={styles.emptyTransactions}>
-                  <Text style={styles.emptyTransactionsText}>
-                    Chargement...
-                  </Text>
-                </View>
-              ) : (Array.isArray(revenueData) ? revenueData : []).length ===
-                0 ? (
-                <View style={styles.emptyTransactions}>
-                  <Text style={styles.emptyTransactionsText}>
-                    Aucun revenu disponible.
-                  </Text>
-                </View>
-              ) : (
-                (Array.isArray(revenueData) ? revenueData : [])
-                  .slice(0, 10)
-                  .map((revenue, index) => {
-                    const isResourceSale =
-                      !revenue.session && !!revenue.resource;
-                    const session = revenue.session;
-                    const start = session?.startTime
-                      ? new Date(session.startTime)
-                      : null;
-                    const end = session?.endTime
-                      ? new Date(session.endTime)
-                      : null;
-                    const hours =
-                      start && end
-                        ? Math.max(
-                            0.5,
-                            Math.round(
-                              ((end.getTime() - start.getTime()) / 3_600_000) *
-                                10,
-                            ) / 10,
-                          )
-                        : 0;
-                    const childName =
-                      (session?.child?.name ??
-                        [
-                          session?.child?.user?.firstName,
-                          session?.child?.user?.lastName,
-                        ]
-                          .filter(Boolean)
-                          .join(" ")) ||
-                      "Élève";
-
-                    const label = isResourceSale
-                      ? (revenue.resource?.title ?? "Vente de ressource")
-                      : childName;
-                    const sublabel = isResourceSale
-                      ? `Ressource • ${new Date(revenue.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`
-                      : `${start ? start.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "-"} • ${hours}h`;
-
-                    return (
-                      <View
-                        key={revenue.id}
-                        style={[
-                          styles.transactionItem,
-                          index !==
-                            Math.min(
-                              (Array.isArray(revenueData) ? revenueData : [])
-                                .length,
-                              10,
-                            ) -
-                              1 && styles.transactionItemBorder,
-                        ]}
-                      >
-                        <View style={styles.transactionLeft}>
-                          <View
-                            style={[
-                              styles.transactionStatus,
-                              styles.statusCompleted,
-                            ]}
-                          />
-                          <View style={styles.transactionInfo}>
-                            <Text style={styles.transactionStudent}>
-                              {label}
-                            </Text>
-                            <Text style={styles.transactionDate}>
-                              {sublabel}
-                            </Text>
-                          </View>
-                        </View>
-                        <Text style={styles.transactionAmount}>
-                          +{Number(revenue.net ?? 0).toFixed(2)} €
-                        </Text>
-                      </View>
-                    );
-                  })
-              )}
+            <View style={styles.earningsStats}>
+              <View
+                style={[styles.earningsStat, { backgroundColor: "#3B82F615" }]}
+              >
+                <Calendar size={12} color="#3B82F6" />
+                <Text style={[styles.earningsStatText, { color: "#3B82F6" }]}>
+                  Séances: {sessionCount}
+                </Text>
+              </View>
+              <View
+                style={[styles.earningsStat, { backgroundColor: "#10B98115" }]}
+              >
+                <BookOpen size={12} color="#10B981" />
+                <Text style={[styles.earningsStatText, { color: "#10B981" }]}>
+                  Ressources: {resourceCount}
+                </Text>
+              </View>
             </View>
           </View>
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(400).duration(500)}>
+        {/* Revenue List */}
+        <Animated.View entering={FadeInDown.delay(200).duration(400)}>
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Historique des versements</Text>
-              <TouchableOpacity>
-                <Text style={styles.viewAllText}>Tout voir</Text>
-              </TouchableOpacity>
+              <View style={styles.sectionTitleContainer}>
+                <DollarSign size={16} color={colors.accent} />
+                <Text style={styles.sectionTitle}>Revenus récents</Text>
+              </View>
             </View>
-            <View style={styles.transactionsCard}>
-              {payoutsLoading ? (
-                <View style={styles.emptyTransactions}>
-                  <Text style={styles.emptyTransactionsText}>
-                    Chargement...
-                  </Text>
-                </View>
-              ) : payoutsData.length === 0 ? (
-                <View style={styles.emptyTransactions}>
-                  <Text style={styles.emptyTransactionsText}>
-                    Aucun versement disponible.
-                  </Text>
-                </View>
-              ) : (
-                payoutsData.slice(0, 10).map((payout, index) => (
-                  <View
-                    key={payout.id}
-                    style={[
-                      styles.transactionItem,
-                      index !== Math.min(payoutsData.length, 10) - 1 &&
-                        styles.transactionItemBorder,
-                    ]}
-                  >
-                    <View style={styles.transactionLeft}>
-                      <View
-                        style={[
-                          styles.transactionStatus,
-                          payout.status === "PAID"
-                            ? styles.statusCompleted
-                            : payout.status === "FAILED"
-                              ? styles.statusFailed
-                              : styles.statusPending,
-                        ]}
-                      />
-                      <View style={styles.transactionInfo}>
-                        <Text style={styles.transactionStudent}>
-                          {payout.method || "Virement bancaire"}
-                        </Text>
-                        <Text style={styles.transactionDate}>
-                          {payout.paidAt
-                            ? new Date(payout.paidAt).toLocaleDateString(
-                                "fr-FR",
-                                {
-                                  day: "numeric",
-                                  month: "short",
-                                  year: "numeric",
-                                },
-                              )
-                            : payout.periodStart && payout.periodEnd
-                              ? `${new Date(payout.periodStart).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} - ${new Date(payout.periodEnd).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`
-                              : "-"}
-                        </Text>
-                      </View>
+
+            {revenueLoading ? (
+              <Text style={styles.emptyText}>Chargement...</Text>
+            ) : allRevenue.length === 0 ? (
+              <View style={styles.emptyState}>
+                <DollarSign size={36} color={colors.textMuted} />
+                <Text style={styles.emptyTitle}>Aucun revenu</Text>
+                <Text style={styles.emptyText}>
+                  Vos revenus apparaîtront ici
+                </Text>
+              </View>
+            ) : (
+              allRevenue.map((revenue: any, index: number) => {
+                const isResource = !revenue.session && !!revenue.resource;
+                const label = isResource
+                  ? (revenue.resource?.title ?? "Ressource")
+                  : resolveStudentName(revenue);
+                const date = revenue.session?.startTime
+                  ? formatDate(revenue.session.startTime)
+                  : formatDate(revenue.createdAt);
+                const iconColor = isResource ? "#10B981" : "#3B82F6";
+                const Icon = isResource ? BookOpen : Calendar;
+
+                return (
+                  <View key={revenue.id ?? index} style={styles.revenueRow}>
+                    <View
+                      style={[
+                        styles.revenueIcon,
+                        { backgroundColor: iconColor + "15" },
+                      ]}
+                    >
+                      <Icon size={14} color={iconColor} />
+                    </View>
+                    <View style={styles.revenueInfo}>
+                      <Text style={styles.revenueLabel} numberOfLines={1}>
+                        {label}
+                      </Text>
+                      <Text style={styles.revenueDate}>{date}</Text>
+                    </View>
+                    <Text style={styles.revenueAmount}>
+                      +{Number(revenue.net ?? 0).toFixed(2)} MAD
+                    </Text>
+                  </View>
+                );
+              })
+            )}
+          </View>
+        </Animated.View>
+
+        {/* Payouts */}
+        <Animated.View entering={FadeInDown.delay(300).duration(400)}>
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleContainer}>
+                <Wallet size={16} color={colors.accent} />
+                <Text style={styles.sectionTitle}>Versements</Text>
+              </View>
+            </View>
+
+            {payoutsLoading ? (
+              <Text style={styles.emptyText}>Chargement...</Text>
+            ) : allPayouts.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Wallet size={36} color={colors.textMuted} />
+                <Text style={styles.emptyTitle}>Aucun versement</Text>
+                <Text style={styles.emptyText}>
+                  Vos versements apparaîtront ici
+                </Text>
+              </View>
+            ) : (
+              allPayouts.map((payout: any, index: number) => {
+                const statusConf =
+                  STATUS_CONFIG[payout.status] || STATUS_CONFIG.RECORDED;
+                const dateDisplay = payout.paidAt
+                  ? formatDate(payout.paidAt)
+                  : payout.periodStart && payout.periodEnd
+                    ? `${formatDate(payout.periodStart)} - ${formatDate(payout.periodEnd)}`
+                    : "—";
+
+                return (
+                  <View key={payout.id ?? index} style={styles.payoutRow}>
+                    <View style={styles.payoutInfo}>
+                      <Text style={styles.payoutMethod}>
+                        {payout.method || "Virement bancaire"}
+                      </Text>
+                      <Text style={styles.payoutDate}>{dateDisplay}</Text>
                     </View>
                     <View style={styles.payoutRight}>
-                      <Text
-                        style={[
-                          styles.transactionAmount,
-                          payout.status === "FAILED" && styles.amountFailed,
-                        ]}
-                      >
-                        {payout.status === "FAILED"
-                          ? "-"
-                          : `+${Number(payout.amount).toFixed(2)} €`}
+                      <Text style={styles.payoutAmount}>
+                        {Number(payout.amount ?? 0).toFixed(2)} MAD
                       </Text>
                       <View
                         style={[
                           styles.statusBadge,
-                          payout.status === "PAID"
-                            ? styles.badgePaid
-                            : payout.status === "FAILED"
-                              ? styles.badgeFailed
-                              : styles.badgeRecorded,
+                          { backgroundColor: statusConf.bg },
                         ]}
                       >
                         <Text
                           style={[
                             styles.statusBadgeText,
-                            payout.status === "PAID"
-                              ? styles.badgeTextPaid
-                              : payout.status === "FAILED"
-                                ? styles.badgeTextFailed
-                                : styles.badgeTextRecorded,
+                            { color: statusConf.color },
                           ]}
                         >
-                          {payout.status === "PAID"
-                            ? "Payé"
-                            : payout.status === "FAILED"
-                              ? "Échoué"
-                              : "Enregistré"}
+                          {statusConf.label}
                         </Text>
                       </View>
                     </View>
                   </View>
-                ))
-              )}
-            </View>
+                );
+              })
+            )}
           </View>
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(500).duration(500)}>
-          <TouchableOpacity style={styles.downloadButton}>
-            <Download size={20} color={COLORS.secondary[700]} />
-            <Text style={styles.downloadButtonText}>Télécharger le relevé</Text>
+        {/* PDF Export */}
+        <Animated.View entering={FadeInDown.delay(400).duration(400)}>
+          <TouchableOpacity
+            style={styles.exportButton}
+            onPress={generateAndSharePdf}
+            disabled={isGeneratingPdf}
+          >
+            {isGeneratingPdf ? (
+              <Text style={styles.exportButtonText}>Génération...</Text>
+            ) : (
+              <>
+                <Download size={18} color={colors.accent} />
+                <Text style={styles.exportButtonText}>
+                  Télécharger le relevé
+                </Text>
+              </>
+            )}
           </TouchableOpacity>
         </Animated.View>
+
+        <Text style={styles.versionText}>Les montants sont en MAD</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -357,250 +377,254 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: colors.surfaceSecondary,
+      backgroundColor: colors.surface,
+      position: "relative",
     },
-    scrollContent: {
-      paddingBottom: 24,
-      paddingTop: 16,
+    purpleBlob: {
+      position: "absolute",
+      width: 300,
+      height: 300,
+      borderRadius: 150,
+      backgroundColor: colors.accent,
+      top: -100,
+      right: -100,
+      opacity: 0.1,
+      zIndex: 0,
     },
-    earningsCard: {
-      marginHorizontal: 24,
-      marginTop: 24,
-      marginBottom: 16,
-      borderRadius: 24,
-      overflow: "hidden",
-      shadowColor: "#8B5CF6",
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.25,
-      shadowRadius: 20,
-      elevation: 8,
-    },
-    earningsGradient: {
-      padding: 24,
-    },
-    earningsHeader: {
+    header: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
-      marginBottom: 8,
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      paddingTop: 20,
+      paddingBottom: 16,
+      zIndex: 1,
     },
-    earningsLabel: {
-      fontFamily: FONTS.secondary,
-      fontSize: 16,
-      color: "rgba(255,255,255,0.9)",
-      fontWeight: "500",
+    backButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
     },
-    earningsAmount: {
+    headerTitle: {
       fontFamily: FONTS.fredoka,
-      fontSize: 42,
-      color: "white",
-      marginBottom: 20,
+      fontSize: 20,
+      color: colors.textPrimary,
+    },
+    headerRight: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    scrollContent: {
+      paddingHorizontal: 20,
+      paddingBottom: 40,
+      zIndex: 1,
+      gap: 16,
+    },
+
+    // Earnings card
+    earningsCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 20,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      alignItems: "center",
     },
     periodSelector: {
       flexDirection: "row",
       gap: 8,
-      backgroundColor: "rgba(255,255,255,0.15)",
-      borderRadius: 12,
-      padding: 4,
+      marginBottom: 20,
+      alignSelf: "stretch",
     },
-    periodButton: {
+    periodOption: {
       flex: 1,
       paddingVertical: 8,
-      borderRadius: 8,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceTertiary,
       alignItems: "center",
     },
-    periodButtonActive: {
-      backgroundColor: colors.surface,
+    periodOptionActive: {
+      backgroundColor: colors.accent,
     },
-    periodButtonText: {
-      fontFamily: FONTS.secondary,
-      fontSize: 14,
-      color: "rgba(255,255,255,0.8)",
+    periodText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    periodTextActive: {
+      color: "white",
+    },
+    earningsAmount: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 36,
+      color: colors.textPrimary,
+      marginBottom: 16,
+    },
+    earningsStats: {
+      flexDirection: "row",
+      gap: 10,
+    },
+    earningsStat: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 12,
+    },
+    earningsStatText: {
+      fontSize: 12,
       fontWeight: "600",
     },
-    periodButtonTextActive: {
-      color: colors.textPrimary,
-    },
-    statsRow: {
-      flexDirection: "row",
-      gap: 12,
-      paddingHorizontal: 24,
-      marginBottom: 24,
-    },
-    statCard: {
-      flex: 1,
-      backgroundColor: colors.surface,
-      borderRadius: 16,
-      padding: 20,
-      alignItems: "center",
-      shadowColor: COLORS.secondary.DEFAULT,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.1,
-      shadowRadius: 12,
-      elevation: 4,
+
+    // Sections
+    section: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
       borderWidth: 1,
       borderColor: colors.surfaceTertiary,
-    },
-    statValue: {
-      fontFamily: FONTS.fredoka,
-      fontSize: 28,
-      color: colors.textPrimary,
-      marginTop: 8,
-      fontWeight: "700",
-    },
-    statLabel: {
-      fontFamily: FONTS.secondary,
-      fontSize: 13,
-      color: colors.textSecondary,
-      marginTop: 4,
-    },
-    section: {
-      marginBottom: 24,
     },
     sectionHeader: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      paddingHorizontal: 24,
       marginBottom: 12,
     },
+    sectionTitleContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
     sectionTitle: {
-      fontFamily: FONTS.secondary,
-      fontSize: 18,
-      fontWeight: "600",
-      color: colors.textPrimary,
-    },
-    viewAllText: {
-      fontFamily: FONTS.secondary,
-      fontSize: 14,
-      color: colors.textSecondary,
-      fontWeight: "500",
-    },
-    transactionsCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
-      marginHorizontal: 24,
-      overflow: "hidden",
-      shadowColor: COLORS.secondary.DEFAULT,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.1,
-      shadowRadius: 12,
-      elevation: 4,
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
-    },
-    emptyTransactions: {
-      padding: 16,
-      alignItems: "center",
-    },
-    emptyTransactionsText: {
-      fontFamily: FONTS.secondary,
-      fontSize: 14,
-      color: colors.textSecondary,
-    },
-    transactionItem: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      padding: 16,
-      backgroundColor: colors.surface,
-    },
-    transactionItemBorder: {
-      borderBottomWidth: 1,
-      borderBottomColor: colors.surfaceTertiary,
-    },
-    transactionLeft: {
-      flexDirection: "row",
-      alignItems: "center",
-      flex: 1,
-      gap: 12,
-    },
-    transactionStatus: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-    },
-    statusCompleted: {
-      backgroundColor: "#10B981",
-    },
-    statusPending: {
-      backgroundColor: "#F59E0B",
-    },
-    statusFailed: {
-      backgroundColor: "#EF4444",
-    },
-    transactionInfo: {
-      flex: 1,
-    },
-    transactionStudent: {
-      fontFamily: FONTS.secondary,
       fontSize: 15,
       fontWeight: "600",
       color: colors.textPrimary,
+    },
+
+    // Revenue rows
+    revenueRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    revenueIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 12,
+    },
+    revenueInfo: {
+      flex: 1,
+    },
+    revenueLabel: {
+      fontSize: 14,
+      fontWeight: "500",
+      color: colors.textPrimary,
       marginBottom: 2,
     },
-    transactionDate: {
-      fontFamily: FONTS.secondary,
-      fontSize: 13,
+    revenueDate: {
+      fontSize: 12,
       color: colors.textSecondary,
     },
-    transactionAmount: {
-      fontFamily: FONTS.secondary,
-      fontSize: 16,
+    revenueAmount: {
+      fontSize: 14,
       fontWeight: "600",
       color: "#10B981",
     },
-    amountFailed: {
-      color: "#EF4444",
+
+    // Payout rows
+    payoutRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    payoutInfo: {
+      flex: 1,
+    },
+    payoutMethod: {
+      fontSize: 14,
+      fontWeight: "500",
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    payoutDate: {
+      fontSize: 12,
+      color: colors.textSecondary,
     },
     payoutRight: {
       alignItems: "flex-end",
       gap: 4,
     },
+    payoutAmount: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
     statusBadge: {
       paddingHorizontal: 8,
       paddingVertical: 2,
-      borderRadius: 4,
-    },
-    badgePaid: {
-      backgroundColor: "#D1FAE5",
-    },
-    badgeFailed: {
-      backgroundColor: "#FEE2E2",
-    },
-    badgeRecorded: {
-      backgroundColor: "#FEF3C7",
+      borderRadius: 6,
     },
     statusBadgeText: {
-      fontFamily: FONTS.secondary,
-      fontSize: 11,
+      fontSize: 10,
       fontWeight: "600",
     },
-    badgeTextPaid: {
-      color: "#059669",
-    },
-    badgeTextFailed: {
-      color: "#DC2626",
-    },
-    badgeTextRecorded: {
-      color: "#D97706",
-    },
-    downloadButton: {
+
+    // Export
+    exportButton: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 8,
-      marginHorizontal: 24,
-      padding: 16,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.surfaceSecondary,
       borderRadius: 16,
+      padding: 16,
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: colors.surfaceTertiary,
     },
-    downloadButtonText: {
-      fontFamily: FONTS.secondary,
-      fontSize: 15,
+    exportButtonText: {
+      fontSize: 14,
       fontWeight: "600",
+      color: colors.accent,
+    },
+
+    // Empty
+    emptyState: {
+      alignItems: "center",
+      paddingVertical: 24,
+      gap: 8,
+    },
+    emptyTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
       color: colors.textPrimary,
+    },
+    emptyText: {
+      fontSize: 13,
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+    versionText: {
+      fontSize: 11,
+      color: colors.textMuted,
+      textAlign: "center",
+      marginTop: 8,
     },
   });

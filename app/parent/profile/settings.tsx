@@ -136,7 +136,7 @@ export default function ParentSettingsScreen() {
         if (ps.analytics !== undefined) setAnalytics(ps.analytics);
       }
     }
-  }, [parentProfile]);
+  }, [parentProfile, avatarUri]);
 
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -167,7 +167,9 @@ export default function ParentSettingsScreen() {
         showFeedback(
           "error",
           "Erreur",
-          err instanceof Error ? err.message : "Impossible de mettre à jour la photo de profil",
+          err instanceof Error
+            ? err.message
+            : "Impossible de mettre à jour la photo de profil",
         );
       }
     }
@@ -309,14 +311,31 @@ export default function ParentSettingsScreen() {
           <View style={styles.userCardHeader}>
             <View style={styles.userInfo}>
               <View style={styles.avatarContainer}>
-                <Image
-                  source={{
-                    uri:
-                      avatarUri ||
-                      "https://cdn-icons-png.flaticon.com/512/4140/4140048.png",
-                  }}
-                  style={styles.avatar}
-                />
+                {avatarUri ? (
+                  <Image source={{ uri: avatarUri }} style={styles.avatar} />
+                ) : (
+                  <View
+                    style={[
+                      styles.avatar,
+                      {
+                        backgroundColor: colors.accent,
+                        justifyContent: "center",
+                        alignItems: "center",
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: FONTS.fredoka,
+                        fontSize: 22,
+                        fontWeight: "600",
+                        color: "white",
+                      }}
+                    >
+                      {(user?.name || "U").charAt(0).toUpperCase()}
+                    </Text>
+                  </View>
+                )}
                 <TouchableOpacity
                   style={styles.cameraButton}
                   onPress={pickImage}

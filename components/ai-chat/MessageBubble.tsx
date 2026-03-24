@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import { View, Text, TouchableOpacity, Pressable } from "react-native";
 import Animated, {
   FadeInDown,
@@ -15,7 +15,6 @@ import {
   Check,
   CheckCheck,
 } from "lucide-react-native";
-import { useTheme } from "@/hooks/use-theme";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { AIChatMessage } from "@/types";
@@ -97,7 +96,6 @@ export function MessageBubble({
   delay,
   onQuickReply,
 }: MessageBubbleProps) {
-  const { colors } = useTheme();
   const isUser = message.type === "user";
   const [copied, setCopied] = useState(false);
   const [liked, setLiked] = useState<"up" | "down" | null>(null);

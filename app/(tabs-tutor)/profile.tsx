@@ -1,5 +1,12 @@
 import React, { useMemo } from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+  Image,
+} from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -14,17 +21,17 @@ import {
   Calendar,
   TrendingUp,
   Users,
-  MessageSquare,
 } from "lucide-react-native";
 
 import { FONTS } from "@/config/fonts";
 import { useAppSelector, useAppDispatch } from "@/store/hooks";
 import { logout } from "@/store/slices/authSlice";
-import { useLogout } from "@/hooks/api/auth";
+import { useLogout, resolveAvatarUrl } from "@/hooks/api/auth";
 import {
   useMyEarnings,
   useMySessions,
   useMyStudents,
+  useMyTutorProfile,
 } from "@/hooks/api/tutors";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
@@ -39,6 +46,8 @@ export default function TutorProfileScreen() {
   const { data: myStudentsData = [] } = useMyStudents();
   const { data: mySessionsData = [] } = useMySessions();
   const { data: myEarningsData } = useMyEarnings();
+  const { data: tutorProfile } = useMyTutorProfile();
+  const avatarUrl = resolveAvatarUrl(tutorProfile?.avatarUrl);
 
   const sessions = Array.isArray(mySessionsData) ? mySessionsData : [];
   const students = Array.isArray(myStudentsData) ? myStudentsData : [];
@@ -78,6 +87,12 @@ export default function TutorProfileScreen() {
 
   const menuItems = [
     {
+      icon: <Settings size={18} color="#64748B" />,
+      title: "Paramètres",
+      subtitle: "Préférences du compte",
+      onPress: () => router.push("/tutor/profile/settings"),
+    },
+    {
       icon: <Eye size={18} color="#64748B" />,
       title: "Profil Public",
       subtitle: "Personnaliser votre profil",
@@ -88,18 +103,6 @@ export default function TutorProfileScreen() {
       title: "Disponibilités",
       subtitle: "Gérer vos créneaux horaires",
       onPress: () => router.push("/tutor/profile/availability"),
-    },
-    {
-      icon: <MessageSquare size={18} color="#64748B" />,
-      title: "Messages",
-      subtitle: "Conversations avec les parents",
-      onPress: () => router.push("/features/messaging"),
-    },
-    {
-      icon: <Settings size={18} color="#64748B" />,
-      title: "Paramètres",
-      subtitle: "Préférences du compte",
-      onPress: () => router.push("/tutor/profile/settings"),
     },
     {
       icon: <CreditCard size={18} color="#64748B" />,
@@ -125,7 +128,11 @@ export default function TutorProfileScreen() {
         <View style={styles.profileCard}>
           <View style={styles.profileHeader}>
             <View style={styles.avatarContainer}>
-              <GraduationCap size={32} color="white" />
+              {avatarUrl ? (
+                <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
+              ) : (
+                <GraduationCap size={32} color="white" />
+              )}
             </View>
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>{user?.name || "Tuteur"}</Text>
@@ -148,7 +155,12 @@ export default function TutorProfileScreen() {
         <View style={styles.statsGrid}>
           {stats.map((stat, index) => (
             <View key={index} style={styles.statCard}>
-              <View style={[styles.statIcon, { backgroundColor: colors.surfaceSecondary }]}>
+              <View
+                style={[
+                  styles.statIcon,
+                  { backgroundColor: colors.surfaceSecondary },
+                ]}
+              >
                 {stat.icon}
               </View>
               <Text style={styles.statValue}>{stat.value}</Text>
@@ -278,6 +290,12 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.accent,
       justifyContent: "center",
       alignItems: "center",
+      overflow: "hidden",
+    },
+    avatarImage: {
+      width: 64,
+      height: 64,
+      borderRadius: 20,
     },
     profileInfo: {
       flex: 1,

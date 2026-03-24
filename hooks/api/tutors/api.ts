@@ -15,6 +15,7 @@ export interface TutorListItem {
   hourlyRate: number;
   subjects: string[];
   location: string | null;
+  avatarUrl: string | null;
   rating: number;
   reviewsCount: number;
   experience: string | null;
@@ -172,6 +173,17 @@ export const tutorApi = {
   updateMe: (body: TutorUpdatePayload) =>
     apiClient.put<TutorListItem>("/tutors/me", body),
   getMe: () => apiClient.get<TutorListItem>("/tutors/me"),
+  uploadAvatar: (uri: string, fileName: string) => {
+    const hasImageExt = /\.(jpe?g|png|webp|gif)$/i.test(fileName);
+    const safeName = hasImageExt ? fileName : `${fileName}.jpg`;
+    const form = new FormData();
+    form.append("avatar", {
+      uri,
+      name: safeName,
+      type: "image/jpeg",
+    } as unknown as Blob);
+    return apiClient.postForm<TutorListItem>("/tutors/me/avatar", form);
+  },
   getMyResources: () => apiClient.get<TutorListItem[]>("/tutors/me/resources"),
   getMyStudents: () => apiClient.get<TutorStudentRow[]>("/tutors/me/students"),
   getMySessions: () => apiClient.get<TutorSessionRow[]>("/tutors/me/sessions"),

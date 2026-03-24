@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Switch,
   ActivityIndicator,
+  Linking,
 } from "react-native";
 import { FeedbackModal } from "@/components/ui";
 import { useRouter } from "expo-router";
@@ -17,7 +18,6 @@ import {
   Eye,
   Lock,
   UserX,
-  Download,
   Trash2,
   Sparkles,
   ChevronRight,
@@ -100,24 +100,6 @@ export default function ParentPrivacyScreen() {
     updateParentProfile.mutate({
       privacySettings: { ...current, [key]: value },
     });
-  };
-
-  const handleDownloadData = () => {
-    showFeedback(
-      "info",
-      "Télécharger mes données",
-      "Nous allons préparer une archive de toutes vos données. Vous recevrez un email avec le lien de téléchargement dans les 24h.",
-      {
-        primaryLabel: "Confirmer",
-        onPrimaryPress: () => {
-          showFeedback(
-            "success",
-            "Demande enregistrée",
-            "Vous recevrez un email sous peu",
-          );
-        },
-      },
-    );
   };
 
   const handleDeleteAccount = () => {
@@ -236,7 +218,7 @@ export default function ParentPrivacyScreen() {
             <View style={styles.divider} />
             <View style={styles.settingRow}>
               <View style={styles.settingLeft}>
-                <Text style={styles.settingTitle}>Afficher l'email</Text>
+                <Text style={styles.settingTitle}>Afficher l&apos;email</Text>
                 <Text style={styles.settingDescription}>
                   Visible par les tuteurs
                 </Text>
@@ -334,31 +316,6 @@ export default function ParentPrivacyScreen() {
           </View>
         </View>
 
-        {/* Télécharger mes données */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Download size={16} color={colors.accent} />
-            <Text style={styles.sectionTitle}>Vos droits</Text>
-          </View>
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={handleDownloadData}
-          >
-            <View style={styles.actionLeft}>
-              <View style={styles.actionIcon}>
-                <Download size={18} color={colors.accent} />
-              </View>
-              <View>
-                <Text style={styles.actionTitle}>Télécharger mes données</Text>
-                <Text style={styles.actionDescription}>
-                  Archive complète de vos informations
-                </Text>
-              </View>
-            </View>
-            <ChevronRight size={16} color={colors.textMuted} />
-          </TouchableOpacity>
-        </View>
-
         {/* Zone dangereuse */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -397,11 +354,16 @@ export default function ParentPrivacyScreen() {
         <View style={styles.policyCard}>
           <Text style={styles.policyTitle}>Politique de confidentialité</Text>
           <Text style={styles.policyText}>
-            En utilisant Oumi'School, vous acceptez notre politique de
+            En utilisant Oumi&apos;School, vous acceptez notre politique de
             confidentialité. Nous nous engageons à protéger vos données
             personnelles conformément au RGPD.
           </Text>
-          <TouchableOpacity style={styles.policyLink}>
+          <TouchableOpacity
+            style={styles.policyLink}
+            onPress={() =>
+              Linking.openURL("https://oumischool.com/privacy-policy")
+            }
+          >
             <Text style={styles.policyLinkText}>
               Lire la politique complète
             </Text>
@@ -409,7 +371,12 @@ export default function ParentPrivacyScreen() {
         </View>
 
         {/* Bouton Add source */}
-        <TouchableOpacity style={styles.sourceButton}>
+        <TouchableOpacity
+          style={styles.sourceButton}
+          onPress={() =>
+            Linking.openURL("mailto:dpo@oumischool.com?subject=Demande%20RGPD")
+          }
+        >
           <Text style={styles.sourceButtonText}>+ Contacter le DPO</Text>
         </TouchableOpacity>
       </ScrollView>

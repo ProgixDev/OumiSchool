@@ -82,6 +82,25 @@ export function useUpdateChild() {
   });
 }
 
+export function useUploadChildAvatar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      childId,
+      uri,
+      fileName,
+    }: {
+      childId: string;
+      uri: string;
+      fileName: string;
+    }) => parentApi.uploadChildAvatar(childId, uri, fileName),
+    onSuccess: (_, { childId }) => {
+      qc.invalidateQueries({ queryKey: parentKeys.child(childId) });
+      qc.invalidateQueries({ queryKey: parentKeys.children() });
+    },
+  });
+}
+
 export function useDeleteChild() {
   const qc = useQueryClient();
   return useMutation({

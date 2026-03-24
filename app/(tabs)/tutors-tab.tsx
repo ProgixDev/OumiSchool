@@ -18,7 +18,6 @@ import {
   TrendingUp,
   DollarSign,
   X,
-  Clock,
   CreditCard,
   Calendar,
 } from "lucide-react-native";
@@ -117,7 +116,7 @@ function getPrimarySubject(tutor: Tutor): Subject {
 }
 
 export default function TutorsTab() {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const {
@@ -143,14 +142,6 @@ export default function TutorsTab() {
     onPrimaryPress?: () => void;
   } | null>(null);
 
-  const showFeedback = (
-    type: "error" | "success" | "info" | "warning",
-    title: string,
-    message: string,
-    opts?: { primaryLabel?: string; onPrimaryPress?: () => void },
-  ) => {
-    setFeedback({ visible: true, type, title, message, ...opts });
-  };
   const closeFeedback = () => setFeedback(null);
   const [browseMode, setBrowseMode] = useState<"recommended" | "tutor">(
     "recommended",
@@ -793,20 +784,6 @@ export default function TutorsTab() {
                 </View>
               </>
             )}
-
-            {/* Bouton Add source */}
-            <TouchableOpacity
-              style={styles.sourceButton}
-              onPress={() =>
-                showFeedback(
-                  "info",
-                  "Demander un tuteur",
-                  "Cette fonctionnalité sera bientôt disponible. Nous vous informerons dès qu'un tuteur correspondant à vos besoins sera disponible.",
-                )
-              }
-            >
-              <Text style={styles.sourceButtonText}>+ Demander un tuteur</Text>
-            </TouchableOpacity>
           </>
         )}
       </ScrollView>

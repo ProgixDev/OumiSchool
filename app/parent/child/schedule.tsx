@@ -37,7 +37,7 @@ import { ThemeColors } from "@/constants/theme";
 interface Session {
   id: string;
   tutorName: string;
-  tutorAvatar: string;
+  tutorAvatar: string | null;
   subject: string;
   subjectColor: string;
   time: string;
@@ -52,20 +52,6 @@ interface DaySchedule {
   dayName: string;
   dayNumber: number;
   sessions: Session[];
-}
-
-// Images pour les tuteurs
-const tutorImages = [
-  "https://cdn-icons-png.flaticon.com/512/4140/4140048.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140049.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140050.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140051.png",
-];
-
-function avatarFor(id: string): string {
-  let sum = 0;
-  for (let i = 0; i < id.length; i += 1) sum += id.charCodeAt(i);
-  return tutorImages[sum % tutorImages.length];
 }
 
 function colorForSubject(subject: string): string {
@@ -198,13 +184,10 @@ export default function ChildScheduleScreen() {
             session as unknown as Record<string, unknown>,
             "Tuteur",
           );
-          const tutorIdForAvatar = String(
-            (session as any)?.tutor?.id ?? session.tutorId ?? tutorName,
-          );
           return {
             id: session.id,
             tutorName,
-            tutorAvatar: avatarFor(tutorIdForAvatar),
+            tutorAvatar: null as string | null,
             subject,
             subjectColor: colorForSubject(subject),
             time: `${String(start.getHours()).padStart(2, "0")}:${String(start.getMinutes()).padStart(2, "0")}`,
@@ -486,10 +469,34 @@ export default function ChildScheduleScreen() {
                               {session.subject}
                             </Text>
                             <View style={styles.sessionTutor}>
-                              <Image
-                                source={{ uri: session.tutorAvatar }}
-                                style={styles.tutorAvatar}
-                              />
+                              {session.tutorAvatar ? (
+                                <Image
+                                  source={{ uri: session.tutorAvatar }}
+                                  style={styles.tutorAvatar}
+                                />
+                              ) : (
+                                <View
+                                  style={[
+                                    styles.tutorAvatar,
+                                    {
+                                      backgroundColor:
+                                        session.subjectColor + "20",
+                                      justifyContent: "center",
+                                      alignItems: "center",
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    style={{
+                                      fontSize: 10,
+                                      fontWeight: "600",
+                                      color: session.subjectColor,
+                                    }}
+                                  >
+                                    {session.tutorName.charAt(0).toUpperCase()}
+                                  </Text>
+                                </View>
+                              )}
                               <Text style={styles.tutorName}>
                                 {session.tutorName}
                               </Text>
@@ -651,10 +658,33 @@ export default function ChildScheduleScreen() {
                         {session.subject}
                       </Text>
                       <View style={styles.modalSessionTutor}>
-                        <Image
-                          source={{ uri: session.tutorAvatar }}
-                          style={styles.modalTutorAvatar}
-                        />
+                        {session.tutorAvatar ? (
+                          <Image
+                            source={{ uri: session.tutorAvatar }}
+                            style={styles.modalTutorAvatar}
+                          />
+                        ) : (
+                          <View
+                            style={[
+                              styles.modalTutorAvatar,
+                              {
+                                backgroundColor: session.subjectColor + "20",
+                                justifyContent: "center",
+                                alignItems: "center",
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 14,
+                                fontWeight: "600",
+                                color: session.subjectColor,
+                              }}
+                            >
+                              {session.tutorName.charAt(0).toUpperCase()}
+                            </Text>
+                          </View>
+                        )}
                         <View>
                           <Text style={styles.modalTutorName}>
                             {session.tutorName}

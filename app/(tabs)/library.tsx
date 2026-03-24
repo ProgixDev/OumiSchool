@@ -84,7 +84,7 @@ interface Resource {
 }
 
 export default function LibraryScreen() {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const qc = useQueryClient();
@@ -1402,7 +1402,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     listContainer: {
       paddingHorizontal: THEME.spacing.xxl,
-      paddingBottom: 40,
+      paddingBottom: 120,
     },
     emptyContainer: {
       alignItems: "center",

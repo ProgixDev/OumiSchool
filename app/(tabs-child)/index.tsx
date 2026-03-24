@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
-  Image,
   Linking,
 } from "react-native";
 import {
@@ -38,15 +37,6 @@ const DAY_META = [
   { jour: "Sam", full: "Samedi" },
 ] as const;
 
-const LESSON_IMAGES = [
-  "https://cdn-icons-png.flaticon.com/512/3813/3813681.png",
-  "https://cdn-icons-png.flaticon.com/512/3105/3105800.png",
-  "https://cdn-icons-png.flaticon.com/512/3533/3533039.png",
-  "https://cdn-icons-png.flaticon.com/512/3063/3063067.png",
-  "https://cdn-icons-png.flaticon.com/512/814/814513.png",
-  "https://cdn-icons-png.flaticon.com/512/2970/2970785.png",
-];
-
 const LESSON_COLORS = [
   "#0EA5E9",
   "#22C55E",
@@ -60,12 +50,6 @@ function getLessonColor(seed: string): string {
   let sum = 0;
   for (let i = 0; i < seed.length; i += 1) sum += seed.charCodeAt(i);
   return LESSON_COLORS[sum % LESSON_COLORS.length];
-}
-
-function getLessonImage(seed: string): string {
-  let sum = 0;
-  for (let i = 0; i < seed.length; i += 1) sum += seed.charCodeAt(i);
-  return LESSON_IMAGES[sum % LESSON_IMAGES.length];
 }
 
 export default function ChildDashboard() {
@@ -126,7 +110,6 @@ export default function ChildDashboard() {
           title,
           duration: `${durationMin} min`,
           accent: getLessonColor(seed),
-          image: getLessonImage(seed),
           meetingLink: (session as any).meetingLink ?? null,
           isOnline: session.mode === "online",
         };
@@ -214,20 +197,32 @@ export default function ChildDashboard() {
             </Pressable>
           </View>
           <View style={styles.todayImageWrapper}>
-            <Image
-              source={{ uri: nextLesson?.image ?? LESSON_IMAGES[0] }}
-              style={styles.todayImage}
-              resizeMode="contain"
-            />
+            <View
+              style={[
+                styles.todayImage,
+                {
+                  backgroundColor: (nextLesson?.accent ?? "#6366F1") + "20",
+                  justifyContent: "center",
+                  alignItems: "center",
+                },
+              ]}
+            >
+              <Text
+                style={{
+                  fontSize: 28,
+                  fontWeight: "700",
+                  color: nextLesson?.accent ?? "#6366F1",
+                }}
+              >
+                {(nextLesson?.subject ?? "?").charAt(0).toUpperCase()}
+              </Text>
+            </View>
           </View>
         </AnimatedSection>
 
         {/* PLANNER */}
         <View style={styles.plannerWrapper}>
-          <Pressable
-            style={styles.plannerBtn}
-            onPress={() => {}}
-          >
+          <Pressable style={styles.plannerBtn} onPress={() => {}}>
             <View style={styles.plannerIconBg}>
               <Target size={20} color="white" />
             </View>
@@ -375,10 +370,26 @@ export default function ChildDashboard() {
                             </Text>
                           </View>
                         </View>
-                        <Image
-                          source={{ uri: lesson.image }}
-                          style={styles.lessonThumb}
-                        />
+                        <View
+                          style={[
+                            styles.lessonThumb,
+                            {
+                              backgroundColor: lesson.accent + "20",
+                              justifyContent: "center",
+                              alignItems: "center",
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 18,
+                              fontWeight: "700",
+                              color: lesson.accent,
+                            }}
+                          >
+                            {lesson.subject.charAt(0).toUpperCase()}
+                          </Text>
+                        </View>
                       </View>
                     </Pressable>
                   </View>
@@ -394,10 +405,7 @@ export default function ChildDashboard() {
 
         {/* ASSISTANT IA */}
         <View style={styles.aiWrapper}>
-          <Pressable
-            style={styles.aiCard}
-            onPress={() => {}}
-          >
+          <Pressable style={styles.aiCard} onPress={() => {}}>
             <View style={styles.aiIcon}>
               <Brain size={22} color="white" />
             </View>
@@ -558,7 +566,11 @@ const createStyles = (colors: ThemeColors) =>
     },
     toggleBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
     toggleActive: { backgroundColor: colors.surface, elevation: 2 },
-    toggleText: { fontSize: 12, fontWeight: "700", color: colors.textSecondary },
+    toggleText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.textSecondary,
+    },
     toggleTextActive: { color: colors.accent },
 
     calendarStrip: { paddingLeft: 24, paddingRight: 24, gap: 10 },

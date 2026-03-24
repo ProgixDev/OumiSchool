@@ -5,6 +5,7 @@ export interface ConversationParticipant {
   email: string;
   role: string;
   name: string | null;
+  avatarUrl?: string | null;
 }
 
 export interface Conversation {

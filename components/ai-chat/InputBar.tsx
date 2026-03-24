@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -15,7 +15,6 @@ import Animated, {
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { Send, Mic, Paperclip, Smile, Sparkles } from "lucide-react-native";
-import { useTheme } from "@/hooks/use-theme";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 
@@ -44,7 +43,6 @@ export function InputBar({
   onContextBannerPress,
   mode = "child",
 }: InputBarProps) {
-  const { colors } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
   const sendButtonScale = useSharedValue(1);
 

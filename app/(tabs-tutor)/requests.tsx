@@ -32,7 +32,7 @@ import type { ThemeColors } from "@/constants/theme";
 interface TutoringRequest {
   id: string;
   parentName: string;
-  parentAvatar: string;
+  parentAvatar: string | null;
   childName: string;
   childAge: number;
   childGrade: string;
@@ -51,13 +51,6 @@ interface TutoringRequest {
 type TabType = "pending" | "accepted" | "declined";
 type ApiLike = Record<string, unknown>;
 
-const avatarPool = [
-  "https://cdn-icons-png.flaticon.com/512/4140/4140048.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140049.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140050.png",
-  "https://cdn-icons-png.flaticon.com/512/4140/4140051.png",
-];
-
 function asRecord(value: unknown): ApiLike | null {
   return typeof value === "object" && value !== null
     ? (value as ApiLike)
@@ -70,12 +63,6 @@ function asString(value: unknown, fallback = ""): string {
 
 function asNumber(value: unknown, fallback = 0): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
-}
-
-function avatarFor(seed: string): string {
-  let sum = 0;
-  for (let i = 0; i < seed.length; i += 1) sum += seed.charCodeAt(i);
-  return avatarPool[sum % avatarPool.length];
 }
 
 function colorForSubject(subject: string): string {
@@ -183,7 +170,7 @@ export default function TutorRequestsScreen() {
         return {
           id,
           parentName,
-          parentAvatar: avatarFor(parentName || id),
+          parentAvatar: null,
           childName,
           childAge,
           childGrade,
@@ -320,10 +307,29 @@ export default function TutorRequestsScreen() {
               >
                 {/* En-tête avec parent */}
                 <View style={styles.requestHeader}>
-                  <Image
-                    source={{ uri: request.parentAvatar }}
-                    style={styles.parentAvatar}
-                  />
+                  {request.parentAvatar ? (
+                    <Image
+                      source={{ uri: request.parentAvatar }}
+                      style={styles.parentAvatar}
+                    />
+                  ) : (
+                    <View
+                      style={[
+                        styles.parentAvatar,
+                        styles.parentAvatarPlaceholder,
+                        { backgroundColor: request.subjectColor + "20" },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.parentAvatarInitial,
+                          { color: request.subjectColor },
+                        ]}
+                      >
+                        {request.parentName.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
                   <View style={styles.parentInfo}>
                     <Text style={styles.parentName}>{request.parentName}</Text>
                     <Text style={styles.requestTime}>
@@ -448,11 +454,6 @@ export default function TutorRequestsScreen() {
             </View>
           )}
         </View>
-
-        {/* Bouton Add source */}
-        <TouchableOpacity style={styles.sourceButton}>
-          <Text style={styles.sourceButtonText}>+ Voir plus de demandes</Text>
-        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -602,6 +603,14 @@ const createStyles = (colors: ThemeColors) =>
       height: 44,
       borderRadius: 12,
       marginRight: 12,
+    },
+    parentAvatarPlaceholder: {
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    parentAvatarInitial: {
+      fontSize: 18,
+      fontWeight: "600",
     },
     parentInfo: {
       flex: 1,
@@ -769,19 +778,4 @@ const createStyles = (colors: ThemeColors) =>
     },
 
     // Source Button
-    sourceButton: {
-      backgroundColor: colors.surfaceTertiary,
-      marginHorizontal: 24,
-      marginTop: 20,
-      paddingVertical: 14,
-      borderRadius: 30,
-      alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    sourceButtonText: {
-      fontSize: 15,
-      color: colors.textSecondary,
-      fontWeight: "600",
-    },
   });

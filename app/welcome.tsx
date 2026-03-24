@@ -103,7 +103,10 @@ const Slide = ({
     <View style={[slideStyles.slide, { width }]}>
       <Animated.View style={[slideStyles.slideContent, animatedStyle]}>
         <View
-          style={[slideStyles.iconContainer, { backgroundColor: item.color + "15" }]}
+          style={[
+            slideStyles.iconContainer,
+            { backgroundColor: item.color + "15" },
+          ]}
         >
           {item.icon}
         </View>
@@ -123,7 +126,9 @@ const Slide = ({
               {item.highlight}
             </Text>
           </Text>
-          <Text style={[slideStyles.description, { color: colors.textSecondary }]}>
+          <Text
+            style={[slideStyles.description, { color: colors.textSecondary }]}
+          >
             {item.description}
           </Text>
         </View>

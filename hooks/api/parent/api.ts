@@ -16,6 +16,7 @@ export interface Child {
   parentId: string;
   userId?: string | null;
   user?: { id: string; email: string } | null;
+  avatarUrl?: string | null;
 }
 
 export interface ParentProfile {
@@ -83,6 +84,20 @@ export const parentApi = {
     apiClient.post<Child>("/parents/children", body),
   updateChild: (id: string, body: UpdateChildPayload) =>
     apiClient.put<Child>(`/parents/children/${id}`, body),
+  uploadChildAvatar: (childId: string, uri: string, fileName: string) => {
+    const hasImageExt = /\.(jpe?g|png|webp|gif)$/i.test(fileName);
+    const safeName = hasImageExt ? fileName : `${fileName}.jpg`;
+    const form = new FormData();
+    form.append("avatar", {
+      uri,
+      name: safeName,
+      type: "image/jpeg",
+    } as unknown as Blob);
+    return apiClient.postForm<Child>(
+      `/parents/children/${childId}/avatar`,
+      form,
+    );
+  },
   deleteChild: (id: string) => apiClient.del<void>(`/parents/children/${id}`),
   getFavoriteTutors: () => apiClient.get<string[]>("/parents/favorites"),
   addFavoriteTutor: (tutorId: string) =>

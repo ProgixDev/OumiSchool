@@ -7,12 +7,7 @@ import {
   Platform,
   KeyboardAvoidingView,
 } from "react-native";
-import {
-  Send,
-  Paperclip,
-  Image as ImageIcon,
-  Smile,
-} from "lucide-react-native";
+import { Send, Paperclip, Image as ImageIcon } from "lucide-react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import { useTheme } from "@/hooks/use-theme";
@@ -94,11 +89,6 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
             />
-
-            {/* Bouton emoji */}
-            <TouchableOpacity style={styles.emojiButton} activeOpacity={0.7}>
-              <Smile size={18} color={colors.textMuted} />
-            </TouchableOpacity>
           </View>
 
           {/* Bouton d'envoi */}
@@ -165,13 +155,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: 8,
       paddingHorizontal: 4,
     },
-    emojiButton: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      justifyContent: "center",
-      alignItems: "center",
-    },
+
     sendButton: {
       width: 44,
       height: 44,
