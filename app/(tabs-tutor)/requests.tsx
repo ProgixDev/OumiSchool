@@ -44,11 +44,11 @@ interface TutoringRequest {
   preferredTime: string;
   message?: string;
   requestedDate: string;
-  status: "pending" | "accepted" | "declined";
+  status: TabType;
   pricePerHour: number;
 }
 
-type TabType = "pending" | "accepted" | "declined";
+type TabType = "pending" | "accepted" | "scheduled" | "completed" | "declined";
 type ApiLike = Record<string, unknown>;
 
 function asRecord(value: unknown): ApiLike | null {
@@ -77,9 +77,10 @@ function colorForSubject(subject: string): string {
 function statusFromApi(status: string): TabType {
   const key = status.toUpperCase();
   if (key === "PENDING" || key === "REQUESTED") return "pending";
-  if (key === "REJECTED" || key === "DECLINED" || key === "CANCELLED") {
+  if (key === "REJECTED" || key === "DECLINED" || key === "CANCELLED")
     return "declined";
-  }
+  if (key === "SCHEDULED") return "scheduled";
+  if (key === "COMPLETED") return "completed";
   return "accepted";
 }
 
@@ -130,6 +131,13 @@ export default function TutorRequestsScreen() {
 
   const requests = useMemo((): TutoringRequest[] => {
     const rows = Array.isArray(mySessionsData) ? mySessionsData : [];
+    console.log(
+      "[TutorRequests] raw sessions:",
+      rows.map((r) => ({
+        id: (r as unknown as ApiLike)?.id,
+        status: (r as unknown as ApiLike)?.status,
+      })),
+    );
     return rows
       .map((row) => {
         const session = asRecord(row);
@@ -160,8 +168,12 @@ export default function TutorRequestsScreen() {
         const subject = resolveSubjectDisplayName(session, "Cours");
         const mode =
           asString(session.mode) === "presential" ? "inPerson" : "online";
-        const status =
-          localStatusById[id] ?? statusFromApi(asString(session.status));
+        const rawStatus = asString(session.status);
+        const mappedStatus = statusFromApi(rawStatus);
+        const status = localStatusById[id] ?? mappedStatus;
+        console.log(
+          `[TutorRequests] session ${id}: raw="${rawStatus}" mapped="${mappedStatus}" final="${status}"`,
+        );
         const dayTime = formatDayAndTimeRange(
           asString(session.startTime),
           asString(session.endTime),
@@ -223,6 +235,10 @@ export default function TutorRequestsScreen() {
   };
 
   const filteredRequests = requests.filter((req) => req.status === selectedTab);
+  console.log(
+    `[TutorRequests] tab="${selectedTab}" showing ${filteredRequests.length} items:`,
+    filteredRequests.map((r) => ({ id: r.id, status: r.status })),
+  );
   const pendingCount = requests.filter(
     (req) => req.status === "pending",
   ).length;
@@ -230,6 +246,8 @@ export default function TutorRequestsScreen() {
   const tabs: { key: TabType; label: string }[] = [
     { key: "pending", label: "En attente" },
     { key: "accepted", label: "Acceptées" },
+    { key: "scheduled", label: "Programmées" },
+    { key: "completed", label: "Terminées" },
     { key: "declined", label: "Refusées" },
   ];
 
@@ -435,6 +453,20 @@ export default function TutorRequestsScreen() {
                   <View style={styles.statusDeclined}>
                     <XCircle size={14} color="#EF4444" />
                     <Text style={styles.statusDeclinedText}>Refusée</Text>
+                  </View>
+                )}
+
+                {request.status === "scheduled" && (
+                  <View style={styles.statusScheduled}>
+                    <Calendar size={14} color="#6366F1" />
+                    <Text style={styles.statusScheduledText}>Programmée</Text>
+                  </View>
+                )}
+
+                {request.status === "completed" && (
+                  <View style={styles.statusCompleted}>
+                    <CheckCircle size={14} color="#6B7280" />
+                    <Text style={styles.statusCompletedText}>Terminée</Text>
                   </View>
                 )}
               </TouchableOpacity>
@@ -752,6 +784,36 @@ const createStyles = (colors: ThemeColors) =>
     statusDeclinedText: {
       fontSize: 12,
       color: "#EF4444",
+      fontWeight: "600",
+    },
+    statusScheduled: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: "#EEF2FF",
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 12,
+      alignSelf: "flex-start",
+    },
+    statusScheduledText: {
+      fontSize: 12,
+      color: "#6366F1",
+      fontWeight: "600",
+    },
+    statusCompleted: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: "#F3F4F6",
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 12,
+      alignSelf: "flex-start",
+    },
+    statusCompletedText: {
+      fontSize: 12,
+      color: "#6B7280",
       fontWeight: "600",
     },
 

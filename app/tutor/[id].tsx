@@ -33,7 +33,11 @@ import {
 import { FONTS } from "@/config/fonts";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
-import { useTutorAvailability, useTutorDetail } from "@/hooks/api/tutors";
+import {
+  useTutorAvailability,
+  useTutorBookedSlots,
+  useTutorDetail,
+} from "@/hooks/api/tutors";
 import {
   useChildren,
   useFavoriteTutors,
@@ -110,8 +114,18 @@ const fallbackTutor = {
   ],
 };
 
-/** Returns the ISO datetime string for the next occurrence of `dayName` at `time` ("HH:MM") in UTC. */
-function getNextOccurrenceIso(dayName: string, time: string): string {
+interface DateOccurrence {
+  date: Date;
+  dateLabel: string;
+  startIso: string;
+  endIso: string;
+}
+
+function getNextNOccurrences(
+  dayName: string,
+  timeSlot: string,
+  count: number,
+): DateOccurrence[] {
   const dayMap: Record<string, number> = {
     monday: 1,
     tuesday: 2,
@@ -122,14 +136,39 @@ function getNextOccurrenceIso(dayName: string, time: string): string {
     sunday: 0,
   };
   const targetDay = dayMap[dayName.toLowerCase()] ?? 1;
-  const [hours, minutes] = time.split(":").map(Number);
+  const [startStr, endStr] = timeSlot.split("-");
+  const [startH, startM] = startStr.trim().split(":").map(Number);
+  const [endH, endM] = endStr.trim().split(":").map(Number);
+
   const now = new Date();
   let daysUntil = (targetDay - now.getUTCDay() + 7) % 7;
-  if (daysUntil === 0) daysUntil = 7; // always the next occurrence, not today
-  const target = new Date(now);
-  target.setUTCDate(now.getUTCDate() + daysUntil);
-  target.setUTCHours(hours, minutes, 0, 0);
-  return target.toISOString();
+  if (daysUntil === 0) daysUntil = 7;
+
+  const results: DateOccurrence[] = [];
+  for (let i = 0; i < count; i++) {
+    const d = new Date(now);
+    d.setUTCDate(now.getUTCDate() + daysUntil + i * 7);
+
+    const start = new Date(d);
+    start.setUTCHours(startH, startM, 0, 0);
+
+    const end = new Date(d);
+    end.setUTCHours(endH, endM, 0, 0);
+
+    const label = d.toLocaleDateString("fr-FR", {
+      weekday: "short",
+      day: "numeric",
+      month: "long",
+    });
+
+    results.push({
+      date: d,
+      dateLabel: label.charAt(0).toUpperCase() + label.slice(1),
+      startIso: start.toISOString(),
+      endIso: end.toISOString(),
+    });
+  }
+  return results;
 }
 
 const daysOfWeek = [
@@ -170,6 +209,11 @@ export default function TutorProfileScreen() {
   );
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<string | null>(null);
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
+  const [submissionResults, setSubmissionResults] = useState<
+    Map<string, "pending" | "success" | "error">
+  >(new Map());
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [expandedCurriculum, setExpandedCurriculum] = useState<string | null>(
     null,
   );
@@ -270,8 +314,43 @@ export default function TutorProfileScreen() {
     return tutor.availability[dayKey] || [];
   };
 
+  const dateOccurrences = useMemo(() => {
+    if (!selectedDay || !selectedTimeSlot) return [];
+    return getNextNOccurrences(selectedDay, selectedTimeSlot, 4);
+  }, [selectedDay, selectedTimeSlot]);
+
+  const dateWindow = useMemo(() => {
+    if (dateOccurrences.length === 0) return { from: "", to: "" };
+    return {
+      from: dateOccurrences[0].startIso,
+      to: dateOccurrences[dateOccurrences.length - 1].endIso,
+    };
+  }, [dateOccurrences]);
+
+  const { data: bookedSlots = [] } = useTutorBookedSlots(
+    tutorId ?? "",
+    dateWindow.from,
+    dateWindow.to,
+  );
+
+  const isDateBooked = useMemo(() => {
+    const set = new Set<string>();
+    for (const occ of dateOccurrences) {
+      const hasOverlap = bookedSlots.some(
+        (slot: { startTime: string; endTime: string }) =>
+          new Date(slot.startTime) < new Date(occ.endIso) &&
+          new Date(slot.endTime) > new Date(occ.startIso),
+      );
+      if (hasOverlap) set.add(occ.startIso);
+    }
+    return set;
+  }, [dateOccurrences, bookedSlots]);
+
   const canBook =
-    selectedChildren.length > 0 && selectedDay && selectedTimeSlot;
+    selectedChildren.length > 0 &&
+    selectedDay &&
+    selectedTimeSlot &&
+    selectedDates.length > 0;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -554,7 +633,12 @@ export default function TutorProfileScreen() {
               </View>
               <TouchableOpacity
                 style={styles.modalClose}
-                onPress={() => setBookingModalVisible(false)}
+                onPress={() => {
+                  setBookingModalVisible(false);
+                  setSelectedDates([]);
+                  setSubmissionResults(new Map());
+                  setIsSubmitting(false);
+                }}
               >
                 <X size={18} color="#64748B" />
               </TouchableOpacity>
@@ -680,7 +764,14 @@ export default function TutorProfileScreen() {
                           selectedDay === day.key && styles.dayChipSelected,
                           !hasSlots && styles.dayChipDisabled,
                         ]}
-                        onPress={() => hasSlots && setSelectedDay(day.key)}
+                        onPress={() => {
+                          if (hasSlots) {
+                            setSelectedDay(day.key);
+                            setSelectedTimeSlot(null);
+                            setSelectedDates([]);
+                            setSubmissionResults(new Map());
+                          }
+                        }}
                         disabled={!hasSlots}
                       >
                         <Text
@@ -711,7 +802,11 @@ export default function TutorProfileScreen() {
                           styles.timeSlot,
                           selectedTimeSlot === slot && styles.timeSlotSelected,
                         ]}
-                        onPress={() => setSelectedTimeSlot(slot)}
+                        onPress={() => {
+                          setSelectedTimeSlot(slot);
+                          setSelectedDates([]);
+                          setSubmissionResults(new Map());
+                        }}
                       >
                         <Clock
                           size={12}
@@ -734,16 +829,102 @@ export default function TutorProfileScreen() {
                 </View>
               )}
 
+              {/* Dates */}
+              {selectedDay && selectedTimeSlot && (
+                <View style={styles.modalSection}>
+                  <Text style={styles.modalSectionTitle}>Dates</Text>
+                  {dateOccurrences.map((occ) => {
+                    const booked = isDateBooked.has(occ.startIso);
+                    const selected = selectedDates.includes(occ.startIso);
+                    const result = submissionResults.get(occ.startIso);
+
+                    return (
+                      <TouchableOpacity
+                        key={occ.startIso}
+                        style={[
+                          styles.dateCard,
+                          selected && styles.dateCardSelected,
+                          booked && styles.dateCardDisabled,
+                          result === "success" && styles.dateCardSuccess,
+                          result === "error" && styles.dateCardError,
+                        ]}
+                        disabled={booked || isSubmitting}
+                        onPress={() => {
+                          setSelectedDates((prev) =>
+                            prev.includes(occ.startIso)
+                              ? prev.filter((d) => d !== occ.startIso)
+                              : [...prev, occ.startIso],
+                          );
+                        }}
+                      >
+                        <View style={styles.dateCardContent}>
+                          <Calendar
+                            size={16}
+                            color={
+                              booked
+                                ? "#94A3B8"
+                                : selected
+                                  ? colors.accent
+                                  : "#6366F1"
+                            }
+                          />
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={[
+                                styles.dateCardText,
+                                selected && styles.dateCardTextSelected,
+                                booked && styles.dateCardTextDisabled,
+                              ]}
+                            >
+                              {occ.dateLabel}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.dateCardSlot,
+                                selected && styles.dateCardSlotSelected,
+                                booked && styles.dateCardSlotDisabled,
+                              ]}
+                            >
+                              {selectedTimeSlot}
+                            </Text>
+                          </View>
+                          {booked ? (
+                            <Text style={styles.dateUnavailableLabel}>
+                              Indisponible
+                            </Text>
+                          ) : result === "success" ? (
+                            <Check size={16} color="#10B981" />
+                          ) : result === "error" ? (
+                            <X size={16} color="#EF4444" />
+                          ) : (
+                            <View
+                              style={[
+                                styles.dateCheck,
+                                selected && styles.dateCheckSelected,
+                              ]}
+                            >
+                              {selected && <Check size={12} color="white" />}
+                            </View>
+                          )}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+
               {/* Résumé */}
-              {selectedChildren.length > 0 && (
+              {selectedChildren.length > 0 && selectedDates.length > 0 && (
                 <View style={styles.summaryCard}>
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryLabel}>
                       {selectedChildren.length} enfant
-                      {selectedChildren.length > 1 ? "s" : ""}
+                      {selectedChildren.length > 1 ? "s" : ""} ×{" "}
+                      {selectedDates.length} date
+                      {selectedDates.length > 1 ? "s" : ""}
                     </Text>
                     <Text style={styles.summaryValue}>
-                      {selectedChildren.length} ×{" "}
+                      {selectedChildren.length} × {selectedDates.length} ×{" "}
                       {selectedMode === "online"
                         ? tutor.hourlyRate
                         : tutor.inPersonRate}
@@ -754,7 +935,7 @@ export default function TutorProfileScreen() {
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryTotalLabel}>Total</Text>
                     <Text style={styles.summaryTotalValue}>
-                      {calculateTotalPrice()}€
+                      {calculateTotalPrice() * selectedDates.length}€
                     </Text>
                   </View>
                 </View>
@@ -767,54 +948,88 @@ export default function TutorProfileScreen() {
                 !canBook && styles.confirmButtonDisabled,
               ]}
               onPress={async () => {
-                const [startStr, endStr] = (
-                  selectedTimeSlot ?? "09:00-10:00"
-                ).split("-");
-                const startTime = getNextOccurrenceIso(
-                  selectedDay ?? "monday",
-                  startStr.trim(),
+                if (!canBook) return;
+                setIsSubmitting(true);
+                const results = new Map<
+                  string,
+                  "pending" | "success" | "error"
+                >();
+                selectedDates.forEach((d) => results.set(d, "pending"));
+                setSubmissionResults(new Map(results));
+
+                const occurrencesById = new Map(
+                  dateOccurrences.map((o) => [o.startIso, o]),
                 );
-                const endTime = getNextOccurrenceIso(
-                  selectedDay ?? "monday",
-                  endStr.trim(),
-                );
-                try {
-                  await requestSession.mutateAsync({
-                    tutorId: tutor.id,
-                    childId: selectedChildren[0],
-                    childrenIds:
-                      selectedChildren.length > 1
-                        ? selectedChildren
-                        : undefined,
-                    startTime,
-                    endTime,
-                    mode: selectedMode === "inPerson" ? "presential" : "online",
-                    type: selectedChildren.length > 1 ? "group" : "individual",
-                  });
+
+                let successCount = 0;
+                let failCount = 0;
+
+                const promises = selectedDates.map(async (startIso) => {
+                  const occ = occurrencesById.get(startIso)!;
+                  try {
+                    await requestSession.mutateAsync({
+                      tutorId: tutor.id,
+                      childId: selectedChildren[0],
+                      childrenIds:
+                        selectedChildren.length > 1
+                          ? selectedChildren
+                          : undefined,
+                      startTime: occ.startIso,
+                      endTime: occ.endIso,
+                      mode:
+                        selectedMode === "inPerson" ? "presential" : "online",
+                      type:
+                        selectedChildren.length > 1 ? "group" : "individual",
+                    });
+                    results.set(startIso, "success");
+                    successCount++;
+                  } catch {
+                    results.set(startIso, "error");
+                    failCount++;
+                  }
+                  setSubmissionResults(new Map(results));
+                });
+
+                await Promise.allSettled(promises);
+                setIsSubmitting(false);
+
+                if (failCount === 0) {
                   setBookingModalVisible(false);
+                  setSelectedDates([]);
+                  setSubmissionResults(new Map());
                   setFeedback({
                     visible: true,
                     type: "success",
-                    title: "Demande envoyée",
-                    message:
-                      "Le tuteur sera notifié de votre demande de séance.",
+                    title: "Demandes envoyées",
+                    message: `${successCount} séance${successCount > 1 ? "s" : ""} demandée${successCount > 1 ? "s" : ""} avec succès.`,
                   });
-                } catch {
+                } else if (successCount === 0) {
                   setFeedback({
                     visible: true,
                     type: "error",
                     title: "Erreur",
                     message:
-                      "Impossible d'envoyer la demande. Veuillez réessayer.",
+                      "Aucune demande n'a pu être envoyée. Veuillez réessayer.",
+                  });
+                } else {
+                  setFeedback({
+                    visible: true,
+                    type: "error",
+                    title: "Résultat partiel",
+                    message: `${successCount} séance${successCount > 1 ? "s" : ""} confirmée${successCount > 1 ? "s" : ""}, ${failCount} en erreur.`,
                   });
                 }
               }}
-              disabled={!canBook || requestSession.isPending}
+              disabled={!canBook || isSubmitting}
             >
-              {requestSession.isPending ? (
+              {isSubmitting ? (
                 <ActivityIndicator color="#fff" />
               ) : (
-                <Text style={styles.confirmButtonText}>Envoyer la demande</Text>
+                <Text style={styles.confirmButtonText}>
+                  {selectedDates.length > 1
+                    ? `Envoyer ${selectedDates.length} demandes`
+                    : "Envoyer la demande"}
+                </Text>
               )}
             </TouchableOpacity>
           </View>
@@ -1443,5 +1658,79 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 16,
       fontWeight: "600",
       color: "white",
+    },
+
+    // Date selection cards
+    dateCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    dateCardSelected: {
+      backgroundColor: colors.accent + "15",
+      borderColor: colors.accent,
+    },
+    dateCardDisabled: {
+      opacity: 0.5,
+      backgroundColor: colors.surfaceTertiary,
+    },
+    dateCardSuccess: {
+      borderColor: "#10B981",
+      backgroundColor: "#10B98110",
+    },
+    dateCardError: {
+      borderColor: "#EF4444",
+      backgroundColor: "#EF444410",
+    },
+    dateCardContent: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      flex: 1,
+    },
+    dateCardText: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    dateCardTextSelected: {
+      color: colors.accent,
+    },
+    dateCardTextDisabled: {
+      color: colors.textMuted,
+    },
+    dateCardSlot: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    dateCardSlotSelected: {
+      color: colors.accent,
+    },
+    dateCardSlotDisabled: {
+      color: colors.textMuted,
+    },
+    dateUnavailableLabel: {
+      fontSize: 11,
+      color: colors.textMuted,
+      fontWeight: "500",
+    },
+    dateCheck: {
+      width: 22,
+      height: 22,
+      borderRadius: 6,
+      borderWidth: 2,
+      borderColor: colors.surfaceTertiary,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    dateCheckSelected: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
     },
   });

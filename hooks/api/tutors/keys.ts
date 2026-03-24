@@ -8,6 +8,8 @@ export const tutorKeys = {
     [...tutorKeys.detail(id), "availability"] as const,
   lessons: (id: string) => [...tutorKeys.detail(id), "lessons"] as const,
   reviews: (id: string) => [...tutorKeys.detail(id), "reviews"] as const,
+  bookedSlots: (id: string, from: string, to: string) =>
+    [...tutorKeys.detail(id), "bookedSlots", from, to] as const,
   myStudents: () => [...tutorKeys.all, "me", "students"] as const,
   mySessions: () => [...tutorKeys.all, "me", "sessions"] as const,
   myEarnings: () => [...tutorKeys.all, "me", "earnings"] as const,

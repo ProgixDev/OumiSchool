@@ -146,6 +146,11 @@ export interface TutorSessionRow {
   } | null;
 }
 
+export interface BookedSlot {
+  startTime: string;
+  endTime: string;
+}
+
 export interface CreateAvailabilityPayload {
   dayOfWeek: number;
   startTime: string;
@@ -169,6 +174,10 @@ export const tutorApi = {
   lessons: (id: string) => apiClient.get<unknown[]>(`/tutors/${id}/lessons`),
   reviews: (tutorId: string) =>
     apiClient.get<unknown[]>(`/tutors/${tutorId}/reviews`),
+  bookedSlots: (id: string, from: string, to: string) =>
+    apiClient.get<BookedSlot[]>(
+      `/tutors/${id}/booked-slots?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    ),
   // Tutor-self endpoints
   updateMe: (body: TutorUpdatePayload) =>
     apiClient.put<TutorListItem>("/tutors/me", body),

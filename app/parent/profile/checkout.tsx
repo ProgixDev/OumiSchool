@@ -8,9 +8,12 @@ import {
 } from "react-native";
 import { FeedbackModal } from "@/components/ui";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePayment } from "@/hooks/usePayment";
 import { usePaymentMethods } from "@/hooks/api/payment-methods";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
+import { sessionKeys } from "@/hooks/api/sessions/keys";
+import { tutorKeys } from "@/hooks/api/tutors/keys";
 import SubscriptionRequiredModal from "@/components/SubscriptionRequiredModal";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -58,6 +61,7 @@ export default function CheckoutScreen() {
     : "";
 
   const { payForSession } = usePayment();
+  const queryClient = useQueryClient();
   const { data: paymentMethods = [], isLoading: methodsLoading } =
     usePaymentMethods();
   const [feedback, setFeedback] = useState<{
@@ -106,11 +110,27 @@ export default function CheckoutScreen() {
         sessionId: session.id,
       });
 
+      // Invalidate session caches so all screens show updated status
+      if (success || error === "PROCESSING") {
+        queryClient.invalidateQueries({ queryKey: sessionKeys.all });
+        queryClient.invalidateQueries({ queryKey: tutorKeys.mySessions() });
+      }
+
       if (success) {
         showFeedback(
           "success",
           "Paiement réussi!",
           "La séance est maintenant programmée. Le tuteur sera notifié.",
+          {
+            primaryLabel: "OK",
+            onPrimaryPress: () => router.push("/(tabs)"),
+          },
+        );
+      } else if (error === "PROCESSING") {
+        showFeedback(
+          "info",
+          "Paiement en cours de traitement",
+          "Votre paiement est en cours de vérification. Vous recevrez une notification de confirmation.",
           {
             primaryLabel: "OK",
             onPrimaryPress: () => router.push("/(tabs)"),

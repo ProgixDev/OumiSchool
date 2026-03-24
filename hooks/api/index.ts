@@ -11,4 +11,3 @@ export * from "./reviews";
 export * from "./subjects";
 export * from "./payment-methods";
 export * from "./lessons";
-export * from "./ai";

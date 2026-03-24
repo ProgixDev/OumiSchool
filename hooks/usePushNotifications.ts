@@ -4,8 +4,11 @@ import * as Device from "expo-device";
 import Constants from "expo-constants";
 import { AppState, Platform } from "react-native";
 import { useRouter } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAppSelector } from "@/store/hooks";
 import { apiClient } from "@/hooks/api/client";
+import { sessionKeys } from "@/hooks/api/sessions/keys";
+import { tutorKeys } from "@/hooks/api/tutors/keys";
 
 // ---------------------------------------------------------------------------
 // Foreground handler — show alert + play sound while app is open
@@ -65,6 +68,7 @@ function resolveNotificationRoute(
 export function usePushNotifications() {
   const isAuthenticated = useAppSelector((s) => s.auth.isAuthenticated);
   const router = useRouter();
+  const queryClient = useQueryClient();
   const tokenRef = useRef<string | null>(null);
   const foregroundListenerRef = useRef<Notifications.Subscription | null>(null);
   const responseListenerRef = useRef<Notifications.Subscription | null>(null);
@@ -100,14 +104,27 @@ export function usePushNotifications() {
   // Foreground notification listener — fired while app is open
   useEffect(() => {
     foregroundListenerRef.current =
-      Notifications.addNotificationReceivedListener(() => {
+      Notifications.addNotificationReceivedListener((notification) => {
         // Badge is incremented by the OS via shouldSetBadge — nothing extra needed
+        const data = (notification.request.content.data ?? {}) as Record<
+          string,
+          unknown
+        >;
+        const type = data.type as string | undefined;
+        if (
+          type?.startsWith("SESSION_") ||
+          type === "PAYMENT_RECEIVED" ||
+          type === "PAYMENT_FAILED"
+        ) {
+          queryClient.invalidateQueries({ queryKey: sessionKeys.all });
+          queryClient.invalidateQueries({ queryKey: tutorKeys.mySessions() });
+        }
       });
 
     return () => {
       foregroundListenerRef.current?.remove();
     };
-  }, []);
+  }, [queryClient]);
 
   // Tap listener — app in background or killed
   useEffect(() => {

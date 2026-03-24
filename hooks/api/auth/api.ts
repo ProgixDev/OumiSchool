@@ -47,7 +47,11 @@ export interface UserProfile {
     lastName: string;
     avatarUrl?: string | null;
   } | null;
-  tutor?: { firstName?: string; lastName?: string } | null;
+  tutor?: {
+    firstName?: string;
+    lastName?: string;
+    avatarUrl?: string | null;
+  } | null;
   child?: {
     id: string;
     name: string;

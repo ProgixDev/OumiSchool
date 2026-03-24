@@ -45,6 +45,14 @@ export function useTutorReviews(id: string) {
   });
 }
 
+export function useTutorBookedSlots(id: string, from: string, to: string) {
+  return useQuery({
+    queryKey: tutorKeys.bookedSlots(id, from, to),
+    queryFn: () => tutorApi.bookedSlots(id, from, to),
+    enabled: !!id && !!from && !!to,
+  });
+}
+
 export function useMyStudents() {
   return useQuery({
     queryKey: tutorKeys.myStudents(),

@@ -8,11 +8,8 @@ import {
   Linking,
 } from "react-native";
 import {
-  Search,
-  Bell,
   Sparkles,
   ChevronRight,
-  Target,
   Clock,
   Brain,
   GraduationCap,
@@ -78,6 +75,7 @@ export default function ChildDashboard() {
   const allLessons = useMemo(() => {
     const sessions = Array.isArray(sessionsData) ? sessionsData : [];
     return sessions
+      .filter((s) => s.status !== "CANCELLED" && s.status !== "REJECTED")
       .slice()
       .sort(
         (a, b) =>
@@ -143,14 +141,7 @@ export default function ChildDashboard() {
           </View>
           <Text style={styles.userName}>Bonjour {user?.name || "Élève"}</Text>
         </View>
-        <View style={styles.headerActions}>
-          <Pressable style={styles.iconBtn}>
-            <Search size={22} color={colors.textSecondary} />
-          </Pressable>
-          <Pressable style={styles.iconBtn}>
-            <Bell size={22} color={colors.textSecondary} />
-          </Pressable>
-        </View>
+        <View style={{ width: 42 }} />
       </View>
 
       <ScrollView
@@ -219,17 +210,6 @@ export default function ChildDashboard() {
             </View>
           </View>
         </AnimatedSection>
-
-        {/* PLANNER */}
-        <View style={styles.plannerWrapper}>
-          <Pressable style={styles.plannerBtn} onPress={() => {}}>
-            <View style={styles.plannerIconBg}>
-              <Target size={20} color="white" />
-            </View>
-            <Text style={styles.plannerText}>Organiser ma journée</Text>
-            <ChevronRight size={18} color={colors.accent} />
-          </Pressable>
-        </View>
 
         {/* CALENDRIER & MODE */}
         <View style={styles.sectionContainer}>
@@ -448,17 +428,6 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textPrimary,
       marginTop: 4,
     },
-    headerActions: { flexDirection: "row", gap: 10 },
-    iconBtn: {
-      width: 42,
-      height: 42,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
-      justifyContent: "center",
-      alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
     scrollBody: { paddingBottom: 100 },
 
     // Rétablissement du style Today Card
@@ -517,33 +486,6 @@ const createStyles = (colors: ThemeColors) =>
       gap: 8,
     },
     joinButtonText: { color: colors.accent, fontSize: 14, fontWeight: "800" },
-
-    plannerWrapper: { paddingHorizontal: 24, marginBottom: 25 },
-    plannerBtn: {
-      flexDirection: "row",
-      alignItems: "center",
-      backgroundColor: colors.surface,
-      padding: 12,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: colors.border,
-      elevation: 2,
-    },
-    plannerIconBg: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      backgroundColor: colors.accent,
-      justifyContent: "center",
-      alignItems: "center",
-      marginRight: 15,
-    },
-    plannerText: {
-      flex: 1,
-      fontFamily: FONTS.fredoka,
-      fontSize: 16,
-      color: colors.textPrimary,
-    },
 
     sectionContainer: { marginBottom: 20 },
     sectionHeader: {

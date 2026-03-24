@@ -7,7 +7,6 @@ import {
   LogOut,
   ChevronRight,
   Settings,
-  HelpCircle,
   Star,
   Award,
   Calendar,
@@ -47,12 +46,7 @@ export default function ChildProfileScreen() {
     {
       icon: <Settings size={22} color={colors.textSecondary} />,
       title: "Paramètres",
-      onPress: () => console.log("Settings"),
-    },
-    {
-      icon: <HelpCircle size={22} color={colors.textSecondary} />,
-      title: "Aide et support",
-      onPress: () => console.log("Help"),
+      onPress: () => router.push("/child/settings"),
     },
   ];
 

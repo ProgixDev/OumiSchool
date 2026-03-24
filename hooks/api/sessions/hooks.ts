@@ -1,6 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { sessionApi, RequestSessionPayload } from "./api";
 import { sessionKeys } from "./keys";
+import { tutorKeys } from "../tutors/keys";
+
+function invalidateSessionCaches(qc: QueryClient) {
+  qc.invalidateQueries({ queryKey: sessionKeys.all });
+  qc.invalidateQueries({ queryKey: tutorKeys.mySessions() });
+}
 
 export function useSessions() {
   return useQuery({
@@ -22,7 +33,7 @@ export function useRequestSession() {
   return useMutation({
     mutationFn: (body: RequestSessionPayload) => sessionApi.request(body),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: sessionKeys.all });
+      invalidateSessionCaches(qc);
     },
   });
 }
@@ -32,7 +43,7 @@ export function useAcceptSession() {
   return useMutation({
     mutationFn: (id: string) => sessionApi.accept(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: sessionKeys.all });
+      invalidateSessionCaches(qc);
     },
   });
 }
@@ -42,7 +53,7 @@ export function useRejectSession() {
   return useMutation({
     mutationFn: (id: string) => sessionApi.reject(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: sessionKeys.all });
+      invalidateSessionCaches(qc);
     },
   });
 }
@@ -52,7 +63,7 @@ export function useScheduleSession() {
   return useMutation({
     mutationFn: (id: string) => sessionApi.schedule(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: sessionKeys.all });
+      invalidateSessionCaches(qc);
     },
   });
 }
@@ -62,7 +73,7 @@ export function useCancelSession() {
   return useMutation({
     mutationFn: (id: string) => sessionApi.cancel(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: sessionKeys.all });
+      invalidateSessionCaches(qc);
     },
   });
 }
@@ -72,7 +83,7 @@ export function useCompleteSession() {
   return useMutation({
     mutationFn: (id: string) => sessionApi.complete(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: sessionKeys.all });
+      invalidateSessionCaches(qc);
     },
   });
 }
@@ -83,7 +94,7 @@ export function useAddMeetingLink() {
     mutationFn: ({ id, meetingLink }: { id: string; meetingLink: string }) =>
       sessionApi.addMeetingLink(id, meetingLink),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: sessionKeys.all });
+      invalidateSessionCaches(qc);
     },
   });
 }

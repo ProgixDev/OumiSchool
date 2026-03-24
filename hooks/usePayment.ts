@@ -39,7 +39,7 @@ try {
 }
 
 const POLL_INTERVAL_MS = 2_000;
-const POLL_MAX_ATTEMPTS = 15;
+const POLL_MAX_ATTEMPTS = 20;
 let activePublishableKey: string | null = null;
 
 async function ensureStripeInitialized(publishableKey: string): Promise<void> {
@@ -86,6 +86,7 @@ export function usePayment() {
         clientSecret: string | null;
         orderId: string | null;
       }>,
+      options?: { onCancel?: () => Promise<void> },
     ): Promise<{
       success: boolean;
       orderId: string | null;
@@ -129,6 +130,14 @@ export function usePayment() {
         const { error: presentError } = await presentPaymentSheet();
 
         if (presentError) {
+          // Roll back server-side session status on cancel/failure
+          if (options?.onCancel) {
+            try {
+              await options.onCancel();
+            } catch {
+              // Best-effort rollback
+            }
+          }
           if (presentError.code === "Canceled") {
             dispatch(paymentFailure("Payment cancelled"));
             return { success: false, orderId, error: "Payment cancelled" };
@@ -143,7 +152,13 @@ export function usePayment() {
         const finalStatus = await pollOrderStatus(orderId);
         dispatch(setOrderStatus(finalStatus));
 
-        return { success: finalStatus === "PAID", orderId };
+        if (finalStatus === "PAID") {
+          return { success: true, orderId };
+        }
+        if (finalStatus === "FAILED") {
+          return { success: false, orderId, error: "Payment failed" };
+        }
+        return { success: false, orderId, error: "PROCESSING" };
       } catch (err) {
         const message = err instanceof Error ? err.message : "Payment failed";
         dispatch(paymentFailure(message));
@@ -155,7 +170,12 @@ export function usePayment() {
 
   const payForSession = useCallback(
     (sessionData: Parameters<typeof paymentsApi.createSessionIntent>[0]) =>
-      runPaymentSheet(() => paymentsApi.createSessionIntent(sessionData)),
+      runPaymentSheet(() => paymentsApi.createSessionIntent(sessionData), {
+        onCancel: () =>
+          paymentsApi
+            .cancelSessionIntent(sessionData.sessionId)
+            .then(() => undefined),
+      }),
     [runPaymentSheet],
   );
 

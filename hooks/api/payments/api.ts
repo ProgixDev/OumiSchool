@@ -88,6 +88,10 @@ export const paymentsApi = {
       "/payments/sessions/create-intent",
       body,
     ),
+  cancelSessionIntent: (sessionId: string) =>
+    apiClient.post<{ success: boolean }>(
+      `/payments/sessions/${sessionId}/cancel-intent`,
+    ),
   createResourceIntent: (body: { resourceId: string }) =>
     apiClient.post<PaymentIntentResponse>(
       "/payments/resources/create-intent",
