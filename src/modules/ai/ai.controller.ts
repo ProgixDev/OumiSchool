@@ -38,7 +38,9 @@ export async function chatStreamHandler(
     // onChunk — send delta text to client
     (chunk) => {
       if (closed) return;
-      res.write(`data: ${JSON.stringify({ type: "chunk", content: chunk })}\n\n`);
+      res.write(
+        `data: ${JSON.stringify({ type: "chunk", content: chunk })}\n\n`,
+      );
     },
     // onDone — send completion signal
     (result) => {
@@ -121,6 +123,6 @@ export async function getConfig(req: Request, res: Response): Promise<void> {
 
   const config = service.getRoleConfig(role);
   // Don't expose system prompt to the client
-  const { systemPrompt, ...safeConfig } = config;
+  const { systemPrompt: _systemPrompt, ...safeConfig } = config;
   sendSuccess(res, safeConfig);
 }

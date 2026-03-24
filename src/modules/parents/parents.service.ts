@@ -56,18 +56,18 @@ function ensureOwnership(child: ChildRecord, parentId: string): void {
 async function checkMaxChildrenLimit(parentId: string): Promise<void> {
   const parent = await repo.findParentById(parentId);
   if (!parent?.subscription) return;
-  
+
   const { subscription } = parent;
   if (subscription.status !== SubscriptionStatus.ACTIVE) return;
   if (new Date(subscription.expiresAt) < new Date()) return;
-  
+
   const plan = subscription.plan;
   if (plan.maxChildren === null) return;
-  
+
   const childrenCount = parent.children.length;
   if (childrenCount >= plan.maxChildren) {
     throw new ValidationError(
-      `Vous avez atteint le nombre maximum d'enfants (${plan.maxChildren}) pour votre plan "${plan.name}". Veuillez升级 votre plan pour ajouter plus d'enfants.`
+      `Vous avez atteint le nombre maximum d'enfants (${plan.maxChildren}) pour votre plan "${plan.name}". Veuillez升级 votre plan pour ajouter plus d'enfants.`,
     );
   }
 }
@@ -146,7 +146,11 @@ export async function createChild(
 
   try {
     return await prisma.$transaction(async (tx) => {
-      const user = await hashAndCreateChildUser(data.email!, data.password!, tx);
+      const user = await hashAndCreateChildUser(
+        data.email!,
+        data.password!,
+        tx,
+      );
       return repo.createChildWithUser(childData, user.id, tx);
     });
   } catch (err) {
@@ -209,7 +213,11 @@ export async function updateChild(
 
     try {
       return await prisma.$transaction(async (tx) => {
-        const user = await hashAndCreateChildUser(data.email!, data.password!, tx);
+        const user = await hashAndCreateChildUser(
+          data.email!,
+          data.password!,
+          tx,
+        );
         await repo.updateChildById(childId, childProfileData, tx);
         return repo.linkUserToChild(childId, user.id, tx);
       });
@@ -336,6 +344,20 @@ export async function updateParentAvatar(
 ): Promise<ParentProfile> {
   await requireParent(userId);
   return repo.updateParentByUserId(userId, { avatarUrl });
+}
+
+export async function updateChildAvatar(
+  userId: string,
+  childId: string,
+  avatarUrl: string,
+) {
+  const parent = await requireParent(userId);
+  const child = await repo.findChildById(childId);
+  if (!child) {
+    throw new NotFoundError("Child not found");
+  }
+  ensureOwnership(child, parent.id);
+  return repo.updateChildById(childId, { avatarUrl });
 }
 
 export async function requestAccountDeletion(

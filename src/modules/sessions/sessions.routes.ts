@@ -3,10 +3,7 @@ import { asyncHandler } from "../../shared/utils/asyncHandler";
 import { authenticate } from "../../middleware/auth.middleware";
 import { validate } from "../../middleware/validation.middleware";
 import * as controller from "./sessions.controller";
-import {
-  RequestSessionSchema,
-  AddMeetingLinkSchema,
-} from "./sessions.types";
+import { RequestSessionSchema, AddMeetingLinkSchema } from "./sessions.types";
 
 const router = Router();
 router.use(authenticate);

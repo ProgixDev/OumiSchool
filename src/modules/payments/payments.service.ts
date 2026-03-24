@@ -120,7 +120,7 @@ export async function createSessionIntent(
   }
 
   const amountCents = Math.round(session.price * 100);
-  const customerId = await getOrCreateStripeCustomer(parent as any);
+  const customerId = await getOrCreateStripeCustomer(parent);
 
   const paymentIntent = await stripe.paymentIntents.create({
     amount: amountCents,
@@ -216,7 +216,7 @@ export async function createResourceIntent(
     }
   }
 
-  const customerId = await getOrCreateStripeCustomer(parent as any);
+  const customerId = await getOrCreateStripeCustomer(parent);
 
   const paymentIntent = await stripe.paymentIntents.create({
     amount: resource.price,
@@ -433,7 +433,7 @@ export async function createSubscriptionIntent(
   }
 
   const amountCents = preview.amountDueCents;
-  const customerId = await getOrCreateStripeCustomer(parent as any);
+  const customerId = await getOrCreateStripeCustomer(parent);
 
   const paymentIntent = await stripe.paymentIntents.create({
     amount: amountCents,
@@ -552,56 +552,53 @@ export async function handleStripeWebhook(
     await repo.createStripeEventLog(event.id, event.type);
   }
 
-  try {
-    if (event.type === "payment_intent.succeeded") {
-      const pi = event.data.object as {
-        id: string;
-        metadata: Record<string, string>;
-      };
-      const orderId = pi.metadata?.orderId;
-      const orderType = pi.metadata?.orderType;
-      if (orderId && orderType) {
-        await repo.handlePaymentSuccess(orderId, orderType);
-        void notifyParentFromOrder(orderId, NotificationType.PAYMENT_RECEIVED);
+  if (event.type === "payment_intent.succeeded") {
+    const pi = event.data.object as {
+      id: string;
+      metadata: Record<string, string>;
+    };
+    const orderId = pi.metadata?.orderId;
+    const orderType = pi.metadata?.orderType;
+    if (orderId && orderType) {
+      await repo.handlePaymentSuccess(orderId, orderType);
+      void notifyParentFromOrder(orderId, NotificationType.PAYMENT_RECEIVED);
 
-        // Notify tutor that session payment succeeded
-        if (orderType === OrderType.SESSION) {
-          const session = await prisma.session.findFirst({
-            where: { orderId },
-            include: { tutor: { include: { user: true } } },
-          });
-          if (session) {
-            void notificationService.createNotification(
-              session.tutor.user.id,
-              NotificationType.SESSION_SCHEDULED,
-              { sessionId: session.id },
-            );
-          }
-        }
-      }
-    } else if (event.type === "payment_intent.payment_failed") {
-      const pi = event.data.object as { metadata: Record<string, string> };
-      const orderId = pi.metadata?.orderId;
-      if (orderId) {
-        await repo.handlePaymentFailed(orderId);
-        void notifyParentFromOrder(orderId, NotificationType.PAYMENT_FAILED);
-      }
-    } else if (event.type === "charge.refunded") {
-      const charge = event.data.object as { payment_intent: string };
-      if (charge.payment_intent) {
-        const order = await repo.findOrderByPaymentIntentId(
-          charge.payment_intent as string,
-        );
-        if (order) {
-          await repo.handleRefund(order.id);
-          void notifyParentFromOrder(order.id, NotificationType.ORDER_REFUNDED);
+      // Notify tutor that session payment succeeded
+      if (orderType === OrderType.SESSION) {
+        const session = await prisma.session.findFirst({
+          where: { orderId },
+          include: { tutor: { include: { user: true } } },
+        });
+        if (session) {
+          void notificationService.createNotification(
+            session.tutor.user.id,
+            NotificationType.SESSION_SCHEDULED,
+            { sessionId: session.id },
+          );
         }
       }
     }
-
-    await repo.markStripeEventProcessed(event.id);
-  } catch (err) {
-    // Don't mark processed — will retry on next webhook delivery
-    throw err;
+  } else if (event.type === "payment_intent.payment_failed") {
+    const pi = event.data.object as { metadata: Record<string, string> };
+    const orderId = pi.metadata?.orderId;
+    if (orderId) {
+      await repo.handlePaymentFailed(orderId);
+      void notifyParentFromOrder(orderId, NotificationType.PAYMENT_FAILED);
+    }
+  } else if (event.type === "charge.refunded") {
+    const charge = event.data.object as { payment_intent: string };
+    if (charge.payment_intent) {
+      const order = await repo.findOrderByPaymentIntentId(
+        charge.payment_intent as string,
+      );
+      if (order) {
+        await repo.handleRefund(order.id);
+        void notifyParentFromOrder(order.id, NotificationType.ORDER_REFUNDED);
+      }
+    }
   }
+
+  // Only mark processed after successful handling — on error,
+  // the event stays unprocessed for retry on next webhook delivery
+  await repo.markStripeEventProcessed(event.id);
 }

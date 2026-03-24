@@ -87,7 +87,11 @@ Quand l'élève a besoin d'aide avec un exercice, demande-lui d'abord de montrer
 Tu encourages l'élève après chaque bonne réponse.`,
     quickPrompts: [
       { id: "fractions", text: "Explique les fractions", icon: "calculator" },
-      { id: "conjugation", text: "Aide avec la conjugaison", icon: "file-text" },
+      {
+        id: "conjugation",
+        text: "Aide avec la conjugaison",
+        icon: "file-text",
+      },
       { id: "science", text: "Question de sciences", icon: "flask" },
       { id: "homework", text: "Aide aux devoirs", icon: "book-open" },
     ],
@@ -117,10 +121,34 @@ Tu identifies les tendances (progression, stagnation, régression) et les expliq
 Tu suggères des activités spécifiques et des ressources disponibles sur la plateforme.
 Tu es empathique et comprends les inquiétudes des parents.`,
     quickPrompts: [
-      { id: "performance", text: "Voir les performances", icon: "chart-line", requiresContext: true, contextType: "child" },
-      { id: "weaknesses", text: "Identifier les difficultés", icon: "alert-circle", requiresContext: true, contextType: "child" },
-      { id: "recommendations", text: "Recommandations personnalisées", icon: "lightbulb", requiresContext: true, contextType: "child" },
-      { id: "progress", text: "Évolution mensuelle", icon: "trending-up", requiresContext: true, contextType: "child" },
+      {
+        id: "performance",
+        text: "Voir les performances",
+        icon: "chart-line",
+        requiresContext: true,
+        contextType: "child",
+      },
+      {
+        id: "weaknesses",
+        text: "Identifier les difficultés",
+        icon: "alert-circle",
+        requiresContext: true,
+        contextType: "child",
+      },
+      {
+        id: "recommendations",
+        text: "Recommandations personnalisées",
+        icon: "lightbulb",
+        requiresContext: true,
+        contextType: "child",
+      },
+      {
+        id: "progress",
+        text: "Évolution mensuelle",
+        icon: "trending-up",
+        requiresContext: true,
+        contextType: "child",
+      },
     ],
     capabilities: {
       canAccessChildData: true,
@@ -228,13 +256,15 @@ async function buildSystemPrompt(
     });
 
     if (child) {
-      const subjectScores: Record<string, { total: number; count: number }> = {};
+      const subjectScores: Record<string, { total: number; count: number }> =
+        {};
       let totalAttended = 0;
       let totalRecords = 0;
 
       for (const r of child.performanceRecords) {
         if (r.score !== null) {
-          if (!subjectScores[r.subjectId]) subjectScores[r.subjectId] = { total: 0, count: 0 };
+          if (!subjectScores[r.subjectId])
+            subjectScores[r.subjectId] = { total: 0, count: 0 };
           subjectScores[r.subjectId].total += r.score;
           subjectScores[r.subjectId].count += 1;
         }
@@ -243,22 +273,35 @@ async function buildSystemPrompt(
       }
 
       const subjectIds = Object.keys(subjectScores);
-      const subjects = subjectIds.length > 0
-        ? await prisma.subject.findMany({ where: { id: { in: subjectIds } } })
-        : [];
+      const subjects =
+        subjectIds.length > 0
+          ? await prisma.subject.findMany({ where: { id: { in: subjectIds } } })
+          : [];
       const subjectMap = new Map(subjects.map((s) => [s.id, s.name]));
 
       const subjectSummaries = subjectIds.map((id) => {
         const avg = subjectScores[id].total / subjectScores[id].count;
-        const level = avg >= 80 ? "Excellent" : avg >= 60 ? "Bon" : avg >= 40 ? "À améliorer" : "En difficulté";
+        const level =
+          avg >= 80
+            ? "Excellent"
+            : avg >= 60
+              ? "Bon"
+              : avg >= 40
+                ? "À améliorer"
+                : "En difficulté";
         return `- ${subjectMap.get(id) || id}: ${avg.toFixed(1)}/100 (${level}, ${subjectScores[id].count} activités)`;
       });
 
-      const attendanceRate = totalRecords > 0 ? Math.round((totalAttended / totalRecords) * 100) : 0;
+      const attendanceRate =
+        totalRecords > 0 ? Math.round((totalAttended / totalRecords) * 100) : 0;
 
       // Identify strengths and weaknesses
       const sorted = subjectIds
-        .map((id) => ({ id, name: subjectMap.get(id) || id, avg: subjectScores[id].total / subjectScores[id].count }))
+        .map((id) => ({
+          id,
+          name: subjectMap.get(id) || id,
+          avg: subjectScores[id].total / subjectScores[id].count,
+        }))
         .sort((a, b) => b.avg - a.avg);
       const strengths = sorted.filter((s) => s.avg >= 70).map((s) => s.name);
       const weaknesses = sorted.filter((s) => s.avg < 50).map((s) => s.name);
@@ -344,7 +387,12 @@ export async function listSessions(userId: string, page = 1, limit = 20) {
       createdAt: s.createdAt,
       updatedAt: s.updatedAt,
     })),
-    meta: { page: safePage, limit: safeLimit, total, hasMore: skip + safeLimit < total },
+    meta: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      hasMore: skip + safeLimit < total,
+    },
   };
 }
 
@@ -382,7 +430,9 @@ async function generateTitle(firstMessage: string): Promise<string> {
         { role: "user", content: firstMessage.slice(0, 200) },
       ],
     });
-    return res.choices[0]?.message?.content?.trim() || firstMessage.slice(0, 50);
+    return (
+      res.choices[0]?.message?.content?.trim() || firstMessage.slice(0, 50)
+    );
   } catch {
     // Fallback: use first 50 chars of message
     return firstMessage.slice(0, 50);
@@ -401,7 +451,8 @@ async function getOrCreateSession(
       where: { id: input.sessionId, userId, status: "active" },
       select: { id: true },
     });
-    if (!session) throw new ForbiddenError("Session not found or access denied");
+    if (!session)
+      throw new ForbiddenError("Session not found or access denied");
     return { sessionId: session.id, isNew: false };
   }
 
@@ -451,7 +502,10 @@ export async function chat(userId: string, input: AIChatInput) {
   });
 
   // Build system prompt with real DB data
-  const systemPrompt = await buildSystemPrompt(input.role, input.context?.childId);
+  const systemPrompt = await buildSystemPrompt(
+    input.role,
+    input.context?.childId,
+  );
   const messages = await buildMessages(sessionId, systemPrompt);
 
   // Call OpenAI with error handling
@@ -484,7 +538,10 @@ export async function chat(userId: string, input: AIChatInput) {
   if (isNew) {
     generateTitle(input.message)
       .then((title) =>
-        prisma.chatSession.update({ where: { id: sessionId }, data: { title } }),
+        prisma.chatSession.update({
+          where: { id: sessionId },
+          data: { title },
+        }),
       )
       .catch(() => {}); // non-critical, swallow errors
   }
@@ -504,11 +561,15 @@ export async function chatStream(
   userId: string,
   input: AIChatInput,
   onChunk: (chunk: string) => void,
-  onDone: (result: { sessionId: string; fullMessage: string; tokens: number | null }) => void,
+  onDone: (result: {
+    sessionId: string;
+    fullMessage: string;
+    tokens: number | null;
+  }) => void,
   onError: (error: Error) => void,
 ) {
   let sessionId: string;
-  let isNew = false;
+  let isNew!: boolean;
   let ended = false;
 
   const safeEnd = (fn: () => void) => {
@@ -528,7 +589,10 @@ export async function chatStream(
     });
 
     // Build system prompt with real DB data
-    const systemPrompt = await buildSystemPrompt(input.role, input.context?.childId);
+    const systemPrompt = await buildSystemPrompt(
+      input.role,
+      input.context?.childId,
+    );
     const messages = await buildMessages(sessionId, systemPrompt);
 
     // Stream from OpenAI
@@ -569,7 +633,10 @@ export async function chatStream(
     if (isNew) {
       generateTitle(input.message)
         .then((title) =>
-          prisma.chatSession.update({ where: { id: sessionId }, data: { title } }),
+          prisma.chatSession.update({
+            where: { id: sessionId },
+            data: { title },
+          }),
         )
         .catch(() => {});
     }

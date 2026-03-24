@@ -272,6 +272,14 @@ export async function updateTutorProfile(
   });
 }
 
+export async function updateTutorAvatar(
+  userId: string,
+  avatarUrl: string,
+): Promise<TutorPublicProfile> {
+  await requireTutorByUserId(userId);
+  return repo.updateTutorByUserId(userId, { avatarUrl });
+}
+
 export async function addAvailabilitySlot(
   userId: string,
   data: AvailabilitySlotInput,
@@ -365,10 +373,7 @@ export async function getMyAvailabilityMonthly(
   };
 }
 
-export async function toggleAvailabilitySlot(
-  userId: string,
-  slotId: string,
-) {
+export async function toggleAvailabilitySlot(userId: string, slotId: string) {
   const tutor = await requireTutorByUserId(userId);
   const slot = await repo.findTutorAvailabilityById(slotId);
   if (!slot || slot.tutorId !== tutor.id) {
@@ -409,6 +414,8 @@ export async function listTutorSessions(userId: string) {
 }
 
 export async function getTutorEarnings(userId: string): Promise<{
+  total: number;
+  thisMonth: number;
   totalGross: number;
   totalCommission: number;
   totalNet: number;
@@ -421,7 +428,20 @@ export async function getTutorEarnings(userId: string): Promise<{
     _count: { _all: true },
   });
 
+  // Calculate this month's earnings
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthAggregate = await prisma.revenue.aggregate({
+    where: {
+      tutorId: tutor.id,
+      createdAt: { gte: monthStart },
+    },
+    _sum: { net: true },
+  });
+
   return {
+    total: aggregate._sum.net ?? 0,
+    thisMonth: monthAggregate._sum.net ?? 0,
     totalGross: aggregate._sum.gross ?? 0,
     totalCommission: aggregate._sum.commission ?? 0,
     totalNet: aggregate._sum.net ?? 0,

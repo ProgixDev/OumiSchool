@@ -1,5 +1,4 @@
 import { prisma } from "../../shared/db/prisma";
-import { Prisma } from "@prisma/client";
 import { TutorApprovalStatus } from "../../shared/constants/enums";
 
 export function countUsers() {
@@ -314,7 +313,7 @@ export async function findTutorByIdForAdmin(id: string) {
   startOfMonth.setUTCDate(1);
   startOfMonth.setUTCHours(0, 0, 0, 0);
 
-  const [tutor, classesThisMonth, revenue, resources] = await Promise.all([
+  const [tutor, classesThisMonth, revenue] = await Promise.all([
     prisma.tutor.findUnique({
       where: { id },
       include: {

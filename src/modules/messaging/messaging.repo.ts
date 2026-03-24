@@ -8,9 +8,11 @@ const conversationInclude = {
     include: {
       user: {
         include: {
-          parent: { select: { firstName: true, lastName: true } },
+          parent: {
+            select: { firstName: true, lastName: true, avatarUrl: true },
+          },
           tutor: { select: { firstName: true, lastName: true } },
-          child: { select: { name: true } },
+          child: { select: { name: true, avatarUrl: true } },
         },
       },
     },

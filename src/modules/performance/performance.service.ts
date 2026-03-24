@@ -122,7 +122,7 @@ export async function getChildPerformance(
   }
 
   let learningStreakDays = 0;
-  let cursor = new Date();
+  const cursor = new Date();
   cursor.setUTCHours(0, 0, 0, 0);
   while (activityDays.has(cursor.toISOString().slice(0, 10))) {
     learningStreakDays += 1;

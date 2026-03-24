@@ -42,6 +42,11 @@ router.post(
   asyncHandler(controller.createChild),
 );
 router.get("/children/:id", asyncHandler(controller.getChild));
+router.post(
+  "/children/:id/avatar",
+  uploadMiddleware.single("avatar"),
+  asyncHandler(controller.uploadChildAvatar),
+);
 router.put(
   "/children/:id",
   validate(UpdateChildSchema),
@@ -77,6 +82,9 @@ router.get("/children/:id/progress", asyncHandler(controller.getChildProgress));
 
 router.get("/favorites", asyncHandler(controller.listFavoriteTutors));
 router.post("/favorites/:tutorId", asyncHandler(controller.addFavoriteTutor));
-router.delete("/favorites/:tutorId", asyncHandler(controller.removeFavoriteTutor));
+router.delete(
+  "/favorites/:tutorId",
+  asyncHandler(controller.removeFavoriteTutor),
+);
 
 export default router;

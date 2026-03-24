@@ -8,5 +8,6 @@ router.use(authenticate);
 router.get("/", asyncHandler(controller.listNotifications));
 router.post("/:id/read", asyncHandler(controller.markRead));
 router.post("/read-all", asyncHandler(controller.markAllRead));
+router.post("/:id/dismiss", asyncHandler(controller.dismissNotification));
 
 export default router;

@@ -69,3 +69,17 @@ export async function markAsRead(
 export async function markAllAsRead(userId: string): Promise<void> {
   await repo.markAllAsReadForUser(userId);
 }
+
+export async function dismissNotification(
+  userId: string,
+  id: string,
+): Promise<NotificationRecord> {
+  const notification = await repo.findById(id);
+  if (!notification) {
+    throw new NotFoundError("Notification not found");
+  }
+  if (notification.userId !== userId) {
+    throw new ForbiddenError("You can only dismiss your own notifications");
+  }
+  return repo.dismissNotification(id);
+}

@@ -107,6 +107,7 @@ model Child {
   name             String
   dateOfBirth      DateTime
   grade            String
+  avatarUrl        String?
   // Denormalized performance aggregates — updated on every PerformanceRecord write
   avgScore         Float     @default(0)
   attendanceRate   Int       @default(0) // percentage 0-100
@@ -144,6 +145,7 @@ model Tutor {
   subjects       String[]
   languages      String[]
   location       String?
+  avatarUrl      String?
   experience     String?
   qualifications String[]
   createdAt      DateTime @default(now())
@@ -531,8 +533,9 @@ model Notification {
   user      User     @relation(fields: [userId], references: [id])
   type      String // NotificationType: SESSION_ACCEPTED | SESSION_CANCELLED | SESSION_COMPLETED | PAYMENT_RECEIVED | SUBSCRIPTION_EXPIRING | NEW_MESSAGE
   payload   Json
-  read      Boolean  @default(false)
-  createdAt DateTime @default(now())
+  read        Boolean   @default(false)
+  dismissedAt DateTime?
+  createdAt   DateTime  @default(now())
 
   @@index([userId])
   @@index([read])

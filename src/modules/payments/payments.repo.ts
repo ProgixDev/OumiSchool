@@ -215,10 +215,43 @@ export const paymentsRepo = {
           where: { orderId },
           data: { status: "SCHEDULED" },
         });
+
+        // Create revenue records for each session in the order
+        const paidSessions = await tx.session.findMany({
+          where: { orderId },
+          select: { id: true, tutorId: true, price: true },
+        });
+
+        const setting =
+          (await tx.platformSetting.findFirst()) ??
+          (await tx.platformSetting.create({
+            data: { commissionPct: 0.2 },
+          }));
+
+        for (const session of paidSessions) {
+          const existing = await tx.revenue.findUnique({
+            where: { sessionId: session.id },
+          });
+          if (!existing) {
+            const commission = Number(
+              (session.price * setting.commissionPct).toFixed(2),
+            );
+            const net = Number((session.price - commission).toFixed(2));
+            await tx.revenue.create({
+              data: {
+                tutorId: session.tutorId,
+                sessionId: session.id,
+                gross: session.price,
+                commission,
+                net,
+              },
+            });
+          }
+        }
       }
 
       if (orderType === OrderType.RESOURCE) {
-        const resourceId = (order.metadata as any)?.resourceId as
+        const resourceId = (order.metadata as Record<string, unknown>)?.resourceId as
           | string
           | undefined;
         if (resourceId) {
@@ -257,9 +290,7 @@ export const paymentsRepo = {
               const commission = Number(
                 (priceInDollars * setting.commissionPct).toFixed(2),
               );
-              const net = Number(
-                (priceInDollars - commission).toFixed(2),
-              );
+              const net = Number((priceInDollars - commission).toFixed(2));
 
               await tx.revenue.create({
                 data: {
@@ -276,11 +307,11 @@ export const paymentsRepo = {
       }
 
       if (orderType === OrderType.SUBSCRIPTION) {
-        const planId = (order.metadata as any)?.planId as string | undefined;
+        const planId = (order.metadata as Record<string, unknown>)?.planId as string | undefined;
         if (planId) {
           const plan = await tx.plan.findUnique({ where: { id: planId } });
           if (plan) {
-            const metaExpiresAt = (order.metadata as any)?.newExpiresAt as
+            const metaExpiresAt = (order.metadata as Record<string, unknown>)?.newExpiresAt as
               | string
               | undefined;
             const expiresAt = metaExpiresAt
@@ -328,7 +359,7 @@ export const paymentsRepo = {
       // Revoke resource entitlement if any
       const order = await tx.order.findUnique({ where: { id: orderId } });
       if (order?.type === OrderType.RESOURCE) {
-        const resourceId = (order.metadata as any)?.resourceId as
+        const resourceId = (order.metadata as Record<string, unknown>)?.resourceId as
           | string
           | undefined;
         if (resourceId) {

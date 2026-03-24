@@ -56,6 +56,15 @@ export async function updateMe(req: Request, res: Response): Promise<void> {
   const data = await service.updateTutorProfile(req.user!.userId, req.body);
   sendSuccess(res, data);
 }
+export async function uploadAvatar(req: Request, res: Response): Promise<void> {
+  if (!req.file) {
+    sendSuccess(res, { message: "No avatar uploaded" });
+    return;
+  }
+  const avatarUrl = `/uploads/${req.file.filename}`;
+  const data = await service.updateTutorAvatar(req.user!.userId, avatarUrl);
+  sendSuccess(res, data);
+}
 export async function addAvailability(
   req: Request,
   res: Response,

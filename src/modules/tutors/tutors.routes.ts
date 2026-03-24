@@ -5,6 +5,7 @@ import { requireRole } from "../../middleware/role.middleware";
 import { validate } from "../../middleware/validation.middleware";
 import { UserRole } from "../../shared/constants/enums";
 import * as controller from "./tutors.controller";
+import { uploadMiddleware } from "../../shared/utils/upload";
 import * as lessonsController from "../lessons/lessons.controller";
 import {
   AvailabilitySlotSchema,
@@ -42,11 +43,7 @@ router.get(
 router.get("/:id([0-9a-fA-F-]{36})", asyncHandler(controller.getTutor));
 
 router.use(authenticate);
-router.get(
-  "/me",
-  requireRole(UserRole.TUTOR),
-  asyncHandler(controller.getMe),
-);
+router.get("/me", requireRole(UserRole.TUTOR), asyncHandler(controller.getMe));
 router.get(
   "/me/resources",
   requireRole(UserRole.TUTOR),
@@ -72,6 +69,12 @@ router.put(
   requireRole(UserRole.TUTOR),
   validate(UpdateTutorProfileSchema),
   asyncHandler(controller.updateMe),
+);
+router.post(
+  "/me/avatar",
+  requireRole(UserRole.TUTOR),
+  uploadMiddleware.single("avatar"),
+  asyncHandler(controller.uploadAvatar),
 );
 router.post(
   "/me/availability",

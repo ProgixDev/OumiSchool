@@ -20,9 +20,17 @@ export function createNotification(
 
 export function findByUserId(userId: string, db: DbClient = prisma) {
   return db.notification.findMany({
-    where: { userId },
+    where: { userId, dismissedAt: null },
     include: notificationInclude,
     orderBy: { createdAt: "desc" },
+  });
+}
+
+export function dismissNotification(id: string, db: DbClient = prisma) {
+  return db.notification.update({
+    where: { id },
+    data: { dismissedAt: new Date() },
+    include: notificationInclude,
   });
 }
 

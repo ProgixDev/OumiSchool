@@ -200,8 +200,11 @@ export async function getChildProgress(
     },
   });
 
-  const progress = totalLessons > 0 ? Math.round((lessonsCompleted / totalLessons) * 100) : 0;
-  const improvementPercentage = Math.round(child.avgScore > 0 ? (child.avgScore - 50) / 50 * 100 : 0);
+  const progress =
+    totalLessons > 0 ? Math.round((lessonsCompleted / totalLessons) * 100) : 0;
+  const improvementPercentage = Math.round(
+    child.avgScore > 0 ? ((child.avgScore - 50) / 50) * 100 : 0,
+  );
 
   return {
     progress,

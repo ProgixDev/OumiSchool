@@ -47,6 +47,7 @@ export interface ConversationParticipantDTO {
   email: string;
   role: string;
   name: string | null;
+  avatarUrl: string | null;
 }
 
 export interface ConversationDTO {

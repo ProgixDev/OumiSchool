@@ -22,7 +22,10 @@ export async function generateViewToken(
   sendSuccess(res, result);
 }
 
-export async function serveResource(req: Request, res: Response): Promise<void> {
+export async function serveResource(
+  req: Request,
+  res: Response,
+): Promise<void> {
   const token = req.query.token as string | undefined;
   if (!token) {
     res.status(403).json({
@@ -32,7 +35,10 @@ export async function serveResource(req: Request, res: Response): Promise<void> 
     return;
   }
 
-  const { filePath, resourceType } = await service.serveResource(req.params.id, token);
+  const { filePath, resourceType } = await service.serveResource(
+    req.params.id,
+    token,
+  );
 
   if (filePath.startsWith("http://") || filePath.startsWith("https://")) {
     res.redirect(filePath);

@@ -68,9 +68,13 @@ function toParticipantDTO(
   participant: ConversationRecord["participants"][number],
 ): ConversationParticipantDTO {
   const u = participant.user as typeof participant.user & {
-    parent: { firstName: string; lastName: string } | null;
+    parent: {
+      firstName: string;
+      lastName: string;
+      avatarUrl: string | null;
+    } | null;
     tutor: { firstName: string | null; lastName: string | null } | null;
-    child: { name: string } | null;
+    child: { name: string; avatarUrl: string | null } | null;
   };
   return {
     id: u.id,
@@ -83,6 +87,7 @@ function toParticipantDTO(
       tutor: u.tutor ?? null,
       child: u.child ?? null,
     }),
+    avatarUrl: u.parent?.avatarUrl ?? u.child?.avatarUrl ?? null,
   };
 }
 

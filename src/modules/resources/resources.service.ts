@@ -21,7 +21,7 @@ import {
 function stripFileUrl<T extends { fileUrl?: string }>(
   record: T,
 ): Omit<T, "fileUrl"> {
-  const { fileUrl: _omit, ...rest } = record as T & { fileUrl?: string };
+  const { fileUrl: _, ...rest } = record as T & { fileUrl?: string };
   return rest;
 }
 
@@ -143,10 +143,9 @@ export async function listResources(
     | { type: "library"; entries: LibraryEntry[] }
     | { type: "orders"; entries: OrderEntry[] };
 
-  let activityMap = new Map<string, ActivityPayload>();
+  const activityMap = new Map<string, ActivityPayload>();
 
   if (isOwner && records.length > 0) {
-    const resourceIds = records.map((r) => r.id);
     const paidIds = records.filter((r) => r.isPaid).map((r) => r.id);
     const freeIds = records.filter((r) => !r.isPaid).map((r) => r.id);
 
@@ -491,6 +490,16 @@ export async function getSecureDownloadPath(
     throw new NotFoundError("Resource not found");
   }
 
+  // Resource owners (tutors) can always access their own resources
+  if (resource.uploaderId === userId) {
+    await repo.incrementDownloadCount(resourceId);
+    if (resource.fileUrl.startsWith("/uploads/")) {
+      const filename = path.basename(resource.fileUrl);
+      return path.resolve(process.cwd(), "uploads", filename);
+    }
+    return resource.fileUrl;
+  }
+
   const resolved = await resolveParentForUser(userId);
   if (!resolved) {
     throw new ForbiddenError("Accès refusé");
@@ -556,6 +565,13 @@ export async function getResourceWithEntitlement(
   const resource = await getResource(resourceId);
 
   let hasEntitlement = false;
+
+  // Resource owners (tutors) always have access to their own resources
+  const fullResource = await repo.findById(resourceId);
+  if (userId && fullResource?.uploaderId === userId) {
+    return { ...resource, hasEntitlement: true };
+  }
+
   if (userId && resource.isPaid) {
     const resolved = await resolveParentForUser(userId);
     if (resolved) {
@@ -831,7 +847,10 @@ export async function serveResource(
   const resourceType = resource.type;
   if (resource.fileUrl.startsWith("/uploads/")) {
     const filename = path.basename(resource.fileUrl);
-    return { filePath: path.resolve(process.cwd(), "uploads", filename), resourceType };
+    return {
+      filePath: path.resolve(process.cwd(), "uploads", filename),
+      resourceType,
+    };
   }
 
   return { filePath: resource.fileUrl, resourceType };

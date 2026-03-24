@@ -118,6 +118,22 @@ export async function removeLessonFromChild(
   );
   sendNoContent(res);
 }
+export async function uploadChildAvatar(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  if (!req.file) {
+    sendSuccess(res, { message: "No avatar uploaded" });
+    return;
+  }
+  const avatarUrl = `/uploads/${req.file.filename}`;
+  const data = await service.updateChildAvatar(
+    req.user!.userId,
+    req.params.id,
+    avatarUrl,
+  );
+  sendSuccess(res, data);
+}
 export async function deleteChild(req: Request, res: Response): Promise<void> {
   await service.deleteChild(req.user!.userId, req.params.id);
   sendNoContent(res);
