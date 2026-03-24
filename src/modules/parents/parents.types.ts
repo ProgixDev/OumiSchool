@@ -1,16 +1,24 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
-export const CreateChildSchema = z.object({
-  name: z.string().min(1),
-  dateOfBirth: z.string().datetime(),
-  grade: z.string().min(1),
-});
+export const CreateChildSchema = z
+  .object({
+    name: z.string().min(1),
+    dateOfBirth: z.string().datetime(),
+    grade: z.string().min(1),
+    email: z.string().email().optional(),
+    password: z.string().min(8).optional(),
+  })
+  .refine((data) => (data.email == null) === (data.password == null), {
+    message: "Both email and password are required to create a child account",
+  });
 
 export const UpdateChildSchema = z.object({
   name: z.string().min(1).optional(),
   dateOfBirth: z.string().datetime().optional(),
   grade: z.string().min(1).optional(),
+  email: z.string().email().optional(),
+  password: z.string().min(8).optional(),
 });
 
 export const UpdateParentProfileSchema = z.object({
@@ -70,5 +78,6 @@ export type ChildRecord = Prisma.ChildGetPayload<{
   include: {
     sessions: true;
     parent: true;
+    user: true;
   };
 }>;

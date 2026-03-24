@@ -1,11 +1,15 @@
+import bcrypt from "bcryptjs";
 import {
   NotFoundError,
   ForbiddenError,
   DomainError,
   ValidationError,
+  ConflictError,
 } from "../../shared/errors/AppError";
-import { SubscriptionStatus } from "../../shared/constants/enums";
+import { SubscriptionStatus, UserRole } from "../../shared/constants/enums";
 import { Prisma } from "@prisma/client";
+import { prisma } from "../../shared/db/prisma";
+import { createUser } from "../auth/auth.repo";
 import {
   AssignChildLessonInput,
   ChildRecord,
@@ -68,6 +72,26 @@ async function checkMaxChildrenLimit(parentId: string): Promise<void> {
   }
 }
 
+async function hashAndCreateChildUser(
+  email: string,
+  password: string,
+  tx: Prisma.TransactionClient,
+) {
+  const passwordHash = await bcrypt.hash(
+    password,
+    Number(process.env.BCRYPT_ROUNDS ?? 12),
+  );
+  return createUser(
+    {
+      email: email.toLowerCase(),
+      passwordHash,
+      role: UserRole.CHILD,
+      emailVerified: true,
+    },
+    tx,
+  );
+}
+
 export async function getParentProfile(userId: string): Promise<ParentProfile> {
   return requireParent(userId);
 }
@@ -103,10 +127,10 @@ export async function createChild(
   data: CreateChildInput,
 ): Promise<ChildRecord> {
   const parent = await requireParent(userId);
-  
+
   await checkMaxChildrenLimit(parent.id);
 
-  return repo.createChild({
+  const childData = {
     parentId: parent.id,
     name: data.name,
     dateOfBirth: new Date(data.dateOfBirth),
@@ -114,7 +138,26 @@ export async function createChild(
     avgScore: 0,
     attendanceRate: 0,
     enrolledSubjects: [],
-  });
+  };
+
+  if (!data.email || !data.password) {
+    return repo.createChild(childData);
+  }
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const user = await hashAndCreateChildUser(data.email!, data.password!, tx);
+      return repo.createChildWithUser(childData, user.id, tx);
+    });
+  } catch (err) {
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      err.code === "P2002"
+    ) {
+      throw new ConflictError("Email is already registered");
+    }
+    throw err;
+  }
 }
 
 export async function getChildById(
@@ -144,11 +187,70 @@ export async function updateChild(
 
   ensureOwnership(child, parent.id);
 
-  return repo.updateChildById(childId, {
+  const wantsCredentialChange = data.email || data.password;
+
+  const childProfileData = {
     name: data.name,
     dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : undefined,
     grade: data.grade,
-  });
+  };
+
+  if (!wantsCredentialChange) {
+    return repo.updateChildById(childId, childProfileData);
+  }
+
+  // Creating new credentials — both email and password required
+  if (!child.userId) {
+    if (!data.email || !data.password) {
+      throw new ValidationError(
+        "Both email and password are required to create a child account",
+      );
+    }
+
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const user = await hashAndCreateChildUser(data.email!, data.password!, tx);
+        await repo.updateChildById(childId, childProfileData, tx);
+        return repo.linkUserToChild(childId, user.id, tx);
+      });
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === "P2002"
+      ) {
+        throw new ConflictError("Email is already registered");
+      }
+      throw err;
+    }
+  }
+
+  // Editing existing credentials
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const credentialUpdate: { email?: string; passwordHash?: string } = {};
+
+      if (data.email) {
+        credentialUpdate.email = data.email.toLowerCase();
+      }
+      if (data.password) {
+        credentialUpdate.passwordHash = await bcrypt.hash(
+          data.password,
+          Number(process.env.BCRYPT_ROUNDS ?? 12),
+        );
+      }
+
+      await repo.updateUserCredentials(child.userId!, credentialUpdate, tx);
+      return repo.updateChildById(childId, childProfileData, tx);
+    });
+  } catch (err) {
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      err.code === "P2002"
+    ) {
+      throw new ConflictError("Email is already registered");
+    }
+    throw err;
+  }
 }
 
 export async function setChildEnrolledSubjects(

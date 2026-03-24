@@ -6,12 +6,10 @@ import {
   ValidationError,
 } from "../../shared/errors/AppError";
 import {
-  AccountStatus,
   NotificationType,
   OrderStatus,
   OrderType,
   SubscriptionStatus,
-  TutorApprovalStatus,
   UserRole,
 } from "../../shared/constants/enums";
 
@@ -35,13 +33,11 @@ import { stripe } from "../../shared/utils/stripe";
 import { paymentsRepo as repo } from "./payments.repo";
 import * as notificationService from "../notifications/notifications.service";
 import * as repo2 from "../sessions/sessions.repo";
-import * as resourcesRepo from "../resources/resources.repo";
 import {
   CreateResourceIntentInput,
   CreateSessionIntentInput,
   CreateSubscriptionIntentInput,
 } from "./payments.types";
-import { assertWithinAvailabilityForTimezone } from "../../shared/utils/timezone";
 
 async function getOrCreateStripeCustomer(
   parent: NonNullable<Awaited<ReturnType<typeof repo.getParentByUserId>>>,
@@ -83,77 +79,47 @@ export async function createSessionIntent(
   data: CreateSessionIntentInput,
 ) {
   if (user.role !== UserRole.PARENT) {
-    throw new ForbiddenError("Only parents can request sessions");
-  }
-
-  const startTime = new Date(data.startTime);
-  const endTime = new Date(data.endTime);
-  if (startTime >= endTime) {
-    throw new ValidationError("startTime must be before endTime");
+    throw new ForbiddenError("Only parents can pay for sessions");
   }
 
   const parent = await repo.getParentByUserId(user.userId);
   if (!parent) throw new NotFoundError("Parent profile not found");
 
-  if ((parent as any).user?.status !== AccountStatus.ACTIVE) {
-    throw new ForbiddenError("Parent account is inactive");
+  // Load the existing session (must be ACCEPTED by tutor)
+  const session = await prisma.session.findUnique({
+    where: { id: data.sessionId },
+    include: {
+      parent: true,
+      tutor: { include: { user: true, availability: true } },
+    },
+  });
+  if (!session) throw new NotFoundError("Session not found");
+  if (session.parentId !== parent.id) {
+    throw new ForbiddenError("Session does not belong to this parent");
   }
-
-  // Validate primary child belongs to parent
-  const primaryChildId = data.childId ?? data.childrenIds?.[0];
-  if (!primaryChildId) {
-    throw new ValidationError("childId or childrenIds is required");
-  }
-  const primaryChild = await repo.getChildByIdAndParent(
-    primaryChildId,
-    parent.id,
-  );
-  if (!primaryChild) {
-    throw new ForbiddenError("Child does not belong to parent");
-  }
-
-  const allChildIds = Array.from(
-    new Set([primaryChildId, ...(data.childrenIds ?? [])]),
-  );
-  if (data.type === "group" && allChildIds.length < 2) {
+  if (session.status !== "ACCEPTED") {
     throw new ValidationError(
-      "Group sessions require at least two children in childrenIds",
+      "Session must be accepted by tutor before payment",
     );
   }
 
-  const tutor = await repo.getTutorById(data.tutorId);
-  if (!tutor) throw new NotFoundError("Tutor not found");
-  if (
-    tutor.approvalStatus !== TutorApprovalStatus.APPROVED ||
-    (tutor as any).user?.status !== AccountStatus.ACTIVE
-  ) {
-    throw new ForbiddenError("Tutor is not available for booking");
+  // Reject if session start time has already passed
+  if (new Date(session.startTime) <= new Date()) {
+    throw new ValidationError("Session start time has already passed");
   }
 
-  const bookingTimeZone = data.timezone || (parent as any).timezone || "UTC";
-  assertWithinAvailabilityForTimezone(
-    (tutor as any).availability ?? [],
-    startTime,
-    endTime,
-    bookingTimeZone,
-  );
-
-  // Check overlap
+  // Re-check overlap (another session may have been booked since the request)
   const overlaps = await repo2.findOverlappingSessions(
-    tutor.id,
-    startTime,
-    endTime,
+    session.tutorId,
+    session.startTime,
+    session.endTime,
+    session.id,
   );
   if (overlaps.length > 0) {
     throw new ConflictError("Session overlaps an existing booking");
   }
 
-  const hours = (endTime.getTime() - startTime.getTime()) / 3_600_000;
-  const price = Number((hours * tutor.hourlyRate).toFixed(2));
-  if (price <= 0)
-    throw new ValidationError("Calculated session price must be positive");
-
-  const amountCents = Math.round(price * 100);
+  const amountCents = Math.round(session.price * 100);
   const customerId = await getOrCreateStripeCustomer(parent as any);
 
   const paymentIntent = await stripe.paymentIntents.create({
@@ -162,30 +128,36 @@ export async function createSessionIntent(
     customer: customerId,
     automatic_payment_methods: { enabled: true },
     metadata: {
-      orderId: "", // filled after order creation
+      orderId: "",
       orderType: OrderType.SESSION,
     },
   });
 
-  const { order, session } = await repo.createOrderAndSession({
-    parentId: parent.id,
-    tutorId: tutor.id,
-    childId: primaryChildId,
-    childrenIds: allChildIds,
-    startTime,
-    endTime,
-    subjectId: data.subjectId,
-    seriesId: data.seriesId,
-    lessonId: data.lessonId,
-    mode: data.mode,
-    type: data.type,
-    recurring: data.recurring,
-    price,
-    stripePaymentIntentId: paymentIntent.id,
-    description: `Session with tutor on ${startTime.toISOString()}`,
+  // Create order and link to session, move session to PENDING_PAYMENT
+  const order = await prisma.$transaction(async (tx) => {
+    const ord = await tx.order.create({
+      data: {
+        parentId: parent.id,
+        type: OrderType.SESSION,
+        status: OrderStatus.PENDING,
+        stripePaymentIntentId: paymentIntent.id,
+        amount: amountCents,
+        items: {
+          create: {
+            description: `Session on ${session.startTime.toISOString()}`,
+            unitAmount: amountCents,
+            quantity: 1,
+          },
+        },
+      },
+    });
+    await tx.session.update({
+      where: { id: session.id },
+      data: { status: "PENDING_PAYMENT", orderId: ord.id },
+    });
+    return ord;
   });
 
-  // Update metadata on PaymentIntent with the orderId
   await stripe.paymentIntents.update(paymentIntent.id, {
     metadata: { orderId: order.id, orderType: OrderType.SESSION },
   });
@@ -591,6 +563,21 @@ export async function handleStripeWebhook(
       if (orderId && orderType) {
         await repo.handlePaymentSuccess(orderId, orderType);
         void notifyParentFromOrder(orderId, NotificationType.PAYMENT_RECEIVED);
+
+        // Notify tutor that session payment succeeded
+        if (orderType === OrderType.SESSION) {
+          const session = await prisma.session.findFirst({
+            where: { orderId },
+            include: { tutor: { include: { user: true } } },
+          });
+          if (session) {
+            void notificationService.createNotification(
+              session.tutor.user.id,
+              NotificationType.SESSION_SCHEDULED,
+              { sessionId: session.id },
+            );
+          }
+        }
       }
     } else if (event.type === "payment_intent.payment_failed") {
       const pi = event.data.object as { metadata: Record<string, string> };

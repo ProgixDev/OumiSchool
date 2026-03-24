@@ -52,3 +52,14 @@ export async function completeSession(
   const data = await service.completeSession(req.user!, req.params.id);
   sendSuccess(res, data);
 }
+export async function addMeetingLink(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const data = await service.addMeetingLink(
+    req.user!,
+    req.params.id,
+    req.body.meetingLink,
+  );
+  sendSuccess(res, data);
+}

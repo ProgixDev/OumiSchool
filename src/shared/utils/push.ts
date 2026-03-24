@@ -26,8 +26,23 @@ export function getPushContent(
       };
     case "SESSION_ACCEPTED":
       return {
-        title: "Séance confirmée ✓",
+        title: "Séance acceptée",
         body: "Votre demande de séance a été acceptée par le tuteur",
+      };
+    case "SESSION_PAYMENT_REQUIRED":
+      return {
+        title: "Séance approuvée — Paiement requis",
+        body: "Le tuteur a accepté votre demande. Veuillez procéder au paiement pour confirmer la séance.",
+      };
+    case "SESSION_SCHEDULED":
+      return {
+        title: "Séance confirmée",
+        body: "Le paiement a été reçu. La séance est maintenant programmée.",
+      };
+    case "SESSION_MEETING_LINK_ADDED":
+      return {
+        title: "Lien de réunion disponible",
+        body: "Le tuteur a ajouté un lien de réunion pour votre séance en ligne.",
       };
     case "SESSION_REJECTED":
       return {

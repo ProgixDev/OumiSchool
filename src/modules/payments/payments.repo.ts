@@ -213,7 +213,7 @@ export const paymentsRepo = {
       if (orderType === OrderType.SESSION) {
         await tx.session.updateMany({
           where: { orderId },
-          data: { status: "REQUESTED" },
+          data: { status: "SCHEDULED" },
         });
       }
 

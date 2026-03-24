@@ -15,6 +15,7 @@ const parentInclude = {
 const childInclude = {
   parent: true,
   sessions: true,
+  user: true,
 } satisfies Prisma.ChildInclude;
 
 export function findParentByUserId(userId: string, db: DbClient = prisma) {
@@ -239,5 +240,39 @@ export async function removeFavoriteTutor(
 ) {
   return db.favoriteTutor.delete({
     where: { parentId_tutorId: { parentId, tutorId } },
+  });
+}
+
+export function createChildWithUser(
+  childData: Omit<Prisma.ChildUncheckedCreateInput, "userId">,
+  userId: string,
+  db: DbClient = prisma,
+) {
+  return db.child.create({
+    data: { ...childData, userId },
+    include: childInclude,
+  });
+}
+
+export function linkUserToChild(
+  childId: string,
+  userId: string,
+  db: DbClient = prisma,
+) {
+  return db.child.update({
+    where: { id: childId },
+    data: { userId },
+    include: childInclude,
+  });
+}
+
+export function updateUserCredentials(
+  userId: string,
+  data: { email?: string; passwordHash?: string },
+  db: DbClient = prisma,
+) {
+  return db.user.update({
+    where: { id: userId },
+    data,
   });
 }

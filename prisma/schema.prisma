@@ -201,6 +201,7 @@ model Session {
   status      String    @default("REQUESTED") // SessionStatus: PENDING_PAYMENT | REQUESTED | ACCEPTED | REJECTED | SCHEDULED | COMPLETED | CANCELLED
   price       Float
   orderId     String?
+  meetingLink String?
   completedAt DateTime?
   cancelledAt DateTime?
   createdAt   DateTime  @default(now())

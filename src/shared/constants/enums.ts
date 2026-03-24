@@ -38,13 +38,20 @@ export const SessionStatus = {
 export type SessionStatus = (typeof SessionStatus)[keyof typeof SessionStatus];
 
 // Valid session state transitions
+// Flow: REQUESTED → ACCEPTED → PENDING_PAYMENT → SCHEDULED → COMPLETED
 export const SESSION_TRANSITIONS: Record<SessionStatus, SessionStatus[]> = {
-  [SessionStatus.PENDING_PAYMENT]: [SessionStatus.REQUESTED],
-  [SessionStatus.REQUESTED]: [SessionStatus.ACCEPTED, SessionStatus.REJECTED],
+  [SessionStatus.REQUESTED]: [
+    SessionStatus.ACCEPTED,
+    SessionStatus.REJECTED,
+    SessionStatus.CANCELLED,
+  ],
   [SessionStatus.ACCEPTED]: [
+    SessionStatus.PENDING_PAYMENT,
+    SessionStatus.CANCELLED,
+  ],
+  [SessionStatus.PENDING_PAYMENT]: [
     SessionStatus.SCHEDULED,
     SessionStatus.CANCELLED,
-    SessionStatus.COMPLETED,
   ],
   [SessionStatus.SCHEDULED]: [SessionStatus.CANCELLED, SessionStatus.COMPLETED],
   [SessionStatus.REJECTED]: [],
@@ -103,6 +110,9 @@ export const NotificationType = {
   SESSION_CANCELLED: "SESSION_CANCELLED", // → parent: session cancelled
   SESSION_COMPLETED: "SESSION_COMPLETED", // → parent: session completed
   SESSION_REMINDER: "SESSION_REMINDER", // → parent + tutor: starts soon (scheduled job)
+  SESSION_PAYMENT_REQUIRED: "SESSION_PAYMENT_REQUIRED", // → parent: tutor accepted, please pay
+  SESSION_SCHEDULED: "SESSION_SCHEDULED", // → tutor: parent paid, session confirmed
+  SESSION_MEETING_LINK_ADDED: "SESSION_MEETING_LINK_ADDED", // → parent: tutor added meeting link
   // Payments
   PAYMENT_RECEIVED: "PAYMENT_RECEIVED", // → parent: payment confirmed
   PAYMENT_FAILED: "PAYMENT_FAILED", // → parent: payment failed

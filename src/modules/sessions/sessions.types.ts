@@ -19,6 +19,11 @@ export const RequestSessionSchema = z.object({
 
 export type RequestSessionInput = z.infer<typeof RequestSessionSchema>;
 
+export const AddMeetingLinkSchema = z.object({
+  meetingLink: z.string().url(),
+});
+export type AddMeetingLinkInput = z.infer<typeof AddMeetingLinkSchema>;
+
 export type SessionWithRelations = Prisma.SessionGetPayload<{
   include: {
     tutor: {

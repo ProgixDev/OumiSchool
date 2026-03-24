@@ -18,7 +18,6 @@ import {
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./sessions.repo";
 import * as subscriptionRepo from "../subscriptions/subscriptions.repo";
-import * as revenueService from "../revenue/revenue.service";
 import * as notificationService from "../notifications/notifications.service";
 import { RequestSessionInput, SessionWithRelations } from "./sessions.types";
 import { stripe } from "../../shared/utils/stripe";
@@ -269,10 +268,11 @@ export async function acceptSession(
   const updated = await repo.updateSessionById(id, {
     status: SessionStatus.ACCEPTED,
   });
-  await notificationService.createNotification(
+  // Notify parent that tutor accepted — prompt them to pay
+  void notificationService.createNotification(
     session.parent.userId,
-    NotificationType.SESSION_ACCEPTED,
-    { sessionId: updated.id },
+    NotificationType.SESSION_PAYMENT_REQUIRED,
+    { sessionId: updated.id, price: session.price },
   );
 
   const [enriched] = await attachSubjectsToSessions([updated]);
@@ -303,6 +303,14 @@ export async function scheduleSession(
   const updated = await repo.updateSessionById(id, {
     status: SessionStatus.SCHEDULED,
   });
+
+  // Notify tutor that session is confirmed (payment received)
+  void notificationService.createNotification(
+    session.tutor.userId,
+    NotificationType.SESSION_SCHEDULED,
+    { sessionId: updated.id },
+  );
+
   const [enriched] = await attachSubjectsToSessions([updated]);
   return enriched;
 }
@@ -334,27 +342,6 @@ export async function rejectSession(
     { sessionId: updated.id },
   );
 
-  // Auto-refund: if the session was paid via Stripe, issue a refund
-  if (session.orderId) {
-    const order = await prisma.order.findUnique({
-      where: { id: session.orderId },
-    });
-    if (order?.stripePaymentIntentId && order.status === "PAID") {
-      try {
-        await stripe.refunds.create({
-          payment_intent: order.stripePaymentIntentId,
-        });
-        await prisma.order.update({
-          where: { id: order.id },
-          data: { status: "REFUNDED" },
-        });
-      } catch {
-        // Refund failure should not block session rejection — log only
-        console.error(`[payments] Auto-refund failed for order ${order.id}`);
-      }
-    }
-  }
-
   const [enriched] = await attachSubjectsToSessions([updated]);
   return enriched;
 }
@@ -383,11 +370,40 @@ export async function cancelSession(
     cancelledAt: new Date(),
   });
 
-  await notificationService.createNotification(
-    session.parent.userId,
-    NotificationType.SESSION_CANCELLED,
-    { sessionId: updated.id },
-  );
+  // Auto-refund if session was paid via Stripe
+  if (session.orderId) {
+    const order = await prisma.order.findUnique({
+      where: { id: session.orderId },
+    });
+    if (order?.stripePaymentIntentId && order.status === "PAID") {
+      try {
+        await stripe.refunds.create({
+          payment_intent: order.stripePaymentIntentId,
+        });
+        await prisma.order.update({
+          where: { id: order.id },
+          data: { status: "REFUNDED" },
+        });
+      } catch {
+        console.error(`[payments] Auto-refund failed for order ${order.id}`);
+      }
+    }
+  }
+
+  // Notify the other party about the cancellation
+  if (isParent) {
+    void notificationService.createNotification(
+      session.tutor.userId,
+      NotificationType.SESSION_CANCELLED,
+      { sessionId: updated.id },
+    );
+  } else {
+    void notificationService.createNotification(
+      session.parent.userId,
+      NotificationType.SESSION_CANCELLED,
+      { sessionId: updated.id },
+    );
+  }
 
   const [enriched] = await attachSubjectsToSessions([updated]);
   return enriched;
@@ -453,6 +469,42 @@ export async function completeSession(
     session.parent.userId,
     NotificationType.SESSION_COMPLETED,
     { sessionId: updated.id },
+  );
+
+  const [enriched] = await attachSubjectsToSessions([updated]);
+  return enriched;
+}
+
+export async function addMeetingLink(
+  user: AuthPayload,
+  id: string,
+  meetingLink: string,
+): Promise<SessionWithSubject> {
+  if (user.role !== UserRole.TUTOR) {
+    throw new ForbiddenError("Only tutors can add meeting links");
+  }
+
+  const session = await requireSession(id);
+  if (session.tutor.userId !== user.userId) {
+    throw new ForbiddenError("Only assigned tutor can add meeting link");
+  }
+
+  if (session.status !== SessionStatus.SCHEDULED) {
+    throw new DomainError(
+      "Meeting link can only be added to scheduled sessions",
+    );
+  }
+
+  if (session.mode !== "online") {
+    throw new DomainError("Meeting links are only for online sessions");
+  }
+
+  const updated = await repo.updateSessionById(id, { meetingLink });
+
+  void notificationService.createNotification(
+    session.parent.userId,
+    NotificationType.SESSION_MEETING_LINK_ADDED,
+    { sessionId: updated.id, meetingLink },
   );
 
   const [enriched] = await attachSubjectsToSessions([updated]);
