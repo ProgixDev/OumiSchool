@@ -6,7 +6,7 @@ import {
   ScrollView,
   Pressable,
   Image,
-  Alert,
+  Linking,
 } from "react-native";
 import {
   Search,
@@ -18,6 +18,7 @@ import {
   Brain,
   GraduationCap,
 } from "lucide-react-native";
+import { useRouter } from "expo-router";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { useAppSelector } from "@/store/hooks";
@@ -68,6 +69,7 @@ function getLessonImage(seed: string): string {
 }
 
 export default function ChildDashboard() {
+  const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const user = useAppSelector((state) => state.auth.user);
@@ -125,6 +127,8 @@ export default function ChildDashboard() {
           duration: `${durationMin} min`,
           accent: getLessonColor(seed),
           image: getLessonImage(seed),
+          meetingLink: (session as any).meetingLink ?? null,
+          isOnline: session.mode === "online",
         };
       });
   }, [sessionsData]);
@@ -191,12 +195,21 @@ export default function ChildDashboard() {
               </Text>
             </View>
             <Pressable
-              style={styles.joinButton}
-              onPress={() =>
-                Alert.alert("Lancement", "Connexion à la salle...")
-              }
+              style={[
+                styles.joinButton,
+                !nextLesson?.meetingLink && { opacity: 0.5 },
+              ]}
+              onPress={() => {
+                if (nextLesson?.meetingLink) {
+                  Linking.openURL(nextLesson.meetingLink);
+                } else if (nextLesson) {
+                  router.push(`/sessions/${nextLesson.id}`);
+                }
+              }}
             >
-              <Text style={styles.joinButtonText}>Rejoindre</Text>
+              <Text style={styles.joinButtonText}>
+                {nextLesson?.meetingLink ? "Rejoindre" : "Voir détails"}
+              </Text>
               <ChevronRight size={16} color={colors.accent} />
             </Pressable>
           </View>
@@ -213,7 +226,7 @@ export default function ChildDashboard() {
         <View style={styles.plannerWrapper}>
           <Pressable
             style={styles.plannerBtn}
-            onPress={() => Alert.alert("🎯 Mission", "C&apos;est parti !")}
+            onPress={() => {}}
           >
             <View style={styles.plannerIconBg}>
               <Target size={20} color="white" />
@@ -336,7 +349,7 @@ export default function ChildDashboard() {
                     </View>
                     <Pressable
                       style={styles.lessonCard}
-                      onPress={() => Alert.alert("Cours", lesson.title)}
+                      onPress={() => router.push(`/sessions/${lesson.id}`)}
                     >
                       <View
                         style={[
@@ -383,7 +396,7 @@ export default function ChildDashboard() {
         <View style={styles.aiWrapper}>
           <Pressable
             style={styles.aiCard}
-            onPress={() => Alert.alert("Oumi IA", "Pose-moi une question !")}
+            onPress={() => {}}
           >
             <View style={styles.aiIcon}>
               <Brain size={22} color="white" />

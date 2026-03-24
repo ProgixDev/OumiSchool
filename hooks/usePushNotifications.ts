@@ -34,6 +34,9 @@ function resolveNotificationRoute(
     case "SESSION_CANCELLED":
     case "SESSION_COMPLETED":
     case "SESSION_REMINDER":
+    case "SESSION_PAYMENT_REQUIRED":
+    case "SESSION_SCHEDULED":
+    case "SESSION_MEETING_LINK_ADDED":
       return data.sessionId ? `/sessions/${data.sessionId}` : null;
 
     case "NEW_MESSAGE":

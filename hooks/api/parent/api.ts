@@ -14,6 +14,8 @@ export interface Child {
   grade: string;
   dateOfBirth: string | null;
   parentId: string;
+  userId?: string | null;
+  user?: { id: string; email: string } | null;
 }
 
 export interface ParentProfile {
@@ -39,6 +41,8 @@ export interface UpdateChildPayload {
   name?: string;
   dateOfBirth?: string;
   grade?: string;
+  email?: string;
+  password?: string;
 }
 
 export interface UpdateParentProfilePayload {

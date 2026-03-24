@@ -21,6 +21,8 @@ export interface Session {
   endTime: string;
   mode: string;
   type: string;
+  price: number;
+  meetingLink?: string | null;
   tutorId: string;
   childId: string;
   subjectId: string | null;
@@ -57,4 +59,6 @@ export const sessionApi = {
   schedule: (id: string) => apiClient.post<Session>(`/sessions/${id}/schedule`),
   cancel: (id: string) => apiClient.post<Session>(`/sessions/${id}/cancel`),
   complete: (id: string) => apiClient.post<Session>(`/sessions/${id}/complete`),
+  addMeetingLink: (id: string, meetingLink: string) =>
+    apiClient.post<Session>(`/sessions/${id}/meeting-link`, { meetingLink }),
 };

@@ -76,3 +76,14 @@ export function useCompleteSession() {
     },
   });
 }
+
+export function useAddMeetingLink() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, meetingLink }: { id: string; meetingLink: string }) =>
+      sessionApi.addMeetingLink(id, meetingLink),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: sessionKeys.all });
+    },
+  });
+}

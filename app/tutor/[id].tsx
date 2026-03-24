@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Image,
   Modal,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -40,6 +41,8 @@ import {
   useRemoveFavoriteTutor,
 } from "@/hooks/api/parent";
 import { useTutorReviews } from "@/hooks/api/reviews";
+import { useRequestSession } from "@/hooks/api/sessions";
+import { FeedbackModal } from "@/components/ui";
 
 // Mock data
 const fallbackTutor = {
@@ -153,6 +156,13 @@ export default function TutorProfileScreen() {
   const { data: favoriteTutorIds = [] } = useFavoriteTutors();
   const addFavorite = useAddFavoriteTutor();
   const removeFavorite = useRemoveFavoriteTutor();
+  const requestSession = useRequestSession();
+  const [feedback, setFeedback] = useState<{
+    visible: boolean;
+    type: "error" | "success";
+    title: string;
+    message: string;
+  } | null>(null);
   const [bookingModalVisible, setBookingModalVisible] = useState(false);
   const [selectedChildren, setSelectedChildren] = useState<string[]>([]);
   const [selectedMode, setSelectedMode] = useState<"online" | "inPerson">(
@@ -737,7 +747,7 @@ export default function TutorProfileScreen() {
                 styles.confirmButton,
                 !canBook && styles.confirmButtonDisabled,
               ]}
-              onPress={() => {
+              onPress={async () => {
                 const [startStr, endStr] = (
                   selectedTimeSlot ?? "09:00-10:00"
                 ).split("-");
@@ -749,32 +759,62 @@ export default function TutorProfileScreen() {
                   selectedDay ?? "monday",
                   endStr.trim(),
                 );
-                const children = bookingChildren.filter((c) =>
-                  selectedChildren.includes(c.id),
-                );
-                setBookingModalVisible(false);
-                router.push({
-                  pathname: "/parent/profile/checkout",
-                  params: {
+                try {
+                  await requestSession.mutateAsync({
                     tutorId: tutor.id,
-                    tutorName: tutor.name,
-                    children: JSON.stringify(children),
-                    mode: selectedMode === "inPerson" ? "presential" : "online",
-                    day: selectedDay ?? "",
-                    timeSlot: selectedTimeSlot ?? "",
+                    childId: selectedChildren[0],
+                    childrenIds:
+                      selectedChildren.length > 1
+                        ? selectedChildren
+                        : undefined,
                     startTime,
                     endTime,
-                    totalPrice: calculateTotalPrice().toString(),
-                  },
-                });
+                    mode:
+                      selectedMode === "inPerson" ? "presential" : "online",
+                    type:
+                      selectedChildren.length > 1 ? "group" : "individual",
+                  });
+                  setBookingModalVisible(false);
+                  setFeedback({
+                    visible: true,
+                    type: "success",
+                    title: "Demande envoyée",
+                    message:
+                      "Le tuteur sera notifié de votre demande de séance.",
+                  });
+                } catch {
+                  setFeedback({
+                    visible: true,
+                    type: "error",
+                    title: "Erreur",
+                    message:
+                      "Impossible d'envoyer la demande. Veuillez réessayer.",
+                  });
+                }
               }}
-              disabled={!canBook}
+              disabled={!canBook || requestSession.isPending}
             >
-              <Text style={styles.confirmButtonText}>Confirmer</Text>
+              {requestSession.isPending ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.confirmButtonText}>
+                  Envoyer la demande
+                </Text>
+              )}
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
+
+      {feedback && (
+        <FeedbackModal
+          visible={feedback.visible}
+          type={feedback.type}
+          title={feedback.title}
+          message={feedback.message}
+          onDismiss={() => setFeedback(null)}
+        />
+      )}
     </SafeAreaView>
   );
 }

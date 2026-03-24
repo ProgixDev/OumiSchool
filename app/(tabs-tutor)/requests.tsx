@@ -10,6 +10,7 @@ import {
   Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import {
   CheckCircle,
   XCircle,
@@ -129,6 +130,7 @@ function formatDayAndTimeRange(startValue: string, endValue: string) {
 }
 
 export default function TutorRequestsScreen() {
+  const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [selectedTab, setSelectedTab] = useState<TabType>("pending");
@@ -307,12 +309,14 @@ export default function TutorRequestsScreen() {
         <View style={styles.requestsList}>
           {filteredRequests.length > 0 ? (
             filteredRequests.map((request) => (
-              <View
+              <TouchableOpacity
                 key={request.id}
                 style={[
                   styles.requestCard,
                   { borderLeftColor: request.subjectColor },
                 ]}
+                activeOpacity={0.7}
+                onPress={() => router.push(`/sessions/${request.id}`)}
               >
                 {/* En-tête avec parent */}
                 <View style={styles.requestHeader}>
@@ -427,7 +431,7 @@ export default function TutorRequestsScreen() {
                     <Text style={styles.statusDeclinedText}>Refusée</Text>
                   </View>
                 )}
-              </View>
+              </TouchableOpacity>
             ))
           ) : (
             <View style={styles.emptyState}>

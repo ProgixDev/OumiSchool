@@ -122,6 +122,8 @@ export interface TutorSessionRow {
   endTime: string;
   status: string;
   mode: string;
+  price: number;
+  meetingLink?: string | null;
   child?: {
     id: string;
     name?: string;

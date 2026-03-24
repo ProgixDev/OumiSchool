@@ -29,6 +29,11 @@ import {
   MoreVertical,
   Edit as EditIcon,
   Save,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  KeyRound,
 } from "lucide-react-native";
 
 import { FONTS } from "@/config/fonts";
@@ -135,7 +140,11 @@ export default function ChildDetailsScreen() {
     state.children.children.find((c) => c.id === childId),
   );
   const child = useMemo(() => {
-    if (localChild) return localChild;
+    if (localChild) return {
+      ...localChild,
+      userId: apiChild?.userId ?? null,
+      user: apiChild?.user ?? null,
+    };
     if (!apiChild) return undefined;
     return {
       id: apiChild.id,
@@ -144,11 +153,14 @@ export default function ChildDetailsScreen() {
         apiChild.dateOfBirth ?? new Date().toISOString().split("T")[0],
       grade: apiChild.grade,
       color: colorFromId(apiChild.id),
+      userId: apiChild.userId ?? null,
+      user: apiChild.user ?? null,
     };
   }, [apiChild, localChild]);
 
   const childColor = child?.color || colorFromId(childId);
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const credStyles = useMemo(() => createCredentialStyles(colors), [colors]);
 
   // Sessions for this child
   const childSessions = useMemo(() => {
@@ -178,6 +190,14 @@ export default function ChildDetailsScreen() {
   const [editedColor, setEditedColor] = useState(child?.color);
   const [editSheetVisible, setEditSheetVisible] = useState(false);
   const [dropdownVisible, setDropdownVisible] = useState(false);
+
+  const [credentialSheetVisible, setCredentialSheetVisible] = useState(false);
+  const [editedEmail, setEditedEmail] = useState("");
+  const [editedPassword, setEditedPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isCreatingCredentials, setIsCreatingCredentials] = useState(false);
+  const [credentialError, setCredentialError] = useState<string | null>(null);
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -222,6 +242,90 @@ export default function ChildDetailsScreen() {
       setIsDeleting(false);
     }
   }, [childId, deleteChildMutation, router, showModal]);
+
+  const hasCredentials = !!child?.userId;
+
+  const handleCreateCredentials = useCallback(async () => {
+    const emailTrimmed = editedEmail.trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailTrimmed) {
+      setCredentialError("L'adresse email est requise.");
+      return;
+    }
+    if (!emailRegex.test(emailTrimmed)) {
+      setCredentialError("Adresse email invalide.");
+      return;
+    }
+
+    // For creating: both password fields required
+    // For editing: password fields optional, but if provided must be valid
+    if (!hasCredentials && (!editedPassword || !confirmPassword)) {
+      setCredentialError("Le mot de passe est requis.");
+      return;
+    }
+    if (editedPassword && editedPassword.length < 8) {
+      setCredentialError("Le mot de passe doit contenir au moins 8 caractères.");
+      return;
+    }
+    if (editedPassword && editedPassword !== confirmPassword) {
+      setCredentialError("Les mots de passe ne correspondent pas.");
+      return;
+    }
+
+    const body: { email?: string; password?: string } = {};
+    if (!hasCredentials) {
+      // Creating: always send both
+      body.email = emailTrimmed;
+      body.password = editedPassword;
+    } else {
+      // Editing: send only changed fields
+      if (emailTrimmed !== child?.user?.email) {
+        body.email = emailTrimmed;
+      }
+      if (editedPassword) {
+        body.password = editedPassword;
+      }
+      if (!body.email && !body.password) {
+        setCredentialSheetVisible(false);
+        return;
+      }
+    }
+
+    try {
+      setIsCreatingCredentials(true);
+      setCredentialError(null);
+      await updateChildMutation.mutateAsync({ id: childId, body });
+      setCredentialSheetVisible(false);
+      setEditedEmail("");
+      setEditedPassword("");
+      setConfirmPassword("");
+      showModal({
+        type: "success",
+        title: hasCredentials ? "Compte modifié" : "Compte créé",
+        message: hasCredentials
+          ? "Les identifiants ont été mis à jour."
+          : `Le compte de connexion a été créé avec l'adresse ${emailTrimmed}.`,
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Impossible de sauvegarder les identifiants.";
+      setCredentialError(message);
+    } finally {
+      setIsCreatingCredentials(false);
+    }
+  }, [editedEmail, editedPassword, confirmPassword, childId, child?.user?.email, hasCredentials, updateChildMutation, showModal]);
+
+  const handleCredentialCancel = useCallback(() => {
+    setEditedEmail("");
+    setEditedPassword("");
+    setConfirmPassword("");
+    setCredentialError(null);
+    setShowPassword(false);
+    setCredentialSheetVisible(false);
+  }, []);
 
   if (!child) {
     if (isChildLoading) {
@@ -444,6 +548,44 @@ export default function ChildDetailsScreen() {
           </View>
         </View>
 
+        {/* Connexion enfant */}
+        <TouchableOpacity
+          style={credStyles.credentialCard}
+          onPress={() => {
+            setCredentialError(null);
+            if (hasCredentials) {
+              setEditedEmail(child.user?.email ?? "");
+              setEditedPassword("");
+              setConfirmPassword("");
+            } else {
+              setEditedEmail("");
+              setEditedPassword("");
+              setConfirmPassword("");
+            }
+            setCredentialSheetVisible(true);
+          }}
+        >
+          <View style={styles.scheduleLeft}>
+            <View
+              style={[
+                styles.scheduleIcon,
+                { backgroundColor: hasCredentials ? "#10B98115" : childColor + "15" },
+              ]}
+            >
+              <KeyRound size={20} color={hasCredentials ? "#10B981" : childColor} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.scheduleTitle}>
+                {hasCredentials ? "Compte actif" : "Connexion enfant"}
+              </Text>
+              <Text style={hasCredentials ? credStyles.credentialEmail : styles.scheduleSubtitle}>
+                {hasCredentials ? child.user?.email : "Créer un compte"}
+              </Text>
+            </View>
+          </View>
+          <ChevronRight size={18} color={colors.textMuted} />
+        </TouchableOpacity>
+
         {/* Planning tuteurs */}
         <TouchableOpacity
           style={styles.scheduleCard}
@@ -654,6 +796,127 @@ export default function ChildDetailsScreen() {
           {saveError && (
             <View style={styles.saveErrorBox}>
               <Text style={styles.saveErrorText}>{saveError}</Text>
+            </View>
+          )}
+        </View>
+      </BottomSheet>
+
+      {/* Credential BottomSheet */}
+      <BottomSheet
+        visible={credentialSheetVisible}
+        onClose={handleCredentialCancel}
+        title={hasCredentials ? "Modifier le compte" : "Créer un compte"}
+        subtitle={`Identifiants de connexion pour ${child.name}`}
+        footer={
+          <View style={styles.editSheetFooter}>
+            <TouchableOpacity
+              style={styles.editSheetCancelBtn}
+              onPress={handleCredentialCancel}
+              disabled={isCreatingCredentials}
+            >
+              <Text style={styles.editSheetCancelText}>Annuler</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.editSheetSaveBtn,
+                { backgroundColor: childColor },
+                isCreatingCredentials && { opacity: 0.6 },
+              ]}
+              onPress={handleCreateCredentials}
+              disabled={
+                isCreatingCredentials ||
+                !editedEmail.trim() ||
+                (!hasCredentials && (!editedPassword || !confirmPassword)) ||
+                (!!editedPassword && editedPassword !== confirmPassword)
+              }
+            >
+              <KeyRound size={16} color="white" />
+              <Text style={styles.editSheetSaveText}>
+                {hasCredentials ? "Enregistrer" : "Créer"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        }
+      >
+        <View style={styles.editForm}>
+          {/* Email */}
+          <View style={styles.inputGroup}>
+            <View style={styles.inputLabel}>
+              <Mail size={14} color={colors.textSecondary} />
+              <Text style={styles.inputLabelText}>Email</Text>
+            </View>
+            <TextInput
+              style={[styles.input, { borderColor: childColor + "50" }]}
+              value={editedEmail}
+              onChangeText={(text) => {
+                setEditedEmail(text);
+                setCredentialError(null);
+              }}
+              placeholder="email@exemple.com"
+              placeholderTextColor={colors.textMuted}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </View>
+
+          {/* Mot de passe */}
+          <View style={styles.inputGroup}>
+            <View style={styles.inputLabel}>
+              <Lock size={14} color={colors.textSecondary} />
+              <Text style={styles.inputLabelText}>
+                {hasCredentials ? "Nouveau mot de passe (optionnel)" : "Mot de passe (min. 8 caractères)"}
+              </Text>
+            </View>
+            <View style={credStyles.passwordInputWrapper}>
+              <TextInput
+                style={[credStyles.passwordInput, { borderColor: childColor + "50" }]}
+                value={editedPassword}
+                onChangeText={(text) => {
+                  setEditedPassword(text);
+                  setCredentialError(null);
+                }}
+                placeholder="Mot de passe"
+                placeholderTextColor={colors.textMuted}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+              />
+              <TouchableOpacity
+                style={credStyles.passwordToggle}
+                onPress={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? (
+                  <EyeOff size={18} color={colors.textMuted} />
+                ) : (
+                  <Eye size={18} color={colors.textMuted} />
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Confirmer mot de passe */}
+          <View style={styles.inputGroup}>
+            <View style={styles.inputLabel}>
+              <Lock size={14} color={colors.textSecondary} />
+              <Text style={styles.inputLabelText}>Confirmer le mot de passe</Text>
+            </View>
+            <TextInput
+              style={[styles.input, { borderColor: childColor + "50" }]}
+              value={confirmPassword}
+              onChangeText={(text) => {
+                setConfirmPassword(text);
+                setCredentialError(null);
+              }}
+              placeholder="Confirmer le mot de passe"
+              placeholderTextColor={colors.textMuted}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+            />
+          </View>
+
+          {credentialError && (
+            <View style={styles.saveErrorBox}>
+              <Text style={styles.saveErrorText}>{credentialError}</Text>
             </View>
           )}
         </View>
@@ -1278,5 +1541,45 @@ const createStyles = (colors: ThemeColors) =>
       color: "white",
       fontSize: 14,
       fontWeight: "600",
+    },
+  });
+
+const createCredentialStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    credentialCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      marginBottom: 12,
+    },
+    credentialEmail: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    passwordInputWrapper: {
+      position: "relative" as const,
+    },
+    passwordInput: {
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      padding: 12,
+      paddingRight: 44,
+      fontSize: 15,
+      color: colors.textPrimary,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    passwordToggle: {
+      position: "absolute" as const,
+      right: 12,
+      top: 0,
+      bottom: 0,
+      justifyContent: "center" as const,
     },
   });

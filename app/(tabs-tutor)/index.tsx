@@ -15,6 +15,8 @@ import {
   Users,
   ChevronRight,
   Clock,
+  Link2,
+  Video,
 } from "lucide-react-native";
 
 import { useMySessions, useMyStudents } from "@/hooks/api/tutors";
@@ -190,6 +192,15 @@ export default function TutorDashboardScreen() {
       .sort((a, b) => a.date.getTime() - b.date.getTime());
   }, [mySessionsData, students]);
 
+  // Scheduled online sessions that still need a meeting link
+  const needsLinkSessions = useMemo(() => {
+    const rows = Array.isArray(mySessionsData) ? mySessionsData : [];
+    return rows.filter(
+      (s: any) =>
+        s.status === "SCHEDULED" && s.mode === "online" && !s.meetingLink,
+    );
+  }, [mySessionsData]);
+
   const todaySessionsCount = useMemo(() => {
     const today = new Date();
     return sessions.filter((s) => {
@@ -312,6 +323,61 @@ export default function TutorDashboardScreen() {
             </View>
           </View>
         </View>
+
+        {/* Sessions needing a meeting link */}
+        {needsLinkSessions.length > 0 && (
+          <View style={styles.needsLinkSection}>
+            <View style={styles.needsLinkHeader}>
+              <Link2 size={16} color="#F59E0B" />
+              <Text style={styles.needsLinkTitle}>Lien de réunion requis</Text>
+              <View style={styles.needsLinkBadge}>
+                <Text style={styles.needsLinkBadgeText}>
+                  {needsLinkSessions.length}
+                </Text>
+              </View>
+            </View>
+            {needsLinkSessions.map((s: any) => {
+              const start = new Date(s.startTime);
+              const childName =
+                s.child?.name ??
+                s.child?.user?.firstName ??
+                "Élève";
+              const dateLabel = start.toLocaleDateString("fr-FR", {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+              });
+              const timeLabel = start.toLocaleTimeString("fr-FR", {
+                hour: "2-digit",
+                minute: "2-digit",
+              });
+              return (
+                <TouchableOpacity
+                  key={s.id}
+                  style={styles.needsLinkCard}
+                  activeOpacity={0.7}
+                  onPress={() => router.push(`/sessions/${s.id}`)}
+                >
+                  <View style={styles.needsLinkIcon}>
+                    <Video size={18} color="#F59E0B" />
+                  </View>
+                  <View style={styles.needsLinkInfo}>
+                    <Text style={styles.needsLinkStudent} numberOfLines={1}>
+                      {childName}
+                    </Text>
+                    <Text style={styles.needsLinkMeta}>
+                      {dateLabel} à {timeLabel}
+                    </Text>
+                  </View>
+                  <View style={styles.needsLinkBtn}>
+                    <Text style={styles.needsLinkBtnText}>Ajouter</Text>
+                    <ChevronRight size={14} color="#fff" />
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -824,5 +890,80 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 12,
       color: colors.textSecondary,
       marginTop: 2,
+    },
+
+    // Needs meeting link section
+    needsLinkSection: {
+      marginHorizontal: 24,
+      marginBottom: 20,
+    },
+    needsLinkHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 12,
+    },
+    needsLinkTitle: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      flex: 1,
+    },
+    needsLinkBadge: {
+      backgroundColor: "#F59E0B",
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 10,
+    },
+    needsLinkBadgeText: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: "#fff",
+    },
+    needsLinkCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 12,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: "#F59E0B30",
+    },
+    needsLinkIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: "#F59E0B20",
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 12,
+    },
+    needsLinkInfo: {
+      flex: 1,
+    },
+    needsLinkStudent: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    needsLinkMeta: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    needsLinkBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: "#F59E0B",
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 10,
+    },
+    needsLinkBtnText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: "#fff",
     },
   });

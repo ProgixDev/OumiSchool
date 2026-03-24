@@ -20,7 +20,6 @@ import {
   Calendar,
   CheckCircle,
   Clock,
-  Users,
   Video,
   Home,
   Sparkles,
@@ -35,25 +34,30 @@ import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
+import { useSession } from "@/hooks/api/sessions";
 
 export default function CheckoutScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams();
+  const params = useLocalSearchParams<{ sessionId: string }>();
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
-  const bookingDetails = {
-    tutorId: params.tutorId as string,
-    tutorName: params.tutorName as string,
-    children: JSON.parse((params.children as string) || "[]"),
-    mode: (params.mode as "online" | "presential") ?? "online",
-    day: params.day as string,
-    timeSlot: params.timeSlot as string,
-    startTime: params.startTime as string,
-    endTime: params.endTime as string,
-    subjectId: params.subjectId as string | undefined,
-    totalPrice: parseFloat(params.totalPrice as string) || 0,
-  };
+  const { data: session, isLoading: sessionLoading } = useSession(
+    params.sessionId ?? "",
+  );
+
+  const tutorName = session?.tutor?.user
+    ? `${session.tutor.user.firstName ?? ""} ${session.tutor.user.lastName ?? ""}`.trim()
+    : "Tuteur";
+  const totalPrice = session?.price ?? 0;
+  const mode = (session?.mode ?? "online") as "online" | "presential";
+  const startDate = session ? new Date(session.startTime) : null;
+  const timeSlot = startDate
+    ? `${startDate.getHours().toString().padStart(2, "0")}:${startDate.getMinutes().toString().padStart(2, "0")}`
+    : "";
+  const dayLabel = startDate
+    ? startDate.toLocaleDateString("fr-FR", { weekday: "long" })
+    : "";
 
   const { payForSession } = usePayment();
   const { data: paymentMethods = [], isLoading: methodsLoading } =
@@ -89,33 +93,26 @@ export default function CheckoutScreen() {
   }, [isLoading, hasActiveSubscription]);
 
   const handlePayment = async () => {
-    if (!bookingDetails.startTime || !bookingDetails.endTime) {
+    if (!session) {
       showFeedback(
         "error",
         "Erreur",
-        "Informations de réservation incomplètes. Veuillez recommencer.",
+        "Informations de séance introuvables. Veuillez réessayer.",
       );
       return;
     }
 
     setIsProcessing(true);
     try {
-      const childIds = bookingDetails.children.map((c: { id: string }) => c.id);
       const { success, error } = await payForSession({
-        tutorId: bookingDetails.tutorId,
-        childId: childIds[0],
-        childrenIds: childIds.length > 1 ? childIds : undefined,
-        startTime: bookingDetails.startTime,
-        endTime: bookingDetails.endTime,
-        mode: bookingDetails.mode,
-        type: childIds.length > 1 ? "group" : "individual",
+        sessionId: session.id,
       });
 
       if (success) {
         showFeedback(
           "success",
           "Paiement réussi!",
-          "Votre réservation a été confirmée. Le tuteur sera notifié.",
+          "La séance est maintenant programmée. Le tuteur sera notifié.",
           {
             primaryLabel: "OK",
             onPrimaryPress: () => router.push("/(tabs)"),
@@ -135,32 +132,25 @@ export default function CheckoutScreen() {
 
   const detailItems = [
     {
-      icon: bookingDetails.mode === "online" ? Video : Home,
+      icon: mode === "online" ? Video : Home,
       label: "Mode",
-      value: bookingDetails.mode === "online" ? "En ligne" : "En personne",
+      value: mode === "online" ? "En ligne" : "En personne",
       color: "#8B5CF6",
       bgColor: "#8B5CF620",
     },
     {
       icon: Clock,
       label: "Horaire",
-      value: bookingDetails.timeSlot,
+      value: timeSlot,
       color: "#10B981",
       bgColor: "#10B98120",
     },
     {
       icon: Calendar,
       label: "Jour",
-      value: bookingDetails.day,
+      value: dayLabel,
       color: "#F59E0B",
       bgColor: "#F59E0B20",
-    },
-    {
-      icon: Users,
-      label: "Enfants",
-      value: `${bookingDetails.children.length} enfant${bookingDetails.children.length > 1 ? "s" : ""}`,
-      color: "#EF4444",
-      bgColor: "#EF444420",
     },
   ];
 
@@ -214,7 +204,7 @@ export default function CheckoutScreen() {
                 <Text style={styles.heroLabel}>Montant total</Text>
               </View>
               <Text style={styles.heroAmount}>
-                {bookingDetails.totalPrice.toFixed(2)}
+                {totalPrice.toFixed(2)}
                 <Text style={styles.heroCurrency}> €</Text>
               </Text>
               <View style={styles.heroBadge}>
@@ -271,11 +261,11 @@ export default function CheckoutScreen() {
         >
           <View style={styles.tutorAvatar}>
             <Text style={styles.tutorAvatarText}>
-              {bookingDetails.tutorName?.charAt(0) || "T"}
+              {tutorName?.charAt(0) || "T"}
             </Text>
           </View>
           <View style={styles.tutorInfo}>
-            <Text style={styles.tutorName}>{bookingDetails.tutorName}</Text>
+            <Text style={styles.tutorName}>{tutorName}</Text>
             <View style={styles.tutorBadges}>
               <View style={styles.tutorBadge}>
                 <CheckCircle size={12} color="#10B981" />
@@ -386,7 +376,7 @@ export default function CheckoutScreen() {
           <View style={styles.bottomLeft}>
             <Text style={styles.bottomLabel}>Total</Text>
             <Text style={styles.bottomAmount}>
-              {bookingDetails.totalPrice.toFixed(2)} €
+              {totalPrice.toFixed(2)} €
             </Text>
           </View>
 

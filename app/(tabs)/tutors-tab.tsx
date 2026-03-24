@@ -18,6 +18,9 @@ import {
   TrendingUp,
   DollarSign,
   X,
+  Clock,
+  CreditCard,
+  Calendar,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
@@ -28,6 +31,8 @@ import type { ThemeColors } from "@/constants/theme";
 import { useTutors } from "@/hooks/api/tutors";
 import type { TutorListItem } from "@/hooks/api/tutors/api";
 import { useChildren } from "@/hooks/api/parent";
+import { useSessions } from "@/hooks/api/sessions";
+import type { Session } from "@/hooks/api/sessions/api";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { FeedbackModal } from "@/components/ui";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
@@ -122,7 +127,12 @@ export default function TutorsTab() {
     refetch: refetchTutors,
   } = useTutors();
   const { data: childrenFromApi = [] } = useChildren();
+  const { data: allSessions = [] } = useSessions();
   const { hasActiveSubscription, isLoading } = useSubscriptionStatus();
+
+  const pendingPaymentSessions = allSessions.filter(
+    (s: Session) => s.status === "ACCEPTED",
+  );
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
   const [feedback, setFeedback] = useState<{
     visible: boolean;
@@ -240,6 +250,72 @@ export default function TutorsTab() {
                 </View>
               </View>
             </View>
+
+            {/* Sessions Pending Payment */}
+            {pendingPaymentSessions.length > 0 && (
+              <View style={styles.pendingSection}>
+                <View style={styles.pendingSectionHeader}>
+                  <CreditCard size={16} color="#8B5CF6" />
+                  <Text style={styles.pendingSectionTitle}>
+                    Paiement en attente
+                  </Text>
+                  <View style={styles.pendingBadge}>
+                    <Text style={styles.pendingBadgeText}>
+                      {pendingPaymentSessions.length}
+                    </Text>
+                  </View>
+                </View>
+                {pendingPaymentSessions.map((session: Session) => {
+                  const start = new Date(session.startTime);
+                  const tutorName = session.tutor?.user
+                    ? `${session.tutor.user.firstName ?? ""} ${session.tutor.user.lastName ?? ""}`.trim()
+                    : "Tuteur";
+                  const dateLabel = start.toLocaleDateString("fr-FR", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                  });
+                  const timeLabel = start.toLocaleTimeString("fr-FR", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  });
+                  return (
+                    <TouchableOpacity
+                      key={session.id}
+                      style={styles.pendingCard}
+                      activeOpacity={0.7}
+                      onPress={() => router.push(`/sessions/${session.id}`)}
+                    >
+                      <View style={styles.pendingCardLeft}>
+                        <View style={styles.pendingAvatar}>
+                          <Text style={styles.pendingAvatarText}>
+                            {tutorName.charAt(0)}
+                          </Text>
+                        </View>
+                        <View style={styles.pendingInfo}>
+                          <Text
+                            style={styles.pendingTutorName}
+                            numberOfLines={1}
+                          >
+                            {tutorName}
+                          </Text>
+                          <View style={styles.pendingMeta}>
+                            <Calendar size={12} color={colors.textMuted} />
+                            <Text style={styles.pendingMetaText}>
+                              {dateLabel} à {timeLabel}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                      <View style={styles.pendingPayBtn}>
+                        <Text style={styles.pendingPayBtnText}>Payer</Text>
+                        <ChevronRight size={14} color="#fff" />
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
 
             {/* Mode Toggle */}
             <View style={styles.modeToggleContainer}>
@@ -1209,5 +1285,101 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 14,
       color: colors.textOnPrimary,
       fontWeight: "600",
+    },
+
+    // Pending Payment Sessions
+    pendingSection: {
+      marginHorizontal: 24,
+      marginBottom: 16,
+    },
+    pendingSectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 12,
+    },
+    pendingSectionTitle: {
+      fontFamily: FONTS.secondary,
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      flex: 1,
+    },
+    pendingBadge: {
+      backgroundColor: "#8B5CF6",
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 10,
+    },
+    pendingBadgeText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 11,
+      fontWeight: "700",
+      color: "#fff",
+    },
+    pendingCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 12,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: "#8B5CF630",
+    },
+    pendingCardLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      flex: 1,
+    },
+    pendingAvatar: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: "#8B5CF620",
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    pendingAvatarText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: "#8B5CF6",
+    },
+    pendingInfo: {
+      flex: 1,
+    },
+    pendingTutorName: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    pendingMeta: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    pendingMetaText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    pendingPayBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: "#8B5CF6",
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 10,
+    },
+    pendingPayBtnText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 13,
+      fontWeight: "600",
+      color: "#fff",
     },
   });

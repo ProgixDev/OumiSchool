@@ -65,17 +65,7 @@ export interface Order {
 }
 
 export interface SessionIntentPayload {
-  tutorId: string;
-  childId?: string;
-  childrenIds?: string[];
-  startTime: string;
-  endTime: string;
-  subjectId?: string;
-  seriesId?: string;
-  lessonId?: string;
-  mode?: "online" | "presential";
-  type?: "individual" | "group";
-  recurring?: boolean;
+  sessionId: string;
 }
 
 export const paymentsApi = {
