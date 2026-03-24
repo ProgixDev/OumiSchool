@@ -65,6 +65,27 @@ export function findOverlappingSessions(
   });
 }
 
+export function findBookedSlots(
+  tutorId: string,
+  from: Date,
+  to: Date,
+  db: DbClient = prisma,
+) {
+  return db.session.findMany({
+    where: {
+      tutorId,
+      status: { in: ["PENDING_PAYMENT", "REQUESTED", "ACCEPTED", "SCHEDULED"] },
+      startTime: { lt: to },
+      endTime: { gt: from },
+    },
+    select: {
+      startTime: true,
+      endTime: true,
+    },
+    orderBy: { startTime: "asc" },
+  });
+}
+
 export function createSession(
   data: Prisma.SessionUncheckedCreateInput,
   db: DbClient = prisma,

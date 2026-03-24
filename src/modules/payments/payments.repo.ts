@@ -44,70 +44,6 @@ export const paymentsRepo = {
     });
   },
 
-  async createOrderAndSession(data: {
-    parentId: string;
-    tutorId: string;
-    childId: string;
-    childrenIds: string[];
-    startTime: Date;
-    endTime: Date;
-    subjectId?: string;
-    seriesId?: string;
-    lessonId?: string;
-    mode: string;
-    type: string;
-    recurring: boolean;
-    price: number;
-    stripePaymentIntentId: string;
-    description: string;
-  }) {
-    return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const order = await tx.order.create({
-        data: {
-          parentId: data.parentId,
-          type: OrderType.SESSION,
-          status: OrderStatus.PENDING,
-          stripePaymentIntentId: data.stripePaymentIntentId,
-          amount: Math.round(data.price * 100),
-          items: {
-            create: {
-              description: data.description,
-              unitAmount: Math.round(data.price * 100),
-              quantity: 1,
-            },
-          },
-        },
-      });
-
-      const session = await tx.session.create({
-        data: {
-          tutorId: data.tutorId,
-          childId: data.childId,
-          parentId: data.parentId,
-          subjectId: data.subjectId,
-          seriesId: data.seriesId,
-          lessonId: data.lessonId,
-          mode: data.mode,
-          type: data.type,
-          recurring: data.recurring,
-          startTime: data.startTime,
-          endTime: data.endTime,
-          status: "PENDING_PAYMENT",
-          price: data.price,
-          orderId: order.id,
-          sessionChildren:
-            data.childrenIds.length > 1
-              ? {
-                  create: data.childrenIds.map((childId) => ({ childId })),
-                }
-              : undefined,
-        },
-      });
-
-      return { order, session };
-    });
-  },
-
   async createResourceOrder(data: {
     parentId: string;
     resourceId: string;
@@ -211,10 +147,11 @@ export const paymentsRepo = {
       });
 
       if (orderType === OrderType.SESSION) {
-        await tx.session.updateMany({
+        const updateResult = await tx.session.updateMany({
           where: { orderId },
           data: { status: "SCHEDULED" },
         });
+        console.log(`[webhook] session.updateMany for orderId=${orderId} — updated ${updateResult.count} row(s)`);
 
         // Create revenue records for each session in the order
         const paidSessions = await tx.session.findMany({
@@ -344,9 +281,18 @@ export const paymentsRepo = {
   },
 
   async handlePaymentFailed(orderId: string) {
-    return prisma.order.update({
-      where: { id: orderId },
-      data: { status: OrderStatus.FAILED },
+    console.log(`[handlePaymentFailed] Called for orderId=${orderId}`);
+    return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      await tx.order.update({
+        where: { id: orderId },
+        data: { status: OrderStatus.FAILED },
+      });
+      // Revert any linked session from PENDING_PAYMENT back to ACCEPTED
+      const result = await tx.session.updateMany({
+        where: { orderId, status: "PENDING_PAYMENT" },
+        data: { status: "ACCEPTED", orderId: null },
+      });
+      console.log(`[handlePaymentFailed] Reverted ${result.count} session(s) to ACCEPTED`);
     });
   },
 

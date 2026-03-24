@@ -51,6 +51,7 @@ export const SESSION_TRANSITIONS: Record<SessionStatus, SessionStatus[]> = {
   ],
   [SessionStatus.PENDING_PAYMENT]: [
     SessionStatus.SCHEDULED,
+    SessionStatus.ACCEPTED, // rollback on payment cancel/failure
     SessionStatus.CANCELLED,
   ],
   [SessionStatus.SCHEDULED]: [SessionStatus.CANCELLED, SessionStatus.COMPLETED],

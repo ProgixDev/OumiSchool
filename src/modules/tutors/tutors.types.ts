@@ -69,6 +69,12 @@ export type MonthlyAvailabilityQuery = z.infer<
   typeof MonthlyAvailabilityQuerySchema
 >;
 
+export const BookedSlotsQuerySchema = z.object({
+  from: z.string().datetime(),
+  to: z.string().datetime(),
+});
+export type BookedSlotsQuery = z.infer<typeof BookedSlotsQuerySchema>;
+
 export type TutorPublicProfile = Prisma.TutorGetPayload<{
   include: {
     user: true;

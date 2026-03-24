@@ -68,6 +68,16 @@ export const createSubscriptionIntent = asyncHandler(
   },
 );
 
+export const cancelSessionIntentHandler = asyncHandler(
+  async (req: Request, res: Response) => {
+    const result = await service.cancelSessionIntent(
+      req.user!,
+      req.params.sessionId,
+    );
+    sendSuccess(res, result);
+  },
+);
+
 export const getOrder = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.getOrder(req.user!, req.params.id);
   sendSuccess(res, result);

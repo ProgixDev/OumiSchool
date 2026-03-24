@@ -22,6 +22,13 @@ paymentsRouter.post(
   controller.createSessionIntent,
 );
 
+// Cancel a pending session payment intent (reverts session to ACCEPTED)
+paymentsRouter.post(
+  "/sessions/:sessionId/cancel-intent",
+  requireRole(UserRole.PARENT),
+  controller.cancelSessionIntentHandler,
+);
+
 // Create PaymentIntent for a paid resource
 paymentsRouter.post(
   "/resources/create-intent",

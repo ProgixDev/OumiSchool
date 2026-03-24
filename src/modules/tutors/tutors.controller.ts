@@ -147,6 +147,13 @@ export async function listMyResources(
   const data = await service.listMyResources(req.user!.userId);
   sendSuccess(res, data);
 }
+export async function getTutorBookedSlots(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const { from, to } = req.query as { from: string; to: string };
+  sendSuccess(res, await service.getTutorBookedSlots(req.params.id, from, to));
+}
 export async function getEarnings(req: Request, res: Response): Promise<void> {
   const data = await service.getTutorEarnings(req.user!.userId);
   sendSuccess(res, data);

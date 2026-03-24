@@ -6,6 +6,7 @@ import {
 import { TutorApprovalStatus } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./tutors.repo";
+import * as sessionsRepo from "../sessions/sessions.repo";
 import {
   AvailabilitySlotInput,
   ListTutorsQuery,
@@ -470,4 +471,26 @@ export async function listMyResources(userId: string) {
   });
 
   return resources;
+}
+
+export async function getTutorBookedSlots(
+  tutorId: string,
+  from: string,
+  to: string,
+) {
+  const tutor = await repo.findTutorById(tutorId);
+  if (!tutor) {
+    throw new NotFoundError("Tutor not found");
+  }
+
+  const slots = await sessionsRepo.findBookedSlots(
+    tutorId,
+    new Date(from),
+    new Date(to),
+  );
+
+  return slots.map((s) => ({
+    startTime: s.startTime.toISOString(),
+    endTime: s.endTime.toISOString(),
+  }));
 }

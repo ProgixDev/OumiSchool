@@ -9,6 +9,7 @@ import { uploadMiddleware } from "../../shared/utils/upload";
 import * as lessonsController from "../lessons/lessons.controller";
 import {
   AvailabilitySlotSchema,
+  BookedSlotsQuerySchema,
   ListTutorsQuerySchema,
   MonthlyAvailabilityQuerySchema,
   UpdateTutorProfileSchema,
@@ -43,6 +44,11 @@ router.get(
 router.get("/:id([0-9a-fA-F-]{36})", asyncHandler(controller.getTutor));
 
 router.use(authenticate);
+router.get(
+  "/:id([0-9a-fA-F-]{36})/booked-slots",
+  validate(BookedSlotsQuerySchema, "query"),
+  asyncHandler(controller.getTutorBookedSlots),
+);
 router.get("/me", requireRole(UserRole.TUTOR), asyncHandler(controller.getMe));
 router.get(
   "/me/resources",

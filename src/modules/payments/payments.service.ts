@@ -97,10 +97,22 @@ export async function createSessionIntent(
   if (session.parentId !== parent.id) {
     throw new ForbiddenError("Session does not belong to this parent");
   }
-  if (session.status !== "ACCEPTED") {
+  if (session.status !== "ACCEPTED" && session.status !== "PENDING_PAYMENT") {
     throw new ValidationError(
       "Session must be accepted by tutor before payment",
     );
+  }
+
+  // If retrying from PENDING_PAYMENT, cancel the stale order first
+  if (session.status === "PENDING_PAYMENT" && session.orderId) {
+    const existingOrder = await prisma.order.findUnique({
+      where: { id: session.orderId },
+    });
+    if (existingOrder && existingOrder.status === OrderStatus.PENDING) {
+      throw new ConflictError(
+        "A payment is already in progress for this session",
+      );
+    }
   }
 
   // Reject if session start time has already passed
@@ -122,25 +134,15 @@ export async function createSessionIntent(
   const amountCents = Math.round(session.price * 100);
   const customerId = await getOrCreateStripeCustomer(parent);
 
-  const paymentIntent = await stripe.paymentIntents.create({
-    amount: amountCents,
-    currency: "cad",
-    customer: customerId,
-    automatic_payment_methods: { enabled: true },
-    metadata: {
-      orderId: "",
-      orderType: OrderType.SESSION,
-    },
-  });
-
-  // Create order and link to session, move session to PENDING_PAYMENT
+  // Create order first so the PaymentIntent is born with the real orderId
+  // in its metadata — this prevents the webhook from silently skipping if
+  // it fires before a separate metadata update.
   const order = await prisma.$transaction(async (tx) => {
     const ord = await tx.order.create({
       data: {
         parentId: parent.id,
         type: OrderType.SESSION,
         status: OrderStatus.PENDING,
-        stripePaymentIntentId: paymentIntent.id,
         amount: amountCents,
         items: {
           create: {
@@ -158,8 +160,21 @@ export async function createSessionIntent(
     return ord;
   });
 
-  await stripe.paymentIntents.update(paymentIntent.id, {
-    metadata: { orderId: order.id, orderType: OrderType.SESSION },
+  const paymentIntent = await stripe.paymentIntents.create({
+    amount: amountCents,
+    currency: "cad",
+    customer: customerId,
+    automatic_payment_methods: { enabled: true },
+    metadata: {
+      orderId: order.id,
+      orderType: OrderType.SESSION,
+    },
+  });
+
+  // Link the PaymentIntent back to the order
+  await prisma.order.update({
+    where: { id: order.id },
+    data: { stripePaymentIntentId: paymentIntent.id },
   });
 
   return {
@@ -473,6 +488,24 @@ export async function getOrder(user: AuthPayload, orderId: string) {
 
   const order = await repo.findOrderById(orderId, parent.id);
   if (!order) throw new NotFoundError("Order not found");
+
+  // Self-healing: if order is PAID but linked session is still PENDING_PAYMENT,
+  // the webhook succeeded on the order but may have missed the session update.
+  if (order.status === OrderStatus.PAID && order.type === OrderType.SESSION) {
+    const stuck = await prisma.session.count({
+      where: { orderId, status: "PENDING_PAYMENT" },
+    });
+    if (stuck > 0) {
+      console.log(
+        `[getOrder] Self-healing: order ${orderId} is PAID but ${stuck} session(s) still PENDING_PAYMENT — fixing`,
+      );
+      await prisma.session.updateMany({
+        where: { orderId, status: "PENDING_PAYMENT" },
+        data: { status: "SCHEDULED" },
+      });
+    }
+  }
+
   return order;
 }
 
@@ -529,6 +562,82 @@ async function notifyParentFromOrder(
   }
 }
 
+export async function cancelSessionIntent(
+  user: AuthPayload,
+  sessionId: string,
+) {
+  if (user.role !== UserRole.PARENT) {
+    throw new ForbiddenError("Only parents can cancel payment intents");
+  }
+
+  const parent = await repo.getParentByUserId(user.userId);
+  if (!parent) throw new NotFoundError("Parent profile not found");
+
+  const session = await prisma.session.findUnique({
+    where: { id: sessionId },
+  });
+  if (!session) throw new NotFoundError("Session not found");
+  if (session.parentId !== parent.id) {
+    throw new ForbiddenError("Session does not belong to this parent");
+  }
+  if (session.status !== "PENDING_PAYMENT") {
+    throw new ValidationError("Session is not pending payment");
+  }
+
+  console.log(`[cancelSessionIntent] Reverting session ${sessionId}, orderId=${session.orderId}`);
+
+  // Check actual Stripe PaymentIntent status before reverting — the payment
+  // may have succeeded on Stripe's side even though the client reported an error.
+  if (session.orderId) {
+    const order = await prisma.order.findUnique({
+      where: { id: session.orderId },
+    });
+    if (order?.stripePaymentIntentId) {
+      try {
+        const pi = await stripe.paymentIntents.retrieve(order.stripePaymentIntentId);
+        if (pi.status === "succeeded") {
+          console.log(`[cancelSessionIntent] Stripe PI already succeeded — skipping cancel, letting webhook handle it`);
+          return;
+        }
+      } catch {
+        // If we can't reach Stripe, fall through to the DB-level check below
+      }
+    }
+  }
+
+  await prisma.$transaction(async (tx) => {
+    if (session.orderId) {
+      const order = await tx.order.findUnique({
+        where: { id: session.orderId },
+      });
+      // If the order is already PAID (webhook beat us), don't revert — the
+      // session will be moved to SCHEDULED by handlePaymentSuccess.
+      if (order && order.status === OrderStatus.PAID) {
+        return;
+      }
+      if (order && order.status === OrderStatus.PENDING) {
+        await tx.order.update({
+          where: { id: order.id },
+          data: { status: OrderStatus.CANCELLED },
+        });
+        if (order.stripePaymentIntentId) {
+          try {
+            await stripe.paymentIntents.cancel(order.stripePaymentIntentId);
+          } catch {
+            // PaymentIntent may already be cancelled or in a terminal state
+          }
+        }
+      }
+    }
+    await tx.session.update({
+      where: { id: sessionId },
+      data: { status: "ACCEPTED", orderId: null },
+    });
+  });
+
+  return { success: true };
+}
+
 export async function handleStripeWebhook(
   rawBody: Buffer,
   signature: string,
@@ -552,6 +661,8 @@ export async function handleStripeWebhook(
     await repo.createStripeEventLog(event.id, event.type);
   }
 
+  console.log(`[webhook] Processing event: ${event.type} (${event.id})`);
+
   if (event.type === "payment_intent.succeeded") {
     const pi = event.data.object as {
       id: string;
@@ -559,8 +670,10 @@ export async function handleStripeWebhook(
     };
     const orderId = pi.metadata?.orderId;
     const orderType = pi.metadata?.orderType;
+    console.log(`[webhook] payment_intent.succeeded — orderId=${orderId}, orderType=${orderType}`);
     if (orderId && orderType) {
       await repo.handlePaymentSuccess(orderId, orderType);
+      console.log(`[webhook] handlePaymentSuccess completed for order ${orderId}`);
       void notifyParentFromOrder(orderId, NotificationType.PAYMENT_RECEIVED);
 
       // Notify tutor that session payment succeeded
@@ -579,6 +692,13 @@ export async function handleStripeWebhook(
       }
     }
   } else if (event.type === "payment_intent.payment_failed") {
+    const pi = event.data.object as { metadata: Record<string, string> };
+    const orderId = pi.metadata?.orderId;
+    if (orderId) {
+      await repo.handlePaymentFailed(orderId);
+      void notifyParentFromOrder(orderId, NotificationType.PAYMENT_FAILED);
+    }
+  } else if (event.type === "payment_intent.canceled") {
     const pi = event.data.object as { metadata: Record<string, string> };
     const orderId = pi.metadata?.orderId;
     if (orderId) {

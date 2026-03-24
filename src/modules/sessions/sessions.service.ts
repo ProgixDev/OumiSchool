@@ -9,6 +9,7 @@ import {
 import {
   AccountStatus,
   NotificationType,
+  OrderStatus,
   SESSION_TRANSITIONS,
   SessionStatus,
   SubscriptionStatus,
@@ -300,6 +301,21 @@ export async function scheduleSession(
     throw new DomainError("Invalid session state transition");
   }
 
+  // If transitioning from PENDING_PAYMENT, verify payment was received
+  if (session.status === SessionStatus.PENDING_PAYMENT) {
+    if (!session.orderId) {
+      throw new DomainError("Cannot schedule session: no payment order found");
+    }
+    const order = await prisma.order.findUnique({
+      where: { id: session.orderId },
+    });
+    if (!order || order.status !== "PAID") {
+      throw new DomainError(
+        "Cannot schedule session: payment not confirmed",
+      );
+    }
+  }
+
   const updated = await repo.updateSessionById(id, {
     status: SessionStatus.SCHEDULED,
   });
@@ -365,29 +381,59 @@ export async function cancelSession(
     throw new DomainError("Invalid session state transition");
   }
 
-  const updated = await repo.updateSessionById(id, {
-    status: SessionStatus.CANCELLED,
-    cancelledAt: new Date(),
-  });
+  let updated: SessionWithRelations;
 
-  // Auto-refund if session was paid via Stripe
   if (session.orderId) {
     const order = await prisma.order.findUnique({
       where: { id: session.orderId },
     });
-    if (order?.stripePaymentIntentId && order.status === "PAID") {
+
+    if (order?.stripePaymentIntentId && order.status === OrderStatus.PAID) {
+      // Attempt refund BEFORE cancelling — fail loudly if refund fails
       try {
         await stripe.refunds.create({
           payment_intent: order.stripePaymentIntentId,
         });
-        await prisma.order.update({
-          where: { id: order.id },
-          data: { status: "REFUNDED" },
-        });
       } catch {
-        console.error(`[payments] Auto-refund failed for order ${order.id}`);
+        throw new DomainError(
+          "Cancellation failed: unable to process refund. Please contact support.",
+        );
       }
+
+      // Refund succeeded — cancel session and mark order refunded atomically
+      updated = await prisma.$transaction(async (tx) => {
+        await tx.order.update({
+          where: { id: order.id },
+          data: { status: OrderStatus.REFUNDED },
+        });
+        return repo.updateSessionById(
+          id,
+          { status: SessionStatus.CANCELLED, cancelledAt: new Date() },
+          tx,
+        );
+      });
+    } else {
+      // Order exists but is not paid (e.g. PENDING) — cancel both
+      updated = await prisma.$transaction(async (tx) => {
+        if (order && order.status === OrderStatus.PENDING) {
+          await tx.order.update({
+            where: { id: order.id },
+            data: { status: OrderStatus.CANCELLED },
+          });
+        }
+        return repo.updateSessionById(
+          id,
+          { status: SessionStatus.CANCELLED, cancelledAt: new Date() },
+          tx,
+        );
+      });
     }
+  } else {
+    // No order attached — simple cancellation
+    updated = await repo.updateSessionById(id, {
+      status: SessionStatus.CANCELLED,
+      cancelledAt: new Date(),
+    });
   }
 
   // Notify the other party about the cancellation
@@ -425,6 +471,14 @@ export async function completeSession(
   const status = session.status as SessionStatus;
   if (!canTransition(status, SessionStatus.COMPLETED)) {
     throw new DomainError("Invalid session state transition");
+  }
+
+  // Sessions cannot be marked complete before they end (15-min grace period)
+  const gracePeriodMs = 15 * 60 * 1000;
+  if (Date.now() < new Date(session.endTime).getTime() - gracePeriodMs) {
+    throw new DomainError(
+      "Session cannot be completed before it ends.",
+    );
   }
 
   const updated = await prisma.$transaction(async (tx) => {
