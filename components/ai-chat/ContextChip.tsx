@@ -1,7 +1,7 @@
 import { View, Text, TouchableOpacity } from "react-native";
 import Animated, { FadeIn, FadeOut, Layout } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { X, User, BookOpen, Sparkles } from "lucide-react-native";
+import { X, User, BookOpen } from "lucide-react-native";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 
@@ -120,8 +120,6 @@ export function ContextIndicator({
   onClearContext,
   onSelectChild,
 }: ContextIndicatorProps) {
-  
-
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
       {childName && (

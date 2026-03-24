@@ -1,4 +1,10 @@
-import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import React, {
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  useMemo,
+} from "react";
 import {
   View,
   Text,
@@ -53,11 +59,7 @@ import { useChildren } from "@/hooks/api/parent/hooks";
 import { Child } from "@/hooks/api/parent/api";
 import { streamChat } from "@/hooks/api/ai/api";
 
-import {
-  TypingIndicator,
-  MessageBubble,
-  InputBar,
-} from "@/components/ai-chat";
+import { TypingIndicator, MessageBubble, InputBar } from "@/components/ai-chat";
 
 const iconComponents: Record<
   string,
@@ -359,12 +361,7 @@ export default function AICoachScreen() {
 
       dispatch(clearMessages());
     }
-  }, [
-    user?.role,
-    currentRole,
-    dispatch,
-    messagesFromStore.length,
-  ]);
+  }, [user?.role, currentRole, dispatch, messagesFromStore.length]);
 
   const messages = messagesFromStore;
   const isTyping = isTypingFromStore;
@@ -541,493 +538,495 @@ export default function AICoachScreen() {
 
   return (
     <>
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: "#0F172A",
-        paddingTop: insets.top,
-      }}
-    >
-      <LinearGradient
-        colors={gradientColors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#0F172A",
+          paddingTop: insets.top,
+        }}
       >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            paddingHorizontal: 12,
-            paddingVertical: 8,
-            gap: 10,
-          }}
+        <LinearGradient
+          colors={gradientColors}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
         >
-          <TouchableOpacity
-            onPress={() => {
-              if (process.env.EXPO_OS === "ios") {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              }
-              abortRef.current?.abort();
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace("/(tabs)");
-              }
-            }}
-            style={{ padding: 4 }}
-          >
-            <ArrowLeft size={20} color={COLORS.neutral.white} />
-          </TouchableOpacity>
-
           <View
             style={{
-              width: 32,
-              height: 32,
-              borderRadius: 16,
-              backgroundColor: "rgba(255,255,255,0.25)",
-              justifyContent: "center",
+              flexDirection: "row",
               alignItems: "center",
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              gap: 10,
             }}
           >
-            <Sparkles size={16} color="white" />
-          </View>
-
-          <View style={{ flex: 1 }}>
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
-            >
-              <Text
-                style={{
-                  fontFamily: FONTS.fredoka,
-                  fontSize: 15,
-                  color: COLORS.neutral.white,
-                }}
-                numberOfLines={1}
-              >
-                {getHeaderTitle()}
-              </Text>
-              <View
-                style={{
-                  paddingHorizontal: 6,
-                  paddingVertical: 1,
-                  borderRadius: 6,
-                  backgroundColor: "rgba(255,255,255,0.25)",
-                }}
-              >
-                <Text
-                  style={{
-                    fontFamily: FONTS.secondary,
-                    fontSize: 9,
-                    fontWeight: "700",
-                    color: COLORS.neutral.white,
-                    letterSpacing: 0.5,
-                  }}
-                >
-                  {getRoleBadgeText()}
-                </Text>
-              </View>
-            </View>
-            <Text
-              style={{
-                fontFamily: FONTS.secondary,
-                fontSize: 11,
-                color: "rgba(255,255,255,0.8)",
-                marginTop: 1,
-              }}
-              numberOfLines={1}
-            >
-              {context.childId && context.childData
-                ? `Contexte: ${context.childData.name}`
-                : "En ligne"}
-            </Text>
-          </View>
-
-          {user?.role === "parent" && (
             <TouchableOpacity
-              onPress={() =>
-                context.childId
-                  ? handleClearContext()
-                  : setShowChildSelector(true)
-              }
+              onPress={() => {
+                if (process.env.EXPO_OS === "ios") {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }
+                abortRef.current?.abort();
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace("/(tabs)");
+                }
+              }}
+              style={{ padding: 4 }}
+            >
+              <ArrowLeft size={20} color={COLORS.neutral.white} />
+            </TouchableOpacity>
+
+            <View
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 15,
-                backgroundColor: "rgba(255,255,255,0.2)",
+                width: 32,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: "rgba(255,255,255,0.25)",
                 justifyContent: "center",
                 alignItems: "center",
               }}
             >
-              {context.childId ? (
-                <X size={16} color={COLORS.neutral.white} />
-              ) : (
-                <User size={16} color={COLORS.neutral.white} />
-              )}
-            </TouchableOpacity>
-          )}
-        </View>
-      </LinearGradient>
+              <Sparkles size={16} color="white" />
+            </View>
 
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={{ flex: 1 }}
-        keyboardVerticalOffset={-insets.bottom}
-      >
-        <ScrollView
-          ref={scrollViewRef}
-          style={{ flex: 1 }}
-          contentContainerStyle={{
-            padding: 10,
-            paddingBottom: 6,
-            gap: 6,
-            backgroundColor: "#0F172A",
-          }}
-          showsVerticalScrollIndicator={false}
-          contentInsetAdjustmentBehavior="automatic"
-        >
-          {messages.map((message, index) => (
-            <MessageBubble
-              key={message.id}
-              message={message}
-              delay={index * 50}
-            />
-          ))}
-
-          {/* Show streaming content as it arrives */}
-          {isTyping && streamingContent ? (
-            <Animated.View entering={FadeInDown.duration(200)}>
-              <MessageBubble
-                message={{
-                  id: "streaming",
-                  type: "ai",
-                  content: streamingContent,
-                  timestamp: new Date().toISOString(),
-                }}
-                delay={0}
-              />
-            </Animated.View>
-          ) : isTyping ? (
-            <Animated.View
-              entering={FadeInDown.duration(300)}
-              style={{ marginBottom: 8, marginLeft: 32 }}
-            >
-              <TypingIndicator size="large" />
-            </Animated.View>
-          ) : null}
-
-          {messages.length <= 1 && !isTyping && (
-            <Animated.View
-              entering={FadeInUp.delay(200).duration(600)}
-              style={{
-                backgroundColor: COLORS.neutral.white,
-                borderRadius: 16,
-                padding: 14,
-                marginTop: 8,
-                marginBottom: 8,
-                boxShadow: "0 2px 8px rgba(0, 0, 0, 0.08)",
-                borderWidth: 1,
-                borderColor: COLORS.primary[100],
-                borderCurve: "continuous",
-              }}
-            >
+            <View style={{ flex: 1 }}>
               <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  marginBottom: 10,
-                }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
               >
-                <Sparkles size={16} color={COLORS.purple.DEFAULT} />
                 <Text
                   style={{
                     fontFamily: FONTS.fredoka,
                     fontSize: 15,
-                    color: COLORS.secondary[900],
+                    color: COLORS.neutral.white,
+                  }}
+                  numberOfLines={1}
+                >
+                  {getHeaderTitle()}
+                </Text>
+                <View
+                  style={{
+                    paddingHorizontal: 6,
+                    paddingVertical: 1,
+                    borderRadius: 6,
+                    backgroundColor: "rgba(255,255,255,0.25)",
                   }}
                 >
-                  {user?.role === "parent"
-                    ? "Ce que je peux faire pour vous"
-                    : user?.role === "tutor"
-                      ? "Outils à votre disposition"
-                      : "Je peux t'aider avec"}
-                </Text>
+                  <Text
+                    style={{
+                      fontFamily: FONTS.secondary,
+                      fontSize: 9,
+                      fontWeight: "700",
+                      color: COLORS.neutral.white,
+                      letterSpacing: 0.5,
+                    }}
+                  >
+                    {getRoleBadgeText()}
+                  </Text>
+                </View>
               </View>
-              <View style={{ gap: 6 }}>
-                {user?.role === "parent" ? (
-                  <>
-                    <Text
-                      selectable
-                      style={{
-                        fontFamily: FONTS.secondary,
-                        fontSize: 13,
-                        color: COLORS.secondary[700],
-                        lineHeight: 18,
-                      }}
-                    >
-                      {"\u2713"} Analyser les performances de vos enfants
-                    </Text>
-                    <Text
-                      selectable
-                      style={{
-                        fontFamily: FONTS.secondary,
-                        fontSize: 13,
-                        color: COLORS.secondary[700],
-                        lineHeight: 18,
-                      }}
-                    >
-                      {"\u2713"} Identifier forces et faiblesses
-                    </Text>
-                    <Text
-                      selectable
-                      style={{
-                        fontFamily: FONTS.secondary,
-                        fontSize: 13,
-                        color: COLORS.secondary[700],
-                        lineHeight: 18,
-                      }}
-                    >
-                      {"\u2713"} Recommandations personnalisées
-                    </Text>
-                    <Text
-                      selectable
-                      style={{
-                        fontFamily: FONTS.secondary,
-                        fontSize: 13,
-                        color: COLORS.secondary[700],
-                        lineHeight: 18,
-                      }}
-                    >
-                      {"\u2713"} Suivre la progression mensuelle
-                    </Text>
-                    <View
-                      style={{
-                        marginTop: 6,
-                        backgroundColor: COLORS.primary[50],
-                        padding: 10,
-                        borderRadius: 8,
-                      }}
-                    >
-                      <Text
-                        selectable
-                        style={{
-                          fontFamily: FONTS.secondary,
-                          fontSize: 13,
-                          color: COLORS.primary.DEFAULT,
-                          fontStyle: "italic",
-                        }}
-                      >
-                        Sélectionnez un enfant pour commencer
-                      </Text>
-                    </View>
-                  </>
-                ) : user?.role === "tutor" ? (
-                  <>
-                    <Text
-                      selectable
-                      style={{
-                        fontFamily: FONTS.secondary,
-                        fontSize: 13,
-                        color: COLORS.secondary[700],
-                        lineHeight: 18,
-                      }}
-                    >
-                      {"\u2713"} Créer des plans de leçons
-                    </Text>
-                    <Text
-                      selectable
-                      style={{
-                        fontFamily: FONTS.secondary,
-                        fontSize: 13,
-                        color: COLORS.secondary[700],
-                        lineHeight: 18,
-                      }}
-                    >
-                      {"\u2713"} Générer des exercices variés
-                    </Text>
-                    <Text
-                      selectable
-                      style={{
-                        fontFamily: FONTS.secondary,
-                        fontSize: 13,
-                        color: COLORS.secondary[700],
-                        lineHeight: 18,
-                      }}
-                    >
-                      {"\u2713"} Concevoir des quiz et évaluations
-                    </Text>
-                    <Text
-                      selectable
-                      style={{
-                        fontFamily: FONTS.secondary,
-                        fontSize: 13,
-                        color: COLORS.secondary[700],
-                        lineHeight: 18,
-                      }}
-                    >
-                      {"\u2713"} Trouver des ressources pédagogiques
-                    </Text>
-                    <View
-                      style={{
-                        marginTop: 6,
-                        backgroundColor: COLORS.primary[50],
-                        padding: 10,
-                        borderRadius: 8,
-                      }}
-                    >
-                      <Text
-                        selectable
-                        style={{
-                          fontFamily: FONTS.secondary,
-                          fontSize: 13,
-                          color: COLORS.primary.DEFAULT,
-                          fontStyle: "italic",
-                        }}
-                      >
-                        Spécifiez le niveau et la matière
-                      </Text>
-                    </View>
-                  </>
-                ) : (
-                  <>
-                    <Text
-                      selectable
-                      style={{
-                        fontFamily: FONTS.secondary,
-                        fontSize: 13,
-                        color: COLORS.secondary[700],
-                        lineHeight: 18,
-                      }}
-                    >
-                      {"\u2713"} Expliquer les concepts difficiles
-                    </Text>
-                    <Text
-                      selectable
-                      style={{
-                        fontFamily: FONTS.secondary,
-                        fontSize: 13,
-                        color: COLORS.secondary[700],
-                        lineHeight: 18,
-                      }}
-                    >
-                      {"\u2713"} Aide pour tes devoirs
-                    </Text>
-                    <Text
-                      selectable
-                      style={{
-                        fontFamily: FONTS.secondary,
-                        fontSize: 13,
-                        color: COLORS.secondary[700],
-                        lineHeight: 18,
-                      }}
-                    >
-                      {"\u2713"} Répondre à tes questions
-                    </Text>
-                    <Text
-                      selectable
-                      style={{
-                        fontFamily: FONTS.secondary,
-                        fontSize: 13,
-                        color: COLORS.secondary[700],
-                        lineHeight: 18,
-                      }}
-                    >
-                      {"\u2713"} Toutes les matières
-                    </Text>
-                    <View
-                      style={{
-                        marginTop: 6,
-                        backgroundColor: COLORS.primary[50],
-                        padding: 10,
-                        borderRadius: 8,
-                      }}
-                    >
-                      <Text
-                        selectable
-                        style={{
-                          fontFamily: FONTS.secondary,
-                          fontSize: 13,
-                          color: COLORS.primary.DEFAULT,
-                          fontStyle: "italic",
-                        }}
-                      >
-                        Pose-moi n&apos;importe quelle question
-                      </Text>
-                    </View>
-                  </>
-                )}
-              </View>
-            </Animated.View>
-          )}
-
-          {messages.length <= 2 && !isTyping && (
-            <Animated.View
-              entering={FadeInUp.delay(400).duration(600)}
-              style={{ marginTop: 8 }}
-            >
               <Text
                 style={{
                   fontFamily: FONTS.secondary,
-                  fontSize: 12,
-                  color: COLORS.secondary[500],
-                  marginBottom: 8,
-                  fontWeight: "600",
+                  fontSize: 11,
+                  color: "rgba(255,255,255,0.8)",
+                  marginTop: 1,
+                }}
+                numberOfLines={1}
+              >
+                {context.childId && context.childData
+                  ? `Contexte: ${context.childData.name}`
+                  : "En ligne"}
+              </Text>
+            </View>
+
+            {user?.role === "parent" && (
+              <TouchableOpacity
+                onPress={() =>
+                  context.childId
+                    ? handleClearContext()
+                    : setShowChildSelector(true)
+                }
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 15,
+                  backgroundColor: "rgba(255,255,255,0.2)",
+                  justifyContent: "center",
+                  alignItems: "center",
                 }}
               >
-                Suggestions rapides
-              </Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {roleConfig.quickPrompts.map((prompt) => {
-                  const IconComponent =
-                    iconComponents[getIconForPrompt(prompt.icon)] || Sparkles;
-                  return (
-                    <QuickPrompt
-                      key={prompt.id}
-                      Icon={IconComponent}
-                      text={prompt.text}
-                      onPress={() => handleQuickPrompt(prompt)}
-                    />
-                  );
-                })}
-              </View>
-            </Animated.View>
-          )}
-        </ScrollView>
+                {context.childId ? (
+                  <X size={16} color={COLORS.neutral.white} />
+                ) : (
+                  <User size={16} color={COLORS.neutral.white} />
+                )}
+              </TouchableOpacity>
+            )}
+          </View>
+        </LinearGradient>
 
-        <InputBar
-          value={inputText}
-          onChangeText={setInputText}
-          onSend={() => handleSendMessage()}
-          placeholder={
-            user?.role === "parent"
-              ? context.childId
-                ? "Posez votre question..."
-                : "Choisir un enfant..."
-              : user?.role === "tutor"
-                ? "Créez du contenu pédagogique..."
-                : "Pose ta question..."
-          }
-          disabled={
-            isTyping || (user?.role === "parent" ? !context.childId : false)
-          }
-          showContextBanner={user?.role === "parent" && !context.childId}
-          contextBannerText="Sélectionnez un enfant pour poser des questions"
-          onContextBannerPress={() => setShowChildSelector(true)}
-          mode={mode}
-        />
-        <View
-          style={{
-            height: insets.bottom,
-            backgroundColor: "rgba(15, 23, 42, 0.98)",
-          }}
-        />
-      </KeyboardAvoidingView>
-    </View>
-    <ChildSelectorSheet
-      isOpen={showChildSelector}
-      onClose={() => setShowChildSelector(false)}
-      onSelectChild={handleSelectChild}
-    />
+        <KeyboardAvoidingView
+          behavior="padding"
+          style={{ flex: 1 }}
+          keyboardVerticalOffset={-insets.bottom}
+        >
+          <ScrollView
+            ref={scrollViewRef}
+            style={{ flex: 1 }}
+            contentContainerStyle={{
+              padding: 10,
+              paddingBottom: 6,
+              gap: 6,
+              backgroundColor: "#0F172A",
+            }}
+            showsVerticalScrollIndicator={false}
+            contentInsetAdjustmentBehavior="automatic"
+          >
+            {messages.map((message, index) => (
+              <MessageBubble
+                key={message.id}
+                message={message}
+                delay={index * 50}
+              />
+            ))}
+
+            {/* Show streaming content as it arrives */}
+            {isTyping && streamingContent ? (
+              <Animated.View entering={FadeInDown.duration(200)}>
+                <MessageBubble
+                  message={{
+                    id: "streaming",
+                    type: "ai",
+                    content: streamingContent,
+                    timestamp: new Date().toISOString(),
+                  }}
+                  delay={0}
+                />
+              </Animated.View>
+            ) : isTyping ? (
+              <Animated.View
+                entering={FadeInDown.duration(300)}
+                style={{ marginBottom: 8, marginLeft: 32 }}
+              >
+                <TypingIndicator size="large" />
+              </Animated.View>
+            ) : null}
+
+            {messages.length <= 1 && !isTyping && (
+              <Animated.View
+                entering={FadeInUp.delay(200).duration(600)}
+                style={{
+                  backgroundColor: COLORS.neutral.white,
+                  borderRadius: 16,
+                  padding: 14,
+                  marginTop: 8,
+                  marginBottom: 8,
+                  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.08)",
+                  borderWidth: 1,
+                  borderColor: COLORS.primary[100],
+                  borderCurve: "continuous",
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    marginBottom: 10,
+                  }}
+                >
+                  <Sparkles size={16} color={COLORS.purple.DEFAULT} />
+                  <Text
+                    style={{
+                      fontFamily: FONTS.fredoka,
+                      fontSize: 15,
+                      color: COLORS.secondary[900],
+                    }}
+                  >
+                    {user?.role === "parent"
+                      ? "Ce que je peux faire pour vous"
+                      : user?.role === "tutor"
+                        ? "Outils à votre disposition"
+                        : "Je peux t'aider avec"}
+                  </Text>
+                </View>
+                <View style={{ gap: 6 }}>
+                  {user?.role === "parent" ? (
+                    <>
+                      <Text
+                        selectable
+                        style={{
+                          fontFamily: FONTS.secondary,
+                          fontSize: 13,
+                          color: COLORS.secondary[700],
+                          lineHeight: 18,
+                        }}
+                      >
+                        {"\u2713"} Analyser les performances de vos enfants
+                      </Text>
+                      <Text
+                        selectable
+                        style={{
+                          fontFamily: FONTS.secondary,
+                          fontSize: 13,
+                          color: COLORS.secondary[700],
+                          lineHeight: 18,
+                        }}
+                      >
+                        {"\u2713"} Identifier forces et faiblesses
+                      </Text>
+                      <Text
+                        selectable
+                        style={{
+                          fontFamily: FONTS.secondary,
+                          fontSize: 13,
+                          color: COLORS.secondary[700],
+                          lineHeight: 18,
+                        }}
+                      >
+                        {"\u2713"} Recommandations personnalisées
+                      </Text>
+                      <Text
+                        selectable
+                        style={{
+                          fontFamily: FONTS.secondary,
+                          fontSize: 13,
+                          color: COLORS.secondary[700],
+                          lineHeight: 18,
+                        }}
+                      >
+                        {"\u2713"} Suivre la progression mensuelle
+                      </Text>
+                      <View
+                        style={{
+                          marginTop: 6,
+                          backgroundColor: COLORS.primary[50],
+                          padding: 10,
+                          borderRadius: 8,
+                        }}
+                      >
+                        <Text
+                          selectable
+                          style={{
+                            fontFamily: FONTS.secondary,
+                            fontSize: 13,
+                            color: COLORS.primary.DEFAULT,
+                            fontStyle: "italic",
+                          }}
+                        >
+                          Sélectionnez un enfant pour commencer
+                        </Text>
+                      </View>
+                    </>
+                  ) : user?.role === "tutor" ? (
+                    <>
+                      <Text
+                        selectable
+                        style={{
+                          fontFamily: FONTS.secondary,
+                          fontSize: 13,
+                          color: COLORS.secondary[700],
+                          lineHeight: 18,
+                        }}
+                      >
+                        {"\u2713"} Créer des plans de leçons
+                      </Text>
+                      <Text
+                        selectable
+                        style={{
+                          fontFamily: FONTS.secondary,
+                          fontSize: 13,
+                          color: COLORS.secondary[700],
+                          lineHeight: 18,
+                        }}
+                      >
+                        {"\u2713"} Générer des exercices variés
+                      </Text>
+                      <Text
+                        selectable
+                        style={{
+                          fontFamily: FONTS.secondary,
+                          fontSize: 13,
+                          color: COLORS.secondary[700],
+                          lineHeight: 18,
+                        }}
+                      >
+                        {"\u2713"} Concevoir des quiz et évaluations
+                      </Text>
+                      <Text
+                        selectable
+                        style={{
+                          fontFamily: FONTS.secondary,
+                          fontSize: 13,
+                          color: COLORS.secondary[700],
+                          lineHeight: 18,
+                        }}
+                      >
+                        {"\u2713"} Trouver des ressources pédagogiques
+                      </Text>
+                      <View
+                        style={{
+                          marginTop: 6,
+                          backgroundColor: COLORS.primary[50],
+                          padding: 10,
+                          borderRadius: 8,
+                        }}
+                      >
+                        <Text
+                          selectable
+                          style={{
+                            fontFamily: FONTS.secondary,
+                            fontSize: 13,
+                            color: COLORS.primary.DEFAULT,
+                            fontStyle: "italic",
+                          }}
+                        >
+                          Spécifiez le niveau et la matière
+                        </Text>
+                      </View>
+                    </>
+                  ) : (
+                    <>
+                      <Text
+                        selectable
+                        style={{
+                          fontFamily: FONTS.secondary,
+                          fontSize: 13,
+                          color: COLORS.secondary[700],
+                          lineHeight: 18,
+                        }}
+                      >
+                        {"\u2713"} Expliquer les concepts difficiles
+                      </Text>
+                      <Text
+                        selectable
+                        style={{
+                          fontFamily: FONTS.secondary,
+                          fontSize: 13,
+                          color: COLORS.secondary[700],
+                          lineHeight: 18,
+                        }}
+                      >
+                        {"\u2713"} Aide pour tes devoirs
+                      </Text>
+                      <Text
+                        selectable
+                        style={{
+                          fontFamily: FONTS.secondary,
+                          fontSize: 13,
+                          color: COLORS.secondary[700],
+                          lineHeight: 18,
+                        }}
+                      >
+                        {"\u2713"} Répondre à tes questions
+                      </Text>
+                      <Text
+                        selectable
+                        style={{
+                          fontFamily: FONTS.secondary,
+                          fontSize: 13,
+                          color: COLORS.secondary[700],
+                          lineHeight: 18,
+                        }}
+                      >
+                        {"\u2713"} Toutes les matières
+                      </Text>
+                      <View
+                        style={{
+                          marginTop: 6,
+                          backgroundColor: COLORS.primary[50],
+                          padding: 10,
+                          borderRadius: 8,
+                        }}
+                      >
+                        <Text
+                          selectable
+                          style={{
+                            fontFamily: FONTS.secondary,
+                            fontSize: 13,
+                            color: COLORS.primary.DEFAULT,
+                            fontStyle: "italic",
+                          }}
+                        >
+                          Pose-moi n&apos;importe quelle question
+                        </Text>
+                      </View>
+                    </>
+                  )}
+                </View>
+              </Animated.View>
+            )}
+
+            {messages.length <= 2 && !isTyping && (
+              <Animated.View
+                entering={FadeInUp.delay(400).duration(600)}
+                style={{ marginTop: 8 }}
+              >
+                <Text
+                  style={{
+                    fontFamily: FONTS.secondary,
+                    fontSize: 12,
+                    color: COLORS.secondary[500],
+                    marginBottom: 8,
+                    fontWeight: "600",
+                  }}
+                >
+                  Suggestions rapides
+                </Text>
+                <View
+                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
+                >
+                  {roleConfig.quickPrompts.map((prompt) => {
+                    const IconComponent =
+                      iconComponents[getIconForPrompt(prompt.icon)] || Sparkles;
+                    return (
+                      <QuickPrompt
+                        key={prompt.id}
+                        Icon={IconComponent}
+                        text={prompt.text}
+                        onPress={() => handleQuickPrompt(prompt)}
+                      />
+                    );
+                  })}
+                </View>
+              </Animated.View>
+            )}
+          </ScrollView>
+
+          <InputBar
+            value={inputText}
+            onChangeText={setInputText}
+            onSend={() => handleSendMessage()}
+            placeholder={
+              user?.role === "parent"
+                ? context.childId
+                  ? "Posez votre question..."
+                  : "Choisir un enfant..."
+                : user?.role === "tutor"
+                  ? "Créez du contenu pédagogique..."
+                  : "Pose ta question..."
+            }
+            disabled={
+              isTyping || (user?.role === "parent" ? !context.childId : false)
+            }
+            showContextBanner={user?.role === "parent" && !context.childId}
+            contextBannerText="Sélectionnez un enfant pour poser des questions"
+            onContextBannerPress={() => setShowChildSelector(true)}
+            mode={mode}
+          />
+          <View
+            style={{
+              height: insets.bottom,
+              backgroundColor: "rgba(15, 23, 42, 0.98)",
+            }}
+          />
+        </KeyboardAvoidingView>
+      </View>
+      <ChildSelectorSheet
+        isOpen={showChildSelector}
+        onClose={() => setShowChildSelector(false)}
+        onSelectChild={handleSelectChild}
+      />
     </>
   );
 }
