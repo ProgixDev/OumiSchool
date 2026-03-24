@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
-import { ArrowLeft, Shield } from "lucide-react-native";
+import { ArrowLeft } from "lucide-react-native";
 
 import { FONTS } from "@/config/fonts";
 import { MessageBubble } from "@/components/messaging/MessageBubble";
@@ -152,40 +152,34 @@ export default function MessageThreadScreen() {
           style={styles.backButton}
           onPress={() => router.back()}
         >
-          <ArrowLeft size={22} color={colors.textPrimary} />
+          <ArrowLeft size={18} color={colors.textPrimary} />
         </TouchableOpacity>
 
-        <View style={styles.participantInfo}>
-          <View style={styles.avatarWrapper}>
-            {participantDisplay.avatar ? (
-              <Image
-                source={{ uri: participantDisplay.avatar }}
-                style={styles.avatar}
-              />
-            ) : (
-              <View style={[styles.avatar, styles.avatarPlaceholder]}>
-                <Text style={styles.avatarInitial}>
-                  {participantDisplay.name.charAt(0).toUpperCase()}
-                </Text>
-              </View>
-            )}
-            {participantDisplay.isOnline && <View style={styles.onlineDot} />}
-          </View>
-          <View>
-            <Text style={styles.participantName}>
-              {participantDisplay.name}
-            </Text>
-            <Text style={styles.participantStatus}>
-              {participantDisplay.isOnline ? "En ligne" : "Hors ligne"}
-            </Text>
-          </View>
+        <View style={styles.avatarWrapper}>
+          {participantDisplay.avatar ? (
+            <Image
+              source={{ uri: participantDisplay.avatar }}
+              style={styles.avatar}
+            />
+          ) : (
+            <View style={[styles.avatar, styles.avatarPlaceholder]}>
+              <Text style={styles.avatarInitial}>
+                {participantDisplay.name.charAt(0).toUpperCase()}
+              </Text>
+            </View>
+          )}
+          {participantDisplay.isOnline && <View style={styles.onlineDot} />}
         </View>
-      </View>
 
-      {/* Badge sécurité */}
-      <View style={styles.securityBadge}>
-        <Shield size={12} color="#10B981" />
-        <Text style={styles.securityText}>Conversation chiffrée</Text>
+        <View style={styles.headerTextBlock}>
+          <Text style={styles.participantName} numberOfLines={1}>
+            {participantDisplay.name}
+          </Text>
+          <Text style={styles.participantStatus} numberOfLines={1}>
+            {participantDisplay.isOnline ? "En ligne" : "Hors ligne"}
+            {"  ·  Chiffré"}
+          </Text>
+        </View>
       </View>
 
       {/* Messages */}
@@ -237,37 +231,23 @@ const createStyles = (colors: ThemeColors) =>
     header: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
-      paddingHorizontal: 16,
-      paddingVertical: 12,
+      gap: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
       backgroundColor: colors.surface,
-      borderBottomWidth: 1,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.surfaceTertiary,
     },
     backButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      backgroundColor: colors.surfaceSecondary,
-      justifyContent: "center",
-      alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
-    },
-    participantInfo: {
-      flex: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      marginLeft: 8,
+      padding: 6,
     },
     avatarWrapper: {
       position: "relative",
     },
     avatar: {
-      width: 44,
-      height: 44,
-      borderRadius: 12,
+      width: 32,
+      height: 32,
+      borderRadius: 16,
     },
     avatarPlaceholder: {
       backgroundColor: colors.accent,
@@ -276,51 +256,34 @@ const createStyles = (colors: ThemeColors) =>
     },
     avatarInitial: {
       fontFamily: FONTS.fredoka,
-      fontSize: 18,
+      fontSize: 13,
       fontWeight: "600",
       color: "white",
     },
     onlineDot: {
       position: "absolute",
-      bottom: 2,
-      right: 2,
-      width: 10,
-      height: 10,
-      borderRadius: 5,
+      bottom: 0,
+      right: 0,
+      width: 9,
+      height: 9,
+      borderRadius: 4.5,
       backgroundColor: "#10B981",
-      borderWidth: 2,
+      borderWidth: 1.5,
       borderColor: colors.surface,
+    },
+    headerTextBlock: {
+      flex: 1,
     },
     participantName: {
       fontFamily: FONTS.fredoka,
-      fontSize: 16,
+      fontSize: 14,
       color: colors.textPrimary,
-      marginBottom: 2,
+      lineHeight: 18,
     },
     participantStatus: {
-      fontSize: 12,
-      color: colors.textSecondary,
-    },
-
-    // Security Badge
-    securityBadge: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 6,
-      backgroundColor: "#D1FAE5",
-      paddingVertical: 6,
-      paddingHorizontal: 12,
-      marginHorizontal: 16,
-      marginTop: 8,
-      marginBottom: 4,
-      borderRadius: 20,
-      alignSelf: "center",
-    },
-    securityText: {
       fontSize: 11,
-      color: "#065F46",
-      fontWeight: "500",
+      color: colors.textSecondary,
+      lineHeight: 14,
     },
 
     // Content
@@ -328,7 +291,7 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
     },
     messagesList: {
-      paddingVertical: 16,
-      paddingHorizontal: 8,
+      paddingVertical: 8,
+      paddingHorizontal: 4,
     },
   });

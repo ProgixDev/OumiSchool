@@ -101,8 +101,8 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flexDirection: "row",
-      marginBottom: 12,
-      paddingHorizontal: 16,
+      marginBottom: 4,
+      paddingHorizontal: 10,
     },
     containerOwn: {
       justifyContent: "flex-end",
@@ -111,14 +111,14 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: "flex-start",
     },
     avatarContainer: {
-      marginRight: 8,
+      marginRight: 6,
       alignSelf: "flex-end",
-      marginBottom: 4,
+      marginBottom: 2,
     },
     avatar: {
-      width: 28,
-      height: 28,
-      borderRadius: 8,
+      width: 24,
+      height: 24,
+      borderRadius: 7,
       backgroundColor: colors.surfaceTertiary,
     },
     bubbleWrapper: {
@@ -127,14 +127,14 @@ const createStyles = (colors: ThemeColors) =>
     senderName: {
       fontSize: 11,
       color: colors.textSecondary,
-      marginBottom: 4,
+      marginBottom: 2,
       marginLeft: 4,
       fontWeight: "600",
     },
     bubble: {
-      borderRadius: 18,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
+      borderRadius: 16,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
     },
     bubbleOwn: {
       backgroundColor: colors.accent,

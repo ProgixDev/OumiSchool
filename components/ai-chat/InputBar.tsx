@@ -116,8 +116,8 @@ export function InputBar({
   return (
     <View
       style={{
-        paddingHorizontal: 16,
-        paddingVertical: 12,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
         backgroundColor: "rgba(15, 23, 42, 0.98)",
         borderTopWidth: 1,
         borderTopColor: "rgba(255,255,255,0.1)",
@@ -130,11 +130,11 @@ export function InputBar({
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
-            paddingVertical: 10,
-            paddingHorizontal: 16,
-            borderRadius: 16,
-            marginBottom: 12,
-            gap: 8,
+            paddingVertical: 7,
+            paddingHorizontal: 12,
+            borderRadius: 12,
+            marginBottom: 8,
+            gap: 6,
             borderWidth: 1,
             borderColor: "rgba(139, 92, 246, 0.3)",
             backgroundColor: "rgba(139, 92, 246, 0.15)",
@@ -161,10 +161,10 @@ export function InputBar({
             flexDirection: "row",
             alignItems: "flex-end",
             backgroundColor: "rgba(30, 41, 59, 0.8)",
-            borderRadius: 24,
-            paddingHorizontal: 8,
-            paddingVertical: 6,
-            marginBottom: 8,
+            borderRadius: 22,
+            paddingHorizontal: 6,
+            paddingVertical: 4,
+            marginBottom: 4,
             borderWidth: 1,
             borderColor: isFocused ? modeColor + "60" : "rgba(255,255,255,0.1)",
           },
@@ -177,26 +177,26 @@ export function InputBar({
           <TouchableOpacity
             onPress={handleAttachmentPress}
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
+              width: 30,
+              height: 30,
+              borderRadius: 15,
               justifyContent: "center",
               alignItems: "center",
             }}
           >
-            <Paperclip size={20} color="rgba(255,255,255,0.5)" />
+            <Paperclip size={17} color="rgba(255,255,255,0.5)" />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleEmojiPress}
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
+              width: 30,
+              height: 30,
+              borderRadius: 15,
               justifyContent: "center",
               alignItems: "center",
             }}
           >
-            <Smile size={20} color="rgba(255,255,255,0.5)" />
+            <Smile size={17} color="rgba(255,255,255,0.5)" />
           </TouchableOpacity>
         </View>
 
@@ -204,11 +204,11 @@ export function InputBar({
           style={{
             flex: 1,
             fontFamily: FONTS.secondary,
-            fontSize: 15,
+            fontSize: 14,
             color: "white",
             maxHeight: 100,
-            paddingVertical: 8,
-            paddingHorizontal: 8,
+            paddingVertical: 6,
+            paddingHorizontal: 6,
           }}
           placeholder={placeholder}
           placeholderTextColor="rgba(255,255,255,0.4)"
@@ -231,14 +231,14 @@ export function InputBar({
           <TouchableOpacity
             onPress={handleMicPress}
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
+              width: 30,
+              height: 30,
+              borderRadius: 15,
               justifyContent: "center",
               alignItems: "center",
             }}
           >
-            <Mic size={20} color="rgba(255,255,255,0.5)" />
+            <Mic size={17} color="rgba(255,255,255,0.5)" />
           </TouchableOpacity>
 
           <AnimatedTouchable
@@ -247,9 +247,9 @@ export function InputBar({
             style={[
               sendAnimatedStyle,
               {
-                width: 36,
-                height: 36,
-                borderRadius: 18,
+                width: 30,
+                height: 30,
+                borderRadius: 15,
                 justifyContent: "center",
                 alignItems: "center",
                 marginLeft: 4,
@@ -261,7 +261,7 @@ export function InputBar({
             ]}
           >
             <Send
-              size={18}
+              size={17}
               color={
                 value.trim() && !disabled ? "white" : "rgba(255,255,255,0.3)"
               }

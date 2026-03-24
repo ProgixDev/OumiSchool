@@ -47,23 +47,23 @@ export function ContextChip({
         style={{
           flexDirection: "row",
           alignItems: "center",
-          paddingVertical: 10,
-          paddingLeft: 12,
-          paddingRight: 6,
+          paddingVertical: 6,
+          paddingLeft: 8,
+          paddingRight: 4,
         }}
       >
         <View
           style={{
-            width: 26,
-            height: 26,
-            borderRadius: 13,
+            width: 22,
+            height: 22,
+            borderRadius: 11,
             justifyContent: "center",
             alignItems: "center",
-            marginRight: 8,
+            marginRight: 6,
             backgroundColor: color + "25",
           }}
         >
-          <Icon size={13} color={color} />
+          <Icon size={11} color={color} />
         </View>
         <View style={{ flexDirection: "column" }}>
           <Text
@@ -81,7 +81,7 @@ export function ContextChip({
           <Text
             style={{
               fontFamily: FONTS.secondary,
-              fontSize: 14,
+              fontSize: 13,
               fontWeight: "600",
               color: "white",
             }}
@@ -98,7 +98,7 @@ export function ContextChip({
             }
             onRemove();
           }}
-          style={{ padding: 10, paddingLeft: 4 }}
+          style={{ padding: 6, paddingLeft: 2 }}
         >
           <X size={16} color="rgba(255,255,255,0.5)" />
         </TouchableOpacity>
@@ -120,41 +120,7 @@ export function ContextIndicator({
   onClearContext,
   onSelectChild,
 }: ContextIndicatorProps) {
-  if (!childName && !subjectName) {
-    return (
-      <TouchableOpacity
-        onPress={() => {
-          if (process.env.EXPO_OS === "ios") {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          }
-          onSelectChild?.();
-        }}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          backgroundColor: "rgba(139, 92, 246, 0.15)",
-          paddingVertical: 10,
-          paddingHorizontal: 16,
-          borderRadius: 24,
-          borderWidth: 1,
-          borderColor: "rgba(139, 92, 246, 0.3)",
-          gap: 8,
-        }}
-      >
-        <Sparkles size={14} color="#A78BFA" />
-        <Text
-          style={{
-            fontFamily: FONTS.secondary,
-            fontSize: 13,
-            color: "#A78BFA",
-            fontWeight: "500",
-          }}
-        >
-          Sélectionner un contexte
-        </Text>
-      </TouchableOpacity>
-    );
-  }
+  
 
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>

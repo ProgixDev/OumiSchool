@@ -15,8 +15,7 @@ export const getRoleBasedConfig = (role: UserRole): RoleBasedPrompts => {
 };
 
 const getChildConfig = (): RoleBasedPrompts => ({
-  welcomeMessage:
-    "Bonjour ! Je suis ton assistant d'apprentissage. Je peux t'aider avec tes devoirs, t'expliquer des concepts et répondre à tes questions sur toutes tes matières. Qu'est-ce que tu aimerais apprendre aujourd'hui ?",
+  welcomeMessage: "",
   quickPrompts: [
     {
       id: "fractions",
@@ -51,8 +50,7 @@ const getChildConfig = (): RoleBasedPrompts => ({
 });
 
 const getParentConfig = (): RoleBasedPrompts => ({
-  welcomeMessage:
-    "Bonjour ! Je suis votre assistant parental. Je peux vous aider à suivre les progrès de vos enfants, analyser leurs performances, identifier leurs points forts et axes d'amélioration. Sélectionnez un enfant pour commencer ou posez-moi vos questions.",
+  welcomeMessage: "",
   quickPrompts: [
     {
       id: "performance",
@@ -95,8 +93,7 @@ const getParentConfig = (): RoleBasedPrompts => ({
 });
 
 const getTutorConfig = (): RoleBasedPrompts => ({
-  welcomeMessage:
-    "Bonjour ! Je suis votre assistant pédagogique. Je peux vous aider à créer du contenu éducatif, générer des exercices, préparer des plans de cours et trouver des ressources pédagogiques adaptées à vos besoins.",
+  welcomeMessage: "",
   quickPrompts: [
     {
       id: "lesson-plan",

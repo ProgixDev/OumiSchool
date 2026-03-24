@@ -80,8 +80,8 @@ export function TypingIndicator({ size = "small" }: TypingIndicatorProps) {
   const glowStyle = useAnimatedStyle(() => ({ opacity: glowOpacity.value }));
 
   const isLarge = size === "large";
-  const dotSize = isLarge ? 9 : 6;
-  const avatarSize = isLarge ? 40 : 32;
+  const dotSize = isLarge ? 7 : 5;
+  const avatarSize = isLarge ? 30 : 24;
 
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
@@ -117,9 +117,9 @@ export function TypingIndicator({ size = "small" }: TypingIndicatorProps) {
           backgroundColor: "rgba(30, 41, 59, 0.95)",
           borderRadius: 20,
           borderBottomLeftRadius: 6,
-          paddingVertical: 16,
-          paddingHorizontal: 18,
-          marginLeft: 10,
+          paddingVertical: 10,
+          paddingHorizontal: 12,
+          marginLeft: 6,
           boxShadow: "0 4px 20px rgba(0, 0, 0, 0.3)",
         }}
       >
