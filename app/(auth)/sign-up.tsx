@@ -50,7 +50,7 @@ import { Input } from "@/components/Input";
 import { ErrorAlert } from "@/components/ui";
 import { useRegister } from "@/hooks/api/auth";
 import { useAppDispatch } from "@/store/hooks";
-import { loginSuccess } from "@/store/slices/authSlice";
+import { saveAuthState } from "@/store/slices/authSlice";
 import {
   useSubscriptionPlans,
   useCreateSubscription,
@@ -187,7 +187,7 @@ export default function SignUpScreen() {
       const appRole: "parent" | "tutor" =
         data.user.role.toUpperCase() === "TUTOR" ? "tutor" : "parent";
       dispatch(
-        loginSuccess({
+        saveAuthState({
           user: {
             id: data.user.id,
             email: data.user.email,
@@ -195,7 +195,7 @@ export default function SignUpScreen() {
             role: appRole,
           },
           token: data.tokens.accessToken,
-        }),
+        }) as any,
       );
       setCurrentStep(currentStep + 1);
     } catch (err) {

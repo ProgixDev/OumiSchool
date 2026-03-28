@@ -16,7 +16,7 @@ import {
   Users,
   Filter,
   TrendingUp,
-  DollarSign,
+  Euro,
   X,
   CreditCard,
   Calendar,
@@ -473,7 +473,7 @@ export default function TutorsTab() {
                       ]}
                       onPress={() => setSortByRating(false)}
                     >
-                      <DollarSign
+                      <Euro
                         size={14}
                         color={!sortByRating ? "white" : colors.textSecondary}
                       />

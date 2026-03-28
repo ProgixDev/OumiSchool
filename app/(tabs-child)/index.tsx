@@ -384,18 +384,20 @@ export default function ChildDashboard() {
         </View>
 
         {/* ASSISTANT IA */}
-        <View style={styles.aiWrapper}>
-          <Pressable style={styles.aiCard} onPress={() => {}}>
-            <View style={styles.aiIcon}>
+        <View style={styles.coachWrapper}>
+          <Pressable
+            style={styles.coachCard}
+            onPress={() => router.push("/features/ai-coach")}
+          >
+            <View style={styles.coachIcon}>
               <Brain size={22} color="white" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.aiTitle}>Une question difficile ?</Text>
-              <Text style={styles.aiSubtitle}>
+              <Text style={styles.coachTitle}>Une question difficile ?</Text>
+              <Text style={styles.coachSubtitle}>
                 L&apos;assistant Oumi est là pour toi
               </Text>
             </View>
-            <ChevronRight size={18} color={colors.accent} />
           </Pressable>
         </View>
       </ScrollView>
@@ -619,25 +621,28 @@ const createStyles = (colors: ThemeColors) =>
     emptyState: { padding: 40, alignItems: "center" },
     emptyText: { color: colors.textMuted, fontFamily: FONTS.secondary },
 
-    aiWrapper: { paddingHorizontal: 24, marginTop: 10, paddingBottom: 40 },
-    aiCard: {
-      backgroundColor: colors.accentLight,
-      borderRadius: 24,
-      padding: 20,
+    coachWrapper: { paddingHorizontal: 24, marginTop: 10, paddingBottom: 40 },
+    coachCard: {
+      backgroundColor: colors.accent,
+      borderRadius: 20,
+      padding: 18,
       flexDirection: "row",
       alignItems: "center",
-      borderWidth: 1,
-      borderColor: "#DDD6FE",
+      gap: 14,
     },
-    aiIcon: {
+    coachIcon: {
       width: 48,
       height: 48,
-      borderRadius: 16,
-      backgroundColor: colors.accent,
+      borderRadius: 14,
+      backgroundColor: "rgba(255,255,255,0.2)",
       justifyContent: "center",
       alignItems: "center",
-      marginRight: 16,
     },
-    aiTitle: { fontSize: 16, fontWeight: "800", color: colors.textPrimary },
-    aiSubtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+    coachTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: "white",
+      marginBottom: 2,
+    },
+    coachSubtitle: { fontSize: 12, color: "rgba(255,255,255,0.8)" },
   });

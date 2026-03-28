@@ -16,6 +16,8 @@ import { ThemeColors } from "@/constants/theme";
 import { THEME } from "@/config/theme";
 import { useAuthenticatedResourceUrl } from "@/hooks/useAuthenticatedResourceUrl";
 import type { ResourceViewerProps } from "./types";
+import { ViewerHeaderActions } from "./ViewerHeaderActions";
+import { useResourceActions } from "./useResourceActions";
 
 export function VideoViewer({
   visible,
@@ -25,6 +27,11 @@ export function VideoViewer({
 }: ResourceViewerProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+
+  const { handleShare, handleDownload, isBusy } = useResourceActions(
+    resourceId,
+    resourceTitle,
+  );
 
   const { url, headers, isLoading, error, retry } = useAuthenticatedResourceUrl(
     {
@@ -61,7 +68,12 @@ export function VideoViewer({
           <Text style={styles.title} numberOfLines={1}>
             {resourceTitle}
           </Text>
-          <View style={styles.headerSpacer} />
+          <ViewerHeaderActions
+            onShare={handleShare}
+            onDownload={handleDownload}
+            isBusy={isBusy}
+            color={THEME.colors.white}
+          />
         </View>
 
         <View style={styles.content}>
@@ -115,7 +127,6 @@ const createStyles = (colors: ThemeColors) =>
       color: THEME.colors.white,
       marginHorizontal: THEME.spacing.md,
     },
-    headerSpacer: { width: 32 },
     content: { flex: 1 },
     video: { flex: 1 },
     centered: {

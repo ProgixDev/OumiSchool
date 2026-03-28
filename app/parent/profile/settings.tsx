@@ -38,7 +38,7 @@ import {
 import { FeedbackModal, BottomSheet } from "@/components/ui";
 import { FONTS } from "@/config/fonts";
 import { useAppSelector, useAppDispatch } from "@/store/hooks";
-import { updateUser } from "@/store/slices/authSlice";
+import { saveUserUpdate } from "@/store/slices/authSlice";
 import { useUpdateProfile, useChangePassword } from "@/hooks/api/auth";
 import {
   useParentMe,
@@ -182,7 +182,12 @@ export default function ParentSettingsScreen() {
     try {
       await updateProfile.mutateAsync({ firstName, lastName, phone });
       dispatch(
-        updateUser({ name, email, phoneNumber: phone, avatar: avatarUri }),
+        saveUserUpdate({
+          name,
+          email,
+          phoneNumber: phone,
+          avatar: avatarUri,
+        }) as any,
       );
       setProfileSheetVisible(false);
       showFeedback("success", "Succès", "Profil mis à jour");

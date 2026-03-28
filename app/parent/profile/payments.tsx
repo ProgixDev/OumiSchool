@@ -13,7 +13,7 @@ import {
   CreditCard,
   Calendar,
   BookOpen,
-  DollarSign,
+  Euro,
   ShoppingBag,
 } from "lucide-react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -105,7 +105,7 @@ export default function ParentPaymentsScreen() {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Paiements</Text>
         <View style={styles.headerRight}>
-          <DollarSign size={16} color={colors.accent} />
+          <Euro size={16} color={colors.accent} />
         </View>
       </View>
 
@@ -120,14 +120,14 @@ export default function ParentPaymentsScreen() {
               <View style={styles.summaryItem}>
                 <Text style={styles.summaryLabel}>Ce mois</Text>
                 <Text style={styles.summaryValue}>
-                  {thisMonthSpent.toFixed(2)} MAD
+                  {thisMonthSpent.toFixed(2)} €
                 </Text>
               </View>
               <View style={styles.summaryDivider} />
               <View style={styles.summaryItem}>
                 <Text style={styles.summaryLabel}>Total</Text>
                 <Text style={styles.summaryValue}>
-                  {totalSpent.toFixed(2)} MAD
+                  {totalSpent.toFixed(2)} €
                 </Text>
               </View>
             </View>
@@ -206,7 +206,7 @@ export default function ParentPaymentsScreen() {
                       </View>
                       <View style={styles.orderRight}>
                         <Text style={styles.orderAmount}>
-                          {Number(order.amount ?? 0).toFixed(2)} MAD
+                          {Number(order.amount ?? 0).toFixed(2)} €
                         </Text>
                         <View
                           style={[

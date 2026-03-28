@@ -10,7 +10,7 @@ import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   ArrowLeft,
-  DollarSign,
+  Euro,
   Calendar,
   BookOpen,
   Download,
@@ -139,10 +139,10 @@ export default function TutorPaymentsScreen() {
           const date = r.session?.startTime
             ? new Date(r.session.startTime).toLocaleDateString("fr-FR")
             : new Date(r.createdAt).toLocaleDateString("fr-FR");
-          return `<tr><td>${date}</td><td>${label}</td><td>+${Number(r.net ?? 0).toFixed(2)} MAD</td></tr>`;
+          return `<tr><td>${date}</td><td>${label}</td><td>+${Number(r.net ?? 0).toFixed(2)} €</td></tr>`;
         })
         .join("");
-      const html = `<html><head><style>body{font-family:Helvetica,sans-serif;padding:40px;color:#1E293B}h1{color:#6366F1;font-size:22px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #E2E8F0;padding:10px;text-align:left;font-size:13px}th{background:#F8FAFC;font-weight:600}.total{font-weight:bold;font-size:18px;margin-top:20px;color:#10B981}</style></head><body><h1>Relevé de revenus — ${periodLabel}</h1><p>Généré le ${new Date().toLocaleDateString("fr-FR")}</p><table><tr><th>Date</th><th>Description</th><th>Montant</th></tr>${rows || '<tr><td colspan="3" style="text-align:center">Aucun revenu</td></tr>'}</table><p class="total">Total: ${total.toFixed(2)} MAD</p></body></html>`;
+      const html = `<html><head><style>body{font-family:Helvetica,sans-serif;padding:40px;color:#1E293B}h1{color:#6366F1;font-size:22px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #E2E8F0;padding:10px;text-align:left;font-size:13px}th{background:#F8FAFC;font-weight:600}.total{font-weight:bold;font-size:18px;margin-top:20px;color:#10B981}</style></head><body><h1>Relevé de revenus — ${periodLabel}</h1><p>Généré le ${new Date().toLocaleDateString("fr-FR")}</p><table><tr><th>Date</th><th>Description</th><th>Montant</th></tr>${rows || '<tr><td colspan="3" style="text-align:center">Aucun revenu</td></tr>'}</table><p class="total">Total: ${total.toFixed(2)} €</p></body></html>`;
       const { uri } = await Print.printToFileAsync({ html });
       await Sharing.shareAsync(uri, {
         mimeType: "application/pdf",
@@ -201,7 +201,7 @@ export default function TutorPaymentsScreen() {
               ))}
             </View>
 
-            <Text style={styles.earningsAmount}>{earnings.toFixed(2)} MAD</Text>
+            <Text style={styles.earningsAmount}>{earnings.toFixed(2)} €</Text>
 
             <View style={styles.earningsStats}>
               <View
@@ -229,7 +229,7 @@ export default function TutorPaymentsScreen() {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleContainer}>
-                <DollarSign size={16} color={colors.accent} />
+                <Euro size={16} color={colors.accent} />
                 <Text style={styles.sectionTitle}>Revenus récents</Text>
               </View>
             </View>
@@ -238,7 +238,7 @@ export default function TutorPaymentsScreen() {
               <Text style={styles.emptyText}>Chargement...</Text>
             ) : allRevenue.length === 0 ? (
               <View style={styles.emptyState}>
-                <DollarSign size={36} color={colors.textMuted} />
+                <Euro size={36} color={colors.textMuted} />
                 <Text style={styles.emptyTitle}>Aucun revenu</Text>
                 <Text style={styles.emptyText}>
                   Vos revenus apparaîtront ici
@@ -273,7 +273,7 @@ export default function TutorPaymentsScreen() {
                       <Text style={styles.revenueDate}>{date}</Text>
                     </View>
                     <Text style={styles.revenueAmount}>
-                      +{Number(revenue.net ?? 0).toFixed(2)} MAD
+                      +{Number(revenue.net ?? 0).toFixed(2)} €
                     </Text>
                   </View>
                 );
@@ -322,7 +322,7 @@ export default function TutorPaymentsScreen() {
                     </View>
                     <View style={styles.payoutRight}>
                       <Text style={styles.payoutAmount}>
-                        {Number(payout.amount ?? 0).toFixed(2)} MAD
+                        {Number(payout.amount ?? 0).toFixed(2)} €
                       </Text>
                       <View
                         style={[
@@ -367,7 +367,7 @@ export default function TutorPaymentsScreen() {
           </TouchableOpacity>
         </Animated.View>
 
-        <Text style={styles.versionText}>Les montants sont en MAD</Text>
+        <Text style={styles.versionText}>Les montants sont en euros</Text>
       </ScrollView>
     </SafeAreaView>
   );

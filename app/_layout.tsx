@@ -24,6 +24,7 @@ import {
   loadThemePreference,
   setSystemColorScheme,
 } from "@/store/slices/themeSlice";
+import { loadPersistedAuth } from "@/store/slices/authSlice";
 import { useAppSelector } from "@/store/hooks";
 import { MessagingSocketProvider } from "@/components/providers/MessagingSocketProvider";
 import { PushNotificationsProvider } from "@/components/providers/PushNotificationsProvider";
@@ -108,6 +109,7 @@ function RootLayoutWithTheme() {
 
   useEffect(() => {
     dispatch(loadThemePreference() as any);
+    dispatch(loadPersistedAuth() as any);
   }, [dispatch]);
 
   useEffect(() => {

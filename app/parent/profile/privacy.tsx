@@ -31,7 +31,7 @@ import {
 } from "@/hooks/api/parent";
 import { useLogout } from "@/hooks/api/auth";
 import { useAppDispatch } from "@/store/hooks";
-import { logout } from "@/store/slices/authSlice";
+import { clearPersistedAuth } from "@/store/slices/authSlice";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
 
@@ -129,7 +129,7 @@ export default function ParentPrivacyScreen() {
                       primaryLabel: "OK",
                       onPrimaryPress: async () => {
                         await logoutMutation.mutateAsync();
-                        dispatch(logout());
+                        dispatch(clearPersistedAuth() as any);
                       },
                     },
                   );

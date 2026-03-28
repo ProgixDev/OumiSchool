@@ -14,6 +14,8 @@ import { ArrowLeft, RefreshCw } from "lucide-react-native";
 import { THEME } from "@/config/theme";
 import { useResourceViewerToken } from "@/hooks/useResourceViewerToken";
 import { buildViewUrl, type ResourceViewerProps } from "./types";
+import { ViewerHeaderActions } from "./ViewerHeaderActions";
+import { useResourceActions } from "./useResourceActions";
 
 export function WebViewViewer({
   visible,
@@ -22,6 +24,12 @@ export function WebViewViewer({
   onClose,
 }: ResourceViewerProps) {
   const [webViewLoading, setWebViewLoading] = useState(true);
+
+  const { handleShare, handleDownload, isBusy } = useResourceActions(
+    resourceId,
+    resourceTitle,
+  );
+
   const { url, isLoading, error, retry } = useResourceViewerToken({
     visible,
     resourceId,
@@ -41,7 +49,12 @@ export function WebViewViewer({
           <Text style={styles.title} numberOfLines={1}>
             {resourceTitle}
           </Text>
-          <View style={styles.headerSpacer} />
+          <ViewerHeaderActions
+            onShare={handleShare}
+            onDownload={handleDownload}
+            isBusy={isBusy}
+            color={THEME.colors.text}
+          />
         </View>
 
         <View style={styles.content}>
@@ -110,7 +123,6 @@ const styles = StyleSheet.create({
     color: THEME.colors.text,
     marginHorizontal: THEME.spacing.md,
   },
-  headerSpacer: { width: 32 },
   content: { flex: 1 },
   webview: { flex: 1 },
   centered: {

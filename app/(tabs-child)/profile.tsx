@@ -18,7 +18,7 @@ import { FONTS } from "@/config/fonts";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
 import { useAppSelector, useAppDispatch } from "@/store/hooks";
-import { logout } from "@/store/slices/authSlice";
+import { clearPersistedAuth } from "@/store/slices/authSlice";
 import { useLogout, useProfile } from "@/hooks/api/auth";
 import { AnimatedSection } from "@/components/ui";
 import { useActivities, usePerformance } from "@/hooks/api/performance";
@@ -162,7 +162,7 @@ export default function ChildProfileScreen() {
             ]}
             onPress={async () => {
               await logoutMutation.mutateAsync().catch(() => {});
-              dispatch(logout());
+              dispatch(clearPersistedAuth() as any);
               router.replace("/sign-in");
             }}
           >

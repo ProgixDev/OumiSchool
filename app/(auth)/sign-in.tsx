@@ -17,7 +17,7 @@ import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { ErrorAlert } from "@/components/ui";
 import { useAppDispatch } from "@/store/hooks";
-import { loginSuccess } from "@/store/slices/authSlice";
+import { saveAuthState } from "@/store/slices/authSlice";
 import {
   useLogin,
   extractDisplayName,
@@ -55,7 +55,7 @@ export default function SignInScreen() {
         );
       }
       dispatch(
-        loginSuccess({
+        saveAuthState({
           user: {
             id: data.user.id,
             email: data.user.email,
@@ -64,7 +64,7 @@ export default function SignInScreen() {
             avatar: extractAvatarUrl(data.user),
           },
           token: data.tokens.accessToken,
-        }),
+        }) as any,
       );
       if (appRole === "tutor") {
         router.replace("/(tabs-tutor)");

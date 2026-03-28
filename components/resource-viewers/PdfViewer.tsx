@@ -15,6 +15,8 @@ import { ArrowLeft, RefreshCw } from "lucide-react-native";
 import { THEME } from "@/config/theme";
 import { useAuthenticatedResourceUrl } from "@/hooks/useAuthenticatedResourceUrl";
 import type { ResourceViewerProps } from "./types";
+import { ViewerHeaderActions } from "./ViewerHeaderActions";
+import { useResourceActions } from "./useResourceActions";
 
 export function PdfViewer({
   visible,
@@ -25,6 +27,11 @@ export function PdfViewer({
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [pdfError, setPdfError] = useState(false);
+
+  const { handleShare, handleDownload, isBusy } = useResourceActions(
+    resourceId,
+    resourceTitle,
+  );
 
   const { url, headers, isLoading, error, retry } = useAuthenticatedResourceUrl(
     {
@@ -48,13 +55,19 @@ export function PdfViewer({
           <Text style={styles.title} numberOfLines={1}>
             {resourceTitle}
           </Text>
-          {totalPages > 0 ? (
-            <Text style={styles.pageIndicator}>
-              {currentPage}/{totalPages}
-            </Text>
-          ) : (
-            <View style={styles.headerSpacer} />
-          )}
+          <View style={styles.headerRight}>
+            {totalPages > 0 && (
+              <Text style={styles.pageIndicator}>
+                {currentPage}/{totalPages}
+              </Text>
+            )}
+            <ViewerHeaderActions
+              onShare={handleShare}
+              onDownload={handleDownload}
+              isBusy={isBusy}
+              color={THEME.colors.text}
+            />
+          </View>
         </View>
 
         <View style={styles.content}>
@@ -121,14 +134,16 @@ const styles = StyleSheet.create({
     color: THEME.colors.text,
     marginHorizontal: THEME.spacing.md,
   },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
   pageIndicator: {
     fontSize: 13,
     fontWeight: "600",
     color: THEME.colors.subtext,
-    minWidth: 40,
-    textAlign: "right",
   },
-  headerSpacer: { width: 40 },
   content: { flex: 1 },
   pdf: {
     flex: 1,

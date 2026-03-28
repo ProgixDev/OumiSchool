@@ -30,7 +30,7 @@ import * as Haptics from "expo-haptics";
 import { THEME } from "@/config/theme";
 import { FONTS } from "@/config/fonts";
 import { useAppSelector, useAppDispatch } from "@/store/hooks";
-import { logout } from "@/store/slices/authSlice";
+import { clearPersistedAuth } from "@/store/slices/authSlice";
 import { useLogout } from "@/hooks/api/auth";
 import { useCurrentSubscription } from "@/hooks/api/subscriptions";
 import { useParentMe } from "@/hooks/api/parent";
@@ -373,7 +373,7 @@ export default function ProfileScreen() {
           onPress={async () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
             await logoutMutation.mutateAsync().catch(() => {});
-            dispatch(logout());
+            dispatch(clearPersistedAuth() as any);
             router.replace("/sign-in");
           }}
           hapticType="warning"

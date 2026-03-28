@@ -4,7 +4,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  Alert,
   Keyboard,
 } from "react-native";
 import Animated, {
@@ -14,7 +13,7 @@ import Animated, {
   withSequence,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { Send, Mic, Paperclip, Smile, Sparkles } from "lucide-react-native";
+import { Send, Sparkles } from "lucide-react-native";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 
@@ -78,39 +77,6 @@ export function InputBar({
     onSend();
   };
 
-  const handleMicPress = () => {
-    if (process.env.EXPO_OS === "ios") {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    }
-    Alert.alert(
-      "🎤 Fonctionnalité en démonstration",
-      "L'enregistrement vocal sera disponible lors de la connexion à l'API.",
-      [{ text: "OK" }],
-    );
-  };
-
-  const handleAttachmentPress = () => {
-    if (process.env.EXPO_OS === "ios") {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    }
-    Alert.alert(
-      "📎 Fonctionnalité en démonstration",
-      "Les pièces jointes seront disponibles lors de la connexion à l'API.",
-      [{ text: "OK" }],
-    );
-  };
-
-  const handleEmojiPress = () => {
-    if (process.env.EXPO_OS === "ios") {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    }
-    Alert.alert(
-      "😊 Fonctionnalité en démonstration",
-      "Le sélecteur d'émojis sera disponible lors de la connexion à l'API.",
-      [{ text: "OK" }],
-    );
-  };
-
   const modeColor = getModeColor();
 
   return (
@@ -162,7 +128,8 @@ export function InputBar({
             alignItems: "flex-end",
             backgroundColor: "rgba(30, 41, 59, 0.8)",
             borderRadius: 22,
-            paddingHorizontal: 6,
+            paddingLeft: 14,
+            paddingRight: 6,
             paddingVertical: 4,
             marginBottom: 4,
             borderWidth: 1,
@@ -171,35 +138,6 @@ export function InputBar({
           disabled && { opacity: 0.5 },
         ]}
       >
-        <View
-          style={{ flexDirection: "row", alignItems: "center", paddingLeft: 4 }}
-        >
-          <TouchableOpacity
-            onPress={handleAttachmentPress}
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 15,
-              justifyContent: "center",
-              alignItems: "center",
-            }}
-          >
-            <Paperclip size={17} color="rgba(255,255,255,0.5)" />
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={handleEmojiPress}
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 15,
-              justifyContent: "center",
-              alignItems: "center",
-            }}
-          >
-            <Smile size={17} color="rgba(255,255,255,0.5)" />
-          </TouchableOpacity>
-        </View>
-
         <TextInput
           style={{
             flex: 1,
@@ -221,53 +159,30 @@ export function InputBar({
           onBlur={() => setIsFocused(false)}
         />
 
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            paddingRight: 4,
-          }}
-        >
-          <TouchableOpacity
-            onPress={handleMicPress}
-            style={{
+        <AnimatedTouchable
+          onPress={handleSend}
+          disabled={!value.trim() || disabled}
+          style={[
+            sendAnimatedStyle,
+            {
               width: 30,
               height: 30,
               borderRadius: 15,
               justifyContent: "center",
               alignItems: "center",
-            }}
-          >
-            <Mic size={17} color="rgba(255,255,255,0.5)" />
-          </TouchableOpacity>
-
-          <AnimatedTouchable
-            onPress={handleSend}
-            disabled={!value.trim() || disabled}
-            style={[
-              sendAnimatedStyle,
-              {
-                width: 30,
-                height: 30,
-                borderRadius: 15,
-                justifyContent: "center",
-                alignItems: "center",
-                marginLeft: 4,
-                backgroundColor:
-                  value.trim() && !disabled
-                    ? modeColor
-                    : "rgba(255,255,255,0.1)",
-              },
-            ]}
-          >
-            <Send
-              size={17}
-              color={
-                value.trim() && !disabled ? "white" : "rgba(255,255,255,0.3)"
-              }
-            />
-          </AnimatedTouchable>
-        </View>
+              marginRight: 4,
+              backgroundColor:
+                value.trim() && !disabled ? modeColor : "rgba(255,255,255,0.1)",
+            },
+          ]}
+        >
+          <Send
+            size={17}
+            color={
+              value.trim() && !disabled ? "white" : "rgba(255,255,255,0.3)"
+            }
+          />
+        </AnimatedTouchable>
       </View>
 
       <Text

@@ -25,7 +25,7 @@ import {
 
 import { FONTS } from "@/config/fonts";
 import { useAppSelector, useAppDispatch } from "@/store/hooks";
-import { logout } from "@/store/slices/authSlice";
+import { clearPersistedAuth } from "@/store/slices/authSlice";
 import { useLogout, resolveAvatarUrl } from "@/hooks/api/auth";
 import {
   useMyEarnings,
@@ -221,7 +221,7 @@ export default function TutorProfileScreen() {
           ]}
           onPress={async () => {
             await logoutMutation.mutateAsync().catch(() => {});
-            dispatch(logout());
+            dispatch(clearPersistedAuth() as any);
             router.replace("/sign-in");
           }}
         >

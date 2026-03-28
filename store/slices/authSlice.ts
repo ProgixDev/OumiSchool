@@ -1,4 +1,5 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type UserRole = "parent" | "child" | "tutor";
 
@@ -80,3 +81,75 @@ export const { loginStart, loginSuccess, loginFailure, logout, updateUser } =
   authSlice.actions;
 
 export default authSlice.reducer;
+
+// ── Persistence thunks ────────────────────────────────────────────────────────
+
+const AUTH_STORAGE_KEY = "@persisted_auth";
+
+export const saveAuthState =
+  (payload: { user: User; token: string }) => async (dispatch: any) => {
+    // Dispatch synchronously first so Redux state is updated before the caller
+    // continues (e.g. navigating to a guarded route).
+    dispatch(loginSuccess(payload));
+    try {
+      await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(payload));
+    } catch (error) {
+      console.error("Failed to save auth state:", error);
+    }
+  };
+
+export const loadPersistedAuth = () => async (dispatch: any) => {
+  try {
+    const raw = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return false;
+
+    const parsed = JSON.parse(raw) as { user: User; token: string };
+
+    if (
+      !parsed.user?.id ||
+      !parsed.user?.email ||
+      !parsed.user?.role ||
+      !parsed.token
+    ) {
+      await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
+      return false;
+    }
+
+    if (!["parent", "tutor", "child"].includes(parsed.user.role)) {
+      await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
+      return false;
+    }
+
+    dispatch(loginSuccess(parsed));
+    return true;
+  } catch (error) {
+    console.error("Failed to load persisted auth:", error);
+    await AsyncStorage.removeItem(AUTH_STORAGE_KEY).catch(() => {});
+    return false;
+  }
+};
+
+export const clearPersistedAuth = () => async (dispatch: any) => {
+  try {
+    await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
+  } catch (error) {
+    console.error("Failed to clear persisted auth:", error);
+  }
+  dispatch(logout());
+};
+
+export const saveUserUpdate =
+  (updates: Partial<User>) => async (dispatch: any, getState: any) => {
+    dispatch(updateUser(updates));
+    try {
+      const { auth } = getState();
+      if (auth.user && auth.token) {
+        await AsyncStorage.setItem(
+          AUTH_STORAGE_KEY,
+          JSON.stringify({ user: auth.user, token: auth.token }),
+        );
+      }
+    } catch (error) {
+      console.error("Failed to persist user update:", error);
+    }
+  };

@@ -418,7 +418,7 @@ export default function TutorRequestsScreen() {
                 <View style={styles.priceRow}>
                   <Clock size={12} color="#64748B" />
                   <Text style={styles.priceText}>
-                    {request.pricePerHour} MAD / heure
+                    {request.pricePerHour} € / heure
                   </Text>
                 </View>
 
