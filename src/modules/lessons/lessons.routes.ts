@@ -51,6 +51,13 @@ seriesRouter.delete(
 export const lessonsRouter = Router();
 
 lessonsRouter.get(
+  "/assigned",
+  authenticate,
+  requireRole(UserRole.CHILD),
+  asyncHandler(controller.getMyAssignedLessons),
+);
+
+lessonsRouter.get(
   "/",
   validate(ListLessonsQuerySchema, "query"),
   asyncHandler(controller.listLessons),

@@ -74,6 +74,15 @@ export async function deleteLesson(req: Request, res: Response): Promise<void> {
   sendNoContent(res);
 }
 
+// ─── Child assigned lessons ──────────────────────────────────────────────────
+
+export async function getMyAssignedLessons(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(res, await service.getChildAssignedLessons(req.user!.userId));
+}
+
 // ─── Tutor grouped view ───────────────────────────────────────────────────────
 
 export async function getTutorLessonsGrouped(

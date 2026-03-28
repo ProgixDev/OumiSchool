@@ -130,6 +130,10 @@ export async function updateLesson(
   return repo.updateLesson(id, lessonData);
 }
 
+export function getChildAssignedLessons(userId: string) {
+  return repo.findChildAssignedLessons(userId);
+}
+
 export async function deleteLesson(userId: string, role: string, id: string) {
   const lesson = await repo.findLessonById(id);
   if (!lesson) throw new NotFoundError("Lesson not found");

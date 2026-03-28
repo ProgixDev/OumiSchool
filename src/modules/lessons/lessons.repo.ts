@@ -125,6 +125,19 @@ export async function replaceLessonMaterials(
   ]);
 }
 
+export function findChildAssignedLessons(
+  userId: string,
+  db: DbClient = prisma,
+) {
+  return db.childLessonAssignment.findMany({
+    where: { child: { userId } },
+    include: {
+      lesson: { include: lessonInclude },
+    },
+    orderBy: { assignedAt: "desc" },
+  });
+}
+
 export function findTutorLessonsGrouped(
   tutorId: string,
   db: DbClient = prisma,
