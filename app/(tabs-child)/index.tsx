@@ -20,8 +20,10 @@ import { FONTS } from "@/config/fonts";
 import { useAppSelector } from "@/store/hooks";
 import { AnimatedSection } from "@/components/ui";
 import { useSessions } from "@/hooks/api/sessions";
+import { useMyAssignedLessons } from "@/hooks/api/lessons";
 import { resolveSubjectDisplayName } from "@/utils/sessionDisplay";
 import { useTheme } from "@/hooks/use-theme";
+import { BookOpen } from "lucide-react-native";
 import { ThemeColors } from "@/constants/theme";
 
 const DAY_META = [
@@ -55,6 +57,7 @@ export default function ChildDashboard() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const user = useAppSelector((state) => state.auth.user);
   const { data: sessionsData = [] } = useSessions();
+  const { data: assignedLessons = [] } = useMyAssignedLessons();
   const [selectedDay, setSelectedDay] = useState(
     DAY_META[new Date().getDay()].jour,
   );
@@ -382,6 +385,57 @@ export default function ChildDashboard() {
             </View>
           )}
         </View>
+
+        {/* LEÇONS ASSIGNÉES */}
+        {assignedLessons.length > 0 && (
+          <View style={styles.sectionContainer}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Leçons assignées</Text>
+            </View>
+            {assignedLessons.map((assignment) => {
+              const accent = getLessonColor(
+                assignment.lesson.title || assignment.id,
+              );
+              return (
+                <View
+                  key={assignment.id}
+                  style={[
+                    styles.lessonCard,
+                    { marginLeft: 0, marginBottom: 10 },
+                  ]}
+                >
+                  <View
+                    style={[styles.lessonColorBar, { backgroundColor: accent }]}
+                  />
+                  <View style={styles.lessonContent}>
+                    <View style={{ flex: 1 }}>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 4,
+                        }}
+                      >
+                        <BookOpen size={12} color={accent} />
+                        <Text style={[styles.subjectTag, { color: accent }]}>
+                          Leçon assignée
+                        </Text>
+                      </View>
+                      <Text style={styles.lessonTitle}>
+                        {assignment.lesson.title}
+                      </Text>
+                      {assignment.lesson.description && (
+                        <Text style={styles.durationText} numberOfLines={2}>
+                          {assignment.lesson.description}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
 
         {/* ASSISTANT IA */}
         <View style={styles.coachWrapper}>

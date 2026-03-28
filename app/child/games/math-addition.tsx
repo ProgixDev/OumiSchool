@@ -14,11 +14,16 @@ import { LinearGradient } from "expo-linear-gradient";
 import { FONTS } from "@/config/fonts";
 import { useTheme } from "@/hooks/use-theme";
 import { type ThemeColors } from "@/constants/theme";
+import { useProfile } from "@/hooks/api/auth";
+import { useRecordActivity } from "@/hooks/api/performance";
 
 export default function MathAdditionGame() {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { data: profile } = useProfile();
+  const childId = profile?.child?.id ?? "";
+  const recordActivity = useRecordActivity(childId);
   const [score, setScore] = useState(0);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [num1, setNum1] = useState(0);
@@ -87,8 +92,12 @@ export default function MathAdditionGame() {
       if (currentQuestion + 1 < totalQuestions) {
         setCurrentQuestion(currentQuestion + 1);
         generateQuestion();
-      } else {
-        // Game finished
+      } else if (childId) {
+        recordActivity.mutate({
+          activityType: "game",
+          score: isCorrect ? score + 10 : score,
+          notes: "math-addition",
+        });
       }
     }, 1000);
   };

@@ -1,6 +1,12 @@
 import { Tabs, useRouter } from "expo-router";
 import React, { useEffect, useMemo } from "react";
-import { BookMarked, BookOpen, User } from "lucide-react-native";
+import {
+  BookMarked,
+  BookOpen,
+  Gamepad2,
+  TrendingUp,
+  User,
+} from "lucide-react-native";
 import { View, StyleSheet, Pressable, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -98,10 +104,24 @@ export default function ChildTabLayout() {
         }}
       />
       <Tabs.Screen
+        name="exercises"
+        options={{
+          title: "Jeux",
+          tabBarIcon: ({ color }) => <Gamepad2 size={22} color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="resources"
         options={{
           title: "Biblio",
           tabBarIcon: ({ color }) => <BookMarked size={22} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="progress"
+        options={{
+          title: "Progrès",
+          tabBarIcon: ({ color }) => <TrendingUp size={22} color={color} />,
         }}
       />
       <Tabs.Screen

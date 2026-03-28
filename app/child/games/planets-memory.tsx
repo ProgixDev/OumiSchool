@@ -9,6 +9,8 @@ import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { useTheme } from "@/hooks/use-theme";
 import { type ThemeColors } from "@/constants/theme";
+import { useProfile } from "@/hooks/api/auth";
+import { useRecordActivity } from "@/hooks/api/performance";
 
 const PLANETS = [
   { id: 1, name: "Mercure", emoji: "☿️", color: "#94A3B8" },
@@ -33,6 +35,9 @@ export default function PlanetsMemoryGame() {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { data: profile } = useProfile();
+  const childId = profile?.child?.id ?? "";
+  const recordActivity = useRecordActivity(childId);
   const [score, setScore] = useState(0);
   const [moves, setMoves] = useState(0);
   const [cards, setCards] = useState<Card[]>([]);
@@ -73,6 +78,13 @@ export default function PlanetsMemoryGame() {
         );
         if (allMatched) {
           setGameWon(true);
+          if (childId) {
+            recordActivity.mutate({
+              activityType: "game",
+              score: score + 20,
+              notes: "planets-memory",
+            });
+          }
         }
       } else {
         // No match, flip back
@@ -88,7 +100,7 @@ export default function PlanetsMemoryGame() {
       setFlippedCards([]);
       setCanFlip(true);
     }, 1000);
-  }, [flippedCards, cards]);
+  }, [flippedCards, cards, score, childId]);
 
   useEffect(() => {
     if (flippedCards.length === 2) {

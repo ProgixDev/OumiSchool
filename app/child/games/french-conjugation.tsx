@@ -9,6 +9,8 @@ import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { useTheme } from "@/hooks/use-theme";
 import { type ThemeColors } from "@/constants/theme";
+import { useProfile } from "@/hooks/api/auth";
+import { useRecordActivity } from "@/hooks/api/performance";
 
 const VERBS = [
   {
@@ -65,6 +67,9 @@ export default function FrenchConjugationGame() {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { data: profile } = useProfile();
+  const childId = profile?.child?.id ?? "";
+  const recordActivity = useRecordActivity(childId);
   const [score, setScore] = useState(0);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [userAnswer, setUserAnswer] = useState("");
@@ -99,6 +104,12 @@ export default function FrenchConjugationGame() {
       setUserAnswer("");
       if (currentQuestion + 1 < totalQuestions) {
         setCurrentQuestion(currentQuestion + 1);
+      } else if (childId) {
+        recordActivity.mutate({
+          activityType: "game",
+          score: isCorrect ? score + 10 : score,
+          notes: "french-conjugation",
+        });
       }
     }, 1500);
   };

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { subjectsApi } from "./api";
 import { subjectKeys } from "./keys";
@@ -22,5 +23,5 @@ export function useSubject(id: string) {
 /** Convenience: returns a Map<id, Subject> for fast lookup by ID */
 export function useSubjectMap() {
   const { data = [] } = useSubjects();
-  return new Map(data.map((s) => [s.id, s]));
+  return useMemo(() => new Map(data.map((s) => [s.id, s])), [data]);
 }

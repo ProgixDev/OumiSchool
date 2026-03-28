@@ -50,6 +50,12 @@ import {
 } from "@/hooks/api/parent";
 import { resolveAvatarUrl } from "@/hooks/api/auth";
 import { useSessions } from "@/hooks/api/sessions";
+import {
+  useChildLessons,
+  useAssignLesson,
+  useRemoveLesson,
+} from "@/hooks/api/lessons";
+import AssignLessonModal from "@/components/AssignLessonModal";
 import { resolveSubjectDisplayName } from "@/utils/sessionDisplay";
 import { THEME } from "@/config/theme";
 import { useTheme } from "@/hooks/use-theme";
@@ -146,6 +152,14 @@ export default function ChildDetailsScreen() {
   const uploadChildAvatar = useUploadChildAvatar();
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
   const { data: sessionsData = [] } = useSessions();
+  const { data: assignedLessons = [] } = useChildLessons(childId);
+  const assignLessonMutation = useAssignLesson();
+  const removeLessonMutation = useRemoveLesson();
+  const [assignModalVisible, setAssignModalVisible] = useState(false);
+  const assignedLessonIds = useMemo(
+    () => assignedLessons.map((a) => a.lessonId),
+    [assignedLessons],
+  );
 
   const localChild = useAppSelector((state) =>
     state.children.children.find((c) => c.id === childId),
@@ -786,6 +800,76 @@ export default function ChildDetailsScreen() {
           <ChevronRight size={18} color={colors.textMuted} />
         </TouchableOpacity>
 
+        {/* Leçons assignées */}
+        <View style={styles.section}>
+          <View style={styles.sectionTitleContainer}>
+            <BookOpen size={18} color={childColor} />
+            <Text style={styles.sectionTitle}>Leçons assignées</Text>
+          </View>
+          {assignedLessons.length === 0 ? (
+            <View style={styles.emptyActivity}>
+              <Text style={styles.emptyActivityText}>
+                Aucune leçon assignée
+              </Text>
+            </View>
+          ) : (
+            assignedLessons.map((assignment) => (
+              <View key={assignment.id} style={styles.sessionCard}>
+                <View style={styles.sessionHeader}>
+                  <View style={styles.sessionInfo}>
+                    <Text style={styles.sessionTutor}>
+                      {assignment.lesson.title}
+                    </Text>
+                    {assignment.lesson.description && (
+                      <Text style={styles.sessionSubject}>
+                        {assignment.lesson.description}
+                      </Text>
+                    )}
+                    <Text style={styles.sessionDate}>
+                      {new Date(assignment.assignedAt).toLocaleDateString(
+                        "fr-FR",
+                        {
+                          day: "numeric",
+                          month: "long",
+                          year: "numeric",
+                        },
+                      )}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() =>
+                      removeLessonMutation.mutate({
+                        childId,
+                        lessonId: assignment.lessonId,
+                      })
+                    }
+                    style={styles.removeButton}
+                  >
+                    <Trash2 size={16} color="#EF4444" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))
+          )}
+          <TouchableOpacity
+            onPress={() => setAssignModalVisible(true)}
+            style={[styles.scheduleCard, { borderColor: childColor + "30" }]}
+          >
+            <View style={styles.scheduleCardContent}>
+              <View
+                style={[
+                  styles.scheduleIcon,
+                  { backgroundColor: childColor + "15" },
+                ]}
+              >
+                <BookOpen size={20} color={childColor} />
+              </View>
+              <Text style={styles.scheduleTitle}>Assigner une leçon</Text>
+            </View>
+            <ChevronRight size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+        </View>
+
         {/* Activité récente — sessions with tutors */}
         <View style={styles.section}>
           <View style={styles.sectionTitleContainer}>
@@ -856,6 +940,16 @@ export default function ChildDetailsScreen() {
           )}
         </View>
       </ScrollView>
+
+      <AssignLessonModal
+        visible={assignModalVisible}
+        onClose={() => setAssignModalVisible(false)}
+        onAssign={(lessonIds) => {
+          assignLessonMutation.mutate({ childId, lessonIds });
+          setAssignModalVisible(false);
+        }}
+        assignedLessonIds={assignedLessonIds}
+      />
 
       {/* Edit BottomSheet */}
       <BottomSheet
@@ -1502,6 +1596,16 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 14,
       color: colors.textMuted,
       fontStyle: "italic",
+    },
+    removeButton: {
+      padding: 8,
+      borderRadius: 8,
+      backgroundColor: "#FEE2E2",
+    },
+    scheduleCardContent: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: 12,
     },
 
     // Edit form (in BottomSheet)
