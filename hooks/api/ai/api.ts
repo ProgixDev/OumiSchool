@@ -130,8 +130,10 @@ export const aiApi = {
   createSession: (body: { role: string; childId?: string; title?: string }) =>
     apiClient.post<ChatSessionDetail>("/ai/sessions", body),
 
-  listSessions: (page = 1, limit = 20) =>
-    apiClient.get<ChatSession[]>(`/ai/sessions?page=${page}&limit=${limit}`),
+  listSessions: (role: string, page = 1, limit = 20) =>
+    apiClient.get<ChatSession[]>(
+      `/ai/sessions?role=${role}&page=${page}&limit=${limit}`,
+    ),
 
   getSession: (sessionId: string) =>
     apiClient.get<ChatSessionDetail>(`/ai/sessions/${sessionId}`),

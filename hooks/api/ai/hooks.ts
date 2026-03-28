@@ -11,10 +11,11 @@ export function useAIConfig(role: string) {
   });
 }
 
-export function useChatSessions(page = 1, limit = 20) {
+export function useChatSessions(role: string, page = 1, limit = 20) {
   return useQuery({
-    queryKey: [...aiKeys.sessions(), { page, limit }],
-    queryFn: () => aiApi.listSessions(page, limit),
+    queryKey: [...aiKeys.sessions(), { role, page, limit }],
+    queryFn: () => aiApi.listSessions(role, page, limit),
+    enabled: !!role,
   });
 }
 

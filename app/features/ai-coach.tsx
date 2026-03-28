@@ -39,6 +39,8 @@ import {
   Edit,
   HelpCircle,
   Search,
+  Menu,
+  Plus,
 } from "lucide-react-native";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
@@ -59,7 +61,14 @@ import { useChildren } from "@/hooks/api/parent/hooks";
 import { Child } from "@/hooks/api/parent/api";
 import { streamChat } from "@/hooks/api/ai/api";
 
-import { TypingIndicator, MessageBubble, InputBar } from "@/components/ai-chat";
+import {
+  TypingIndicator,
+  MessageBubble,
+  InputBar,
+  SessionDrawer,
+} from "@/components/ai-chat";
+import { useChatSessions, useDeleteChatSession } from "@/hooks/api/ai/hooks";
+import { aiApi, ChatSession } from "@/hooks/api/ai/api";
 
 const iconComponents: Record<
   string,
@@ -346,9 +355,16 @@ export default function AICoachScreen() {
   );
   const [sessionId, setSessionId] = useState<string | undefined>();
   const [streamingContent, setStreamingContent] = useState("");
+  const [showSessionDrawer, setShowSessionDrawer] = useState(false);
   const abortRef = useRef<{ abort: () => void } | null>(null);
 
   const roleConfig = getRoleBasedConfig(user?.role || "child");
+  const {
+    data: sessions = [],
+    isLoading: sessionsLoading,
+    refetch: refetchSessions,
+  } = useChatSessions(user?.role || "child");
+  const deleteSession = useDeleteChatSession();
 
   useEffect(() => {
     if (messagesFromStore.length === 0 || currentRole !== user?.role) {
@@ -498,6 +514,54 @@ export default function AICoachScreen() {
     setSessionId(undefined);
   };
 
+  const handleNewChat = () => {
+    if (process.env.EXPO_OS === "ios") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    }
+    abortRef.current?.abort();
+    setSessionId(undefined);
+    dispatch(clearMessages());
+    setStreamingContent("");
+    setShowSessionDrawer(false);
+  };
+
+  const handleSelectSession = async (session: ChatSession) => {
+    if (process.env.EXPO_OS === "ios") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    setShowSessionDrawer(false);
+    abortRef.current?.abort();
+
+    // Load session messages
+    setSessionId(session.id);
+    dispatch(clearMessages());
+    setStreamingContent("");
+
+    try {
+      const detail = await aiApi.getSession(session.id);
+      for (const msg of detail.messages) {
+        dispatch(
+          addMessage({
+            id: msg.id,
+            type: msg.role === "user" ? "user" : "ai",
+            content: msg.content,
+            timestamp: msg.createdAt,
+          }),
+        );
+      }
+    } catch {
+      // Session may have been deleted, refresh list
+      refetchSessions();
+    }
+  };
+
+  const handleDeleteSession = (id: string) => {
+    deleteSession.mutate(id);
+    if (sessionId === id) {
+      handleNewChat();
+    }
+  };
+
   // Cleanup abort controller on unmount
   useEffect(() => {
     return () => {
@@ -576,7 +640,14 @@ export default function AICoachScreen() {
               <ArrowLeft size={20} color={COLORS.neutral.white} />
             </TouchableOpacity>
 
-            <View
+            <TouchableOpacity
+              onPress={() => {
+                if (process.env.EXPO_OS === "ios") {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }
+                refetchSessions();
+                setShowSessionDrawer(true);
+              }}
               style={{
                 width: 32,
                 height: 32,
@@ -586,8 +657,8 @@ export default function AICoachScreen() {
                 alignItems: "center",
               }}
             >
-              <Sparkles size={16} color="white" />
-            </View>
+              <Menu size={16} color="white" />
+            </TouchableOpacity>
 
             <View style={{ flex: 1 }}>
               <View
@@ -662,6 +733,20 @@ export default function AICoachScreen() {
                 )}
               </TouchableOpacity>
             )}
+
+            <TouchableOpacity
+              onPress={handleNewChat}
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 15,
+                backgroundColor: "rgba(255,255,255,0.2)",
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              <Plus size={16} color={COLORS.neutral.white} />
+            </TouchableOpacity>
           </View>
         </LinearGradient>
 
@@ -1026,6 +1111,17 @@ export default function AICoachScreen() {
         isOpen={showChildSelector}
         onClose={() => setShowChildSelector(false)}
         onSelectChild={handleSelectChild}
+      />
+      <SessionDrawer
+        visible={showSessionDrawer}
+        onClose={() => setShowSessionDrawer(false)}
+        sessions={sessions}
+        isLoading={sessionsLoading}
+        activeSessionId={sessionId}
+        onSelectSession={handleSelectSession}
+        onNewChat={handleNewChat}
+        onDeleteSession={handleDeleteSession}
+        gradientColors={gradientColors}
       />
     </>
   );

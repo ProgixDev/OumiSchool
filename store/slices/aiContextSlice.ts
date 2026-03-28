@@ -1,5 +1,5 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { UserRole } from "./authSlice";
+import { UserRole, logout } from "./authSlice";
 import { AIContext, RoleBasedPrompts, AIChatMessage } from "@/types";
 
 interface AIContextState {
@@ -83,6 +83,9 @@ export const aiContextSlice = createSlice({
         },
       ];
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(logout, () => initialState);
   },
 });
 
