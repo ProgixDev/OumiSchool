@@ -7,20 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+### Fixed
 
-- Resource activity endpoint for tutors to see who accessed their resources
-- Resource activity endpoint for admins
-- Admin file serving endpoint with download support
-- Batch loading of activity data when tutors list their own resources
+- **AI Chat Privacy (Critical):** Sessions are now filtered by `role` in addition to `userId` — parents no longer see tutor conversations and vice versa
+  - `listSessions()` filters by `userId + role + status`
+  - `getSession()` validates `role` ownership before returning session data
+  - `deleteSession()` scoped to the authenticated user's role
+  - `getOrCreateSession()` verifies `role` match when reusing an existing session
+  - All controllers enforce `req.user.role` from JWT — client-supplied `role` in request body is overridden server-side to prevent spoofing
+  - `createSessionHandler` also enforces `req.user.role` over body payload
 
 ### Changed
 
-- Simplified resource types to document, video, and interactive
-- Tutor resource listing no longer runs unnecessary entitlement checks
-- Version set to 0.1.0
-
-### Removed
-
-- Audio, image, and other resource types
-- Upload rules for removed resource types
+- Replaced `@@index([userId, status])` with `@@index([userId, role, status])` on `ChatSession` for optimized role-scoped queries

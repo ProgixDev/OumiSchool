@@ -6,7 +6,10 @@ import { NotFoundError, UnauthorizedError } from "../../shared/errors/AppError";
 // ─── POST /ai/chat ──────────────────────────────────────────────────────────
 export async function chatHandler(req: Request, res: Response): Promise<void> {
   if (!req.user) throw new UnauthorizedError();
-  const result = await service.chat(req.user.userId, req.body);
+  const result = await service.chat(req.user.userId, {
+    ...req.body,
+    role: req.user.role,
+  });
   sendSuccess(res, result);
 }
 
@@ -34,7 +37,7 @@ export async function chatStreamHandler(
 
   await service.chatStream(
     userId,
-    req.body,
+    { ...req.body, role: req.user.role },
     // onChunk — send delta text to client
     (chunk) => {
       if (closed) return;
@@ -74,7 +77,10 @@ export async function createSessionHandler(
   res: Response,
 ): Promise<void> {
   if (!req.user) throw new UnauthorizedError();
-  const session = await service.createSession(req.user.userId, req.body);
+  const session = await service.createSession(req.user.userId, {
+    ...req.body,
+    role: req.user.role,
+  });
   sendCreated(res, session);
 }
 
@@ -86,7 +92,12 @@ export async function listSessionsHandler(
   if (!req.user) throw new UnauthorizedError();
   const page = parseInt(req.query.page as string) || 1;
   const limit = parseInt(req.query.limit as string) || 20;
-  const result = await service.listSessions(req.user.userId, page, limit);
+  const result = await service.listSessions(
+    req.user.userId,
+    req.user.role,
+    page,
+    limit,
+  );
   sendSuccess(res, result.sessions, 200, result.meta);
 }
 
@@ -99,6 +110,7 @@ export async function getSessionHandler(
   const session = await service.getSession(
     req.params.sessionId,
     req.user.userId,
+    req.user.role,
   );
   if (!session) throw new NotFoundError("Session not found");
   sendSuccess(res, session);
@@ -110,7 +122,11 @@ export async function deleteSessionHandler(
   res: Response,
 ): Promise<void> {
   if (!req.user) throw new UnauthorizedError();
-  await service.deleteSession(req.params.sessionId, req.user.userId);
+  await service.deleteSession(
+    req.params.sessionId,
+    req.user.userId,
+    req.user.role,
+  );
   sendSuccess(res, { deleted: true });
 }
 

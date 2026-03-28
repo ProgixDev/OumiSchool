@@ -726,7 +726,7 @@ model ChatSession {
 
   messages ChatMessage[]
 
-  @@index([userId, status])
+  @@index([userId, role, status])
   @@index([userId, updatedAt])
 }
 

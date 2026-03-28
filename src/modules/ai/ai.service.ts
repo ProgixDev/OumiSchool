@@ -359,14 +359,21 @@ export async function createSession(userId: string, input: CreateSessionInput) {
   });
 }
 
-export async function listSessions(userId: string, page = 1, limit = 20) {
+export async function listSessions(
+  userId: string,
+  role: string,
+  page = 1,
+  limit = 20,
+) {
   const safePage = Math.max(1, page);
   const safeLimit = Math.min(Math.max(1, limit), 50);
   const skip = (safePage - 1) * safeLimit;
 
+  const where = { userId, role, status: "active" };
+
   const [sessions, total] = await Promise.all([
     prisma.chatSession.findMany({
-      where: { userId, status: "active" },
+      where,
       orderBy: { updatedAt: "desc" },
       skip,
       take: safeLimit,
@@ -375,7 +382,7 @@ export async function listSessions(userId: string, page = 1, limit = 20) {
         _count: { select: { messages: true } },
       },
     }),
-    prisma.chatSession.count({ where: { userId, status: "active" } }),
+    prisma.chatSession.count({ where }),
   ]);
 
   return {
@@ -399,18 +406,26 @@ export async function listSessions(userId: string, page = 1, limit = 20) {
   };
 }
 
-export async function getSession(sessionId: string, userId: string) {
+export async function getSession(
+  sessionId: string,
+  userId: string,
+  role: string,
+) {
   return prisma.chatSession.findFirst({
-    where: { id: sessionId, userId, status: "active" },
+    where: { id: sessionId, userId, role, status: "active" },
     include: {
       messages: { orderBy: { createdAt: "asc" } },
     },
   });
 }
 
-export async function deleteSession(sessionId: string, userId: string) {
+export async function deleteSession(
+  sessionId: string,
+  userId: string,
+  role: string,
+) {
   const result = await prisma.chatSession.updateMany({
-    where: { id: sessionId, userId, status: "active" },
+    where: { id: sessionId, userId, role, status: "active" },
     data: { status: "deleted", deletedAt: new Date() },
   });
   return result.count > 0;
@@ -449,9 +464,14 @@ async function getOrCreateSession(
   input: AIChatInput,
 ): Promise<{ sessionId: string; isNew: boolean }> {
   if (input.sessionId) {
-    // Verify the session belongs to this user and is active
+    // Verify the session belongs to this user+role and is active
     const session = await prisma.chatSession.findFirst({
-      where: { id: input.sessionId, userId, status: "active" },
+      where: {
+        id: input.sessionId,
+        userId,
+        role: input.role,
+        status: "active",
+      },
       select: { id: true },
     });
     if (!session)
