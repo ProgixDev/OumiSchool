@@ -20,5 +20,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Interactive Resource Viewer:** Interactive HTML resources (e.g. multiplication games) now render with full JavaScript interactivity in the in-app WebViewViewer across all roles (parent, child, tutor)
+  - Added `originWhitelist`, `mixedContentMode`, and `allowsInlineMediaPlayback` WebView props for robust content rendering
+  - Removed tutor-only "Lancer" button — all roles now use the same in-app viewer
+
+### Removed
+
+- **Tutor "Lancer" button:** Removed external browser launch for interactive resources — no longer needed since in-app viewer now works correctly
+- **`useGenerateViewToken` / `handleLaunchInteractive`** from tutor resources screen — unused after standardization
+
+### Changed
+
+- **Interactive resource preview URL:** Tutor resources screen now points to the API directly (`EXPO_PUBLIC_API_URL`) instead of proxying through the web app (`EXPO_PUBLIC_WEB_URL`)
+
+### Fixed
+
 - **AI Chat Privacy:** `listSessions` API hook now passes the user's role, ensuring only same-role sessions are returned
 - **Logout Cleanup:** AI context slice (messages, context, typing state) fully resets on logout via `extraReducers` listening to the `logout` action

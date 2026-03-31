@@ -86,6 +86,9 @@ export function WebViewViewer({
                 javaScriptEnabled
                 domStorageEnabled
                 startInLoadingState={false}
+                originWhitelist={["*"]}
+                mixedContentMode="always"
+                allowsInlineMediaPlayback
               />
               {webViewLoading && (
                 <View style={styles.loadingOverlay}>

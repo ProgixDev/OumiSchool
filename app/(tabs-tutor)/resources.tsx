@@ -10,7 +10,6 @@ import {
   Pressable,
   ActivityIndicator,
   RefreshControl,
-  Linking,
   KeyboardAvoidingView,
   Platform,
   Animated,
@@ -59,7 +58,6 @@ import {
   useResources,
   useUploadResource,
   useUpdateResource,
-  useGenerateViewToken,
   resolveResourceUrl,
   type ResourceActivity,
 } from "@/hooks/api/resources";
@@ -853,7 +851,6 @@ export default function TutorResourcesScreen() {
   const isFirstLoad = isLoading && !isFetched;
   const updateMutation = useUpdateResource();
   const uploadResourceMutation = useUploadResource();
-  const generateViewTokenMutation = useGenerateViewToken();
 
   const [modalVisible, setModalVisible] = useState(false);
   const [modalConfig, setModalConfig] = useState<{
@@ -1310,25 +1307,6 @@ export default function TutorResourcesScreen() {
     }
   };
 
-  const handleLaunchInteractive = async (resource: Resource) => {
-    try {
-      const { token } = await generateViewTokenMutation.mutateAsync(
-        resource.id,
-      );
-      const webBase = (
-        process.env.EXPO_PUBLIC_WEB_URL ?? "https://admin.oumischool.com"
-      ).replace(/\/+$/, "");
-      const viewUrl = `${webBase}/resource/${resource.id}/view?token=${token}`;
-      await Linking.openURL(viewUrl);
-    } catch {
-      showFeedbackModal(
-        "error",
-        "Erreur",
-        "Impossible de lancer la ressource interactive.",
-      );
-    }
-  };
-
   const renderResourceCard = (resource: Resource) => {
     const TypeIcon = TYPE_ICONS[resource.type] || FileText;
     const typeStyle = TYPE_COLORS[resource.type] || TYPE_COLORS.other;
@@ -1418,18 +1396,6 @@ export default function TutorResourcesScreen() {
         </View>
 
         <View style={styles.cardActions}>
-          {resource.type === "interactive" && (
-            <TouchableOpacity
-              style={styles.actionBtn}
-              onPress={() => handleLaunchInteractive(resource)}
-              disabled={generateViewTokenMutation.isPending}
-            >
-              <Globe size={16} color="#00838F" />
-              <Text style={[styles.actionText, { color: "#00838F" }]}>
-                {generateViewTokenMutation.isPending ? "Chargement…" : "Lancer"}
-              </Text>
-            </TouchableOpacity>
-          )}
           <TouchableOpacity
             style={styles.actionBtn}
             onPress={() => {
