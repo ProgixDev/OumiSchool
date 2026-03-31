@@ -45,10 +45,11 @@ export function useRequestDeletion() {
   });
 }
 
-export function useChildren() {
+export function useChildren(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: parentKeys.children(),
     queryFn: parentApi.getChildren,
+    enabled: options?.enabled ?? true,
   });
 }
 

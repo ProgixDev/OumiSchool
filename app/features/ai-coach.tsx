@@ -140,7 +140,7 @@ const ChildSelectorSheet: React.FC<ChildSelectorSheetProps> = ({
   onClose,
   onSelectChild,
 }) => {
-  const { data: children = [] } = useChildren();
+  const { data: children = [] } = useChildren({ enabled: true });
   const sheetRef = useRef<BottomSheet>(null);
   const snapPoints = useMemo(() => ["70%"], []);
 
@@ -343,7 +343,8 @@ export default function AICoachScreen() {
   const scrollViewRef = useRef<ScrollView>(null);
 
   const user = useAppSelector((state) => state.auth.user);
-  const { data: children = [] } = useChildren();
+  const isParent = user?.role === "parent";
+  const { data: children = [] } = useChildren({ enabled: isParent });
   const context = useAppSelector((state) => state.aiContext.context);
   const messagesFromStore = useAppSelector((state) => state.aiContext.messages);
   const isTypingFromStore = useAppSelector((state) => state.aiContext.isTyping);
@@ -378,6 +379,20 @@ export default function AICoachScreen() {
       dispatch(clearMessages());
     }
   }, [user?.role, currentRole, dispatch, messagesFromStore.length]);
+
+  useEffect(() => {
+    if (user?.role === "child" && user.id && !context.childId) {
+      dispatch(
+        setChildContext({
+          childId: user.id,
+          childData: {
+            id: user.id,
+            name: user.name || "Enfant",
+          },
+        }),
+      );
+    }
+  }, [user, context.childId, dispatch]);
 
   const messages = messagesFromStore;
   const isTyping = isTypingFromStore;
@@ -1107,11 +1122,13 @@ export default function AICoachScreen() {
           />
         </KeyboardAvoidingView>
       </View>
-      <ChildSelectorSheet
-        isOpen={showChildSelector}
-        onClose={() => setShowChildSelector(false)}
-        onSelectChild={handleSelectChild}
-      />
+      {isParent && (
+        <ChildSelectorSheet
+          isOpen={showChildSelector}
+          onClose={() => setShowChildSelector(false)}
+          onSelectChild={handleSelectChild}
+        />
+      )}
       <SessionDrawer
         visible={showSessionDrawer}
         onClose={() => setShowSessionDrawer(false)}

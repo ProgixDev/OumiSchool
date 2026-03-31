@@ -322,10 +322,7 @@ export default function LibraryScreen() {
   );
 
   const filteredResources = useMemo(() => {
-    const source =
-      activeTab === "owned"
-        ? ownedResources
-        : serverResources.filter((res) => !res.hasEntitlement);
+    const source = activeTab === "owned" ? ownedResources : serverResources;
     return source.filter((res) => {
       const matchesSubject =
         selectedSubject === "all" || res.subject === selectedSubject;
@@ -613,6 +610,23 @@ export default function LibraryScreen() {
                   ? `${(item.price / 100).toFixed(2)} €`
                   : "Payant"}
             </Text>
+          </View>
+        )}
+        {item.hasEntitlement && activeTab === "browse" && (
+          <View
+            style={{
+              position: "absolute",
+              top: 8,
+              right: 8,
+              backgroundColor: "#10B981",
+              borderRadius: 12,
+              width: 24,
+              height: 24,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <CheckCircle2 size={14} color="white" />
           </View>
         )}
       </HapticPressable>

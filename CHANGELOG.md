@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Library Browse Empty State (P8):** Browse tab now shows all published resources instead of hiding owned ones — removed `!res.hasEntitlement` filter from `filteredResources` memo; added green `CheckCircle2` badge on owned resources in browse view
+- **Child AI Assistant — Oumi (C2):** Child users can now access the AI coach without 403 errors — guarded `useChildren()` with `enabled: isParent`, hid `ChildSelectorSheet` for non-parent roles, auto-set child's own ID as AI context
+- **Revenue Week Filter (T4):** Tutor revenue list and session/resource counts now correctly filter by selected period (Semaine/Mois/Total) — added `filteredRevenue` memo used by list, counts, empty state, and PDF export
 - **Schedule Scrolling (T6):** Child home screen schedule timeline now scrolls smoothly on Android — added `nestedScrollEnabled` to the horizontal calendar strip to prevent gesture interception blocking the outer vertical scroll
 - **Child Calendar Week Navigation (C12):** Child dashboard calendar is no longer locked to the current week — prev/next arrows navigate between weeks, day-name string matching replaced with full date comparison so sessions correctly scope to the displayed week; calendar strip hides in week view
 - **Tutor Session Display (T8):** Tutor dashboard stats and planning grid now exclude CANCELLED and REJECTED sessions — client-side status filter added as a defensive layer alongside the server fix

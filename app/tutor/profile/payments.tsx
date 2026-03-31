@@ -74,23 +74,40 @@ export default function TutorPaymentsScreen() {
   );
   const allPayouts = Array.isArray(payoutsData) ? payoutsData : [];
 
-  const earnings = useMemo(() => {
+  const filteredRevenue = useMemo(() => {
+    if (selectedPeriod === "total") return allRevenue;
     if (selectedPeriod === "week") {
-      return allRevenue
-        .filter((r: any) => {
-          const date = r.session?.startTime
-            ? new Date(r.session.startTime)
-            : new Date(r.createdAt);
-          return date >= weekStart;
-        })
-        .reduce((sum: number, r: any) => sum + Number(r.net ?? 0), 0);
+      return allRevenue.filter((r: any) => {
+        const date = r.session?.startTime
+          ? new Date(r.session.startTime)
+          : new Date(r.createdAt);
+        return date >= weekStart;
+      });
     }
-    if (selectedPeriod === "month") return earningsData?.thisMonth ?? 0;
-    return earningsData?.total ?? 0;
-  }, [selectedPeriod, allRevenue, earningsData, weekStart]);
+    // month
+    const now = new Date();
+    return allRevenue.filter((r: any) => {
+      const date = r.session?.startTime
+        ? new Date(r.session.startTime)
+        : new Date(r.createdAt);
+      return (
+        date.getMonth() === now.getMonth() &&
+        date.getFullYear() === now.getFullYear()
+      );
+    });
+  }, [selectedPeriod, allRevenue, weekStart]);
 
-  const sessionCount = allRevenue.filter((r: any) => !!r.session).length;
-  const resourceCount = allRevenue.filter(
+  const earnings = useMemo(() => {
+    if (selectedPeriod === "month") return earningsData?.thisMonth ?? 0;
+    if (selectedPeriod === "total") return earningsData?.total ?? 0;
+    return filteredRevenue.reduce(
+      (sum: number, r: any) => sum + Number(r.net ?? 0),
+      0,
+    );
+  }, [selectedPeriod, filteredRevenue, earningsData]);
+
+  const sessionCount = filteredRevenue.filter((r: any) => !!r.session).length;
+  const resourceCount = filteredRevenue.filter(
     (r: any) => !r.session && !!r.resource,
   ).length;
 
@@ -103,24 +120,7 @@ export default function TutorPaymentsScreen() {
   const generateAndSharePdf = async () => {
     setIsGeneratingPdf(true);
     try {
-      const filtered = allRevenue.filter((r: any) => {
-        const date = r.session?.startTime
-          ? new Date(r.session.startTime)
-          : r.createdAt
-            ? new Date(r.createdAt)
-            : null;
-        if (!date) return true;
-        if (selectedPeriod === "week") return date >= weekStart;
-        if (selectedPeriod === "month") {
-          const now = new Date();
-          return (
-            date.getMonth() === now.getMonth() &&
-            date.getFullYear() === now.getFullYear()
-          );
-        }
-        return true;
-      });
-      const total = filtered.reduce(
+      const total = filteredRevenue.reduce(
         (sum: number, r: any) => sum + Number(r.net ?? 0),
         0,
       );
@@ -130,7 +130,7 @@ export default function TutorPaymentsScreen() {
           : selectedPeriod === "month"
             ? "Mois"
             : "Total";
-      const rows = filtered
+      const rows = filteredRevenue
         .map((r: any) => {
           const isResource = !r.session && !!r.resource;
           const label = isResource
@@ -236,7 +236,7 @@ export default function TutorPaymentsScreen() {
 
             {revenueLoading ? (
               <Text style={styles.emptyText}>Chargement...</Text>
-            ) : allRevenue.length === 0 ? (
+            ) : filteredRevenue.length === 0 ? (
               <View style={styles.emptyState}>
                 <Euro size={36} color={colors.textMuted} />
                 <Text style={styles.emptyTitle}>Aucun revenu</Text>
@@ -245,7 +245,7 @@ export default function TutorPaymentsScreen() {
                 </Text>
               </View>
             ) : (
-              allRevenue.map((revenue: any, index: number) => {
+              filteredRevenue.map((revenue: any, index: number) => {
                 const isResource = !revenue.session && !!revenue.resource;
                 const label = isResource
                   ? (revenue.resource?.title ?? "Ressource")
