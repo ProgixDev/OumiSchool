@@ -81,7 +81,7 @@ async function resolveSubjectName(subjectInput: string): Promise<string> {
 }
 
 export async function listResources(
-  filters: { uploaderId?: string; subject?: string } = {},
+  filters: { uploaderId?: string; subject?: string; grade?: string } = {},
   userId?: string,
 ) {
   const isOwner = !!filters.uploaderId && filters.uploaderId === userId;
@@ -307,6 +307,7 @@ export async function uploadResource(
     status: data.status ?? ResourceStatus.DRAFT,
     isPaid: data.isPaid ?? false,
     price: data.isPaid ? data.price : undefined,
+    grade: data.grade,
   });
 }
 
@@ -352,6 +353,7 @@ export async function updateResource(
     fileSize: data.fileSize,
     tags: data.tags ? Array.from(new Set(data.tags)) : undefined,
     status: data.status,
+    grade: data.grade,
   });
 }
 

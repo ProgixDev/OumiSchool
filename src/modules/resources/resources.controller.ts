@@ -60,14 +60,14 @@ export async function listResources(
   req: Request,
   res: Response,
 ): Promise<void> {
-  const { uploaderId, subject } = req.query as Record<
+  const { uploaderId, subject, grade } = req.query as Record<
     string,
     string | undefined
   >;
   const userId = req.user?.userId;
   sendSuccess(
     res,
-    await service.listResources({ uploaderId, subject }, userId),
+    await service.listResources({ uploaderId, subject, grade }, userId),
   );
 }
 

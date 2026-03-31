@@ -147,3 +147,17 @@ export const OrderStatus = {
   CANCELLED: "CANCELLED",
 } as const;
 export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus];
+
+export const Grade = {
+  MATERNELLE: "Maternelle",
+  CP: "CP",
+  CE1: "CE1",
+  CE2: "CE2",
+  CM1: "CM1",
+  CM2: "CM2",
+  SIXIEME: "6ème",
+  CINQUIEME: "5ème",
+  QUATRIEME: "4ème",
+  TROISIEME: "3ème",
+} as const;
+export type Grade = (typeof Grade)[keyof typeof Grade];

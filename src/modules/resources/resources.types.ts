@@ -1,8 +1,21 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { Grade } from "../../shared/constants/enums";
 
 const ResourceTypeSchema = z.enum(["document", "video", "interactive"]);
 const ResourceStatusSchema = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]);
+const GradeSchema = z.enum([
+  Grade.MATERNELLE,
+  Grade.CP,
+  Grade.CE1,
+  Grade.CE2,
+  Grade.CM1,
+  Grade.CM2,
+  Grade.SIXIEME,
+  Grade.CINQUIEME,
+  Grade.QUATRIEME,
+  Grade.TROISIEME,
+]);
 
 const TagsSchema = z.preprocess(
   (value) => {
@@ -47,6 +60,7 @@ export const UploadResourceSchema = z.object({
   status: ResourceStatusSchema.optional(),
   isPaid: z.boolean().optional(),
   price: z.number().int().positive().optional(), // price in cents
+  grade: GradeSchema.optional(),
 });
 
 export const UpdateResourceSchema = UploadResourceSchema.partial();
@@ -74,7 +88,15 @@ export const UploadResourceMultipartSchema = z.object({
     }
     return undefined;
   }, z.number().int().positive().optional()),
+  grade: GradeSchema.optional(),
 });
+
+export const ListResourcesQuerySchema = z.object({
+  uploaderId: z.string().uuid().optional(),
+  subject: z.string().optional(),
+  grade: z.string().optional(),
+});
+export type ListResourcesQuery = z.infer<typeof ListResourcesQuerySchema>;
 
 export type UploadResourceInput = z.infer<typeof UploadResourceSchema>;
 export type UpdateResourceInput = z.infer<typeof UpdateResourceSchema>;

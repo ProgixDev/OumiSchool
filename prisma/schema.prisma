@@ -504,6 +504,7 @@ model Resource {
   fileSize    String?
   isPaid      Boolean   @default(false)
   price       Int? // price in cents (e.g. 999 = $9.99)
+  grade       String?
   uploaderId  String
   uploader    User      @relation(fields: [uploaderId], references: [id])
   views       Int       @default(0)
@@ -521,6 +522,7 @@ model Resource {
   @@index([uploaderId])
   @@index([subject])
   @@index([isPaid])
+  @@index([grade])
 }
 
 ///////////////////////////

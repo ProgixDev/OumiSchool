@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Resource Grade Filtering (C3, C9):** Resources can now have an optional `grade` field — child library auto-filters to the child's grade level, showing only grade-appropriate and universal ("Tous niveaux") resources
+  - Added `grade String?` column to Resource model with database index
+  - `GET /resources` accepts `grade` query parameter
+  - Resource upload/update endpoints accept `grade` field
+  - Login response now includes `child` relation with `grade` for child users
+
 ### Fixed
 
 - **Tutor Session Filtering (T8):** `findTutorSessions` now restricts results to active statuses (`REQUESTED`, `ACCEPTED`, `PENDING_PAYMENT`, `SCHEDULED`) — previously returned all sessions including CANCELLED and REJECTED, inflating tutor dashboard week/today counts

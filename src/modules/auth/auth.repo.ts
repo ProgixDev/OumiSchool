@@ -6,6 +6,7 @@ export type DbClient = PrismaClient | Prisma.TransactionClient;
 const authUserInclude = {
   parent: true,
   tutor: true,
+  child: true,
 } satisfies Prisma.UserInclude;
 
 export function findUserByEmail(email: string, db: DbClient = prisma) {
