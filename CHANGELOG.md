@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Tutor Resources Free by Default (T1, T7):** Server now enforces `isPaid=false, price=null` for all tutor-uploaded resources — `uploadResource()` and `updateResource()` override any client-supplied `isPaid`/`price` when the uploader role is `TUTOR`; admin-uploaded resources retain full pricing support
+
 - **Tutor Session Filtering (T8):** `findTutorSessions` now restricts results to active statuses (`REQUESTED`, `ACCEPTED`, `PENDING_PAYMENT`, `SCHEDULED`) — previously returned all sessions including CANCELLED and REJECTED, inflating tutor dashboard week/today counts
 
 - **Interactive Resource Viewer:** Removed `Content-Security-Policy` header from interactive resource responses — `helmet()` default CSP (`script-src 'self'`) was blocking inline scripts and `onclick` handlers in the Android WebView, causing interactive HTML activities to load without JavaScript execution

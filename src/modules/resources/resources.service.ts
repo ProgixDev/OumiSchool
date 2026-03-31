@@ -293,6 +293,8 @@ export async function uploadResource(
         `Vous ne pouvez pas créer une ressource pour la matière "${subject}". Vos matières autorisées sont: ${tutorSubjects.join(", ")}`,
       );
     }
+    data.isPaid = false;
+    data.price = undefined;
   }
 
   return repo.createResource({
@@ -342,6 +344,11 @@ export async function updateResource(
         `Vous ne pouvez pas modifier la matière en "${subject}". Vos matières autorisées sont: ${tutorSubjects.join(", ")}`,
       );
     }
+  }
+
+  if (user.role === UserRole.TUTOR) {
+    data.isPaid = false;
+    data.price = undefined;
   }
 
   return repo.updateResource(id, {
