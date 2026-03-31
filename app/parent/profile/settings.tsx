@@ -13,6 +13,7 @@ import {
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
+import * as Haptics from "expo-haptics";
 import {
   ArrowLeft,
   User,
@@ -50,6 +51,15 @@ import { useCurrentSubscription } from "@/hooks/api/subscriptions";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
 
+const TIMEZONE_OPTIONS = [
+  { label: "Paris (UTC+1)", value: "Europe/Paris" },
+  { label: "UTC", value: "UTC" },
+  { label: "New York (UTC-5)", value: "America/New_York" },
+  { label: "Los Angeles (UTC-8)", value: "America/Los_Angeles" },
+  { label: "Casablanca (UTC+1)", value: "Africa/Casablanca" },
+  { label: "Dubai (UTC+4)", value: "Asia/Dubai" },
+] as const;
+
 export default function ParentSettingsScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
@@ -75,7 +85,6 @@ export default function ParentSettingsScreen() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const language = parentProfile?.preferredLanguage ?? "Français";
   const [sessionReminders, setSessionReminders] = useState(true);
   const [sessionConfirmations, setSessionConfirmations] = useState(true);
   const [sessionCancellations, setSessionCancellations] = useState(true);
@@ -84,6 +93,7 @@ export default function ParentSettingsScreen() {
   const [dataSharing, setDataSharing] = useState(false);
   const [analytics, setAnalytics] = useState(true);
   const timezone = parentProfile?.timezone ?? "Europe/Paris";
+  const [timezoneSheetVisible, setTimezoneSheetVisible] = useState(false);
 
   const [feedback, setFeedback] = useState<{
     visible: boolean;
@@ -230,6 +240,30 @@ export default function ParentSettingsScreen() {
     setNewPassword("");
     setConfirmPassword("");
     setSecuritySheetVisible(false);
+  };
+
+  const handleTimezoneSelect = (value: string) => {
+    Haptics.selectionAsync();
+    updateParentProfile.mutate(
+      { timezone: value },
+      {
+        onSuccess: () => {
+          setTimezoneSheetVisible(false);
+          showFeedback(
+            "success",
+            "Fuseau horaire mis à jour",
+            "Votre fuseau horaire a été enregistré.",
+          );
+        },
+        onError: () => {
+          showFeedback(
+            "error",
+            "Erreur",
+            "Impossible de mettre à jour le fuseau horaire.",
+          );
+        },
+      },
+    );
   };
 
   const handleChangePassword = async () => {
@@ -460,16 +494,23 @@ export default function ParentSettingsScreen() {
                 <Globe size={16} color={colors.textSecondary} />
                 <Text style={styles.preferenceLabel}>Langue</Text>
               </View>
-              <Text style={styles.preferenceValue}>{language}</Text>
+              <Text style={styles.preferenceValue}>Français</Text>
             </View>
 
-            <View style={styles.preferenceRow}>
+            <TouchableOpacity
+              style={styles.preferenceRow}
+              onPress={() => setTimezoneSheetVisible(true)}
+              activeOpacity={0.7}
+            >
               <View style={styles.preferenceLeft}>
                 <Clock size={16} color={colors.textSecondary} />
                 <Text style={styles.preferenceLabel}>Fuseau horaire</Text>
               </View>
-              <Text style={styles.preferenceValue}>{timezone}</Text>
-            </View>
+              <View style={styles.preferenceLeft}>
+                <Text style={styles.preferenceValue}>{timezone}</Text>
+                <ChevronRight size={14} color={colors.textMuted} />
+              </View>
+            </TouchableOpacity>
           </View>
 
           {/* Notifications */}
@@ -821,6 +862,46 @@ export default function ParentSettingsScreen() {
         </View>
       </BottomSheet>
 
+      <BottomSheet
+        visible={timezoneSheetVisible}
+        onClose={() => setTimezoneSheetVisible(false)}
+        title="Choisir le fuseau horaire"
+      >
+        <View style={styles.chipGrid}>
+          {TIMEZONE_OPTIONS.map((opt) => {
+            const isSelected = timezone === opt.value;
+            return (
+              <TouchableOpacity
+                key={opt.value}
+                style={[
+                  styles.chip,
+                  isSelected && {
+                    backgroundColor: colors.accent,
+                    borderColor: colors.accent,
+                  },
+                  !isSelected && {
+                    borderColor: colors.border,
+                    backgroundColor: colors.surfaceSecondary,
+                  },
+                ]}
+                onPress={() => handleTimezoneSelect(opt.value)}
+                disabled={updateParentProfile.isPending}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    isSelected && { color: "white", fontWeight: "700" },
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </BottomSheet>
+
       {feedback && (
         <FeedbackModal
           visible={feedback.visible}
@@ -1103,6 +1184,23 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 13,
       color: colors.textSecondary,
     },
+    chipGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 10,
+      paddingVertical: 8,
+    },
+    chip: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 20,
+      borderWidth: 1.5,
+      minWidth: 80,
+    },
+    chipText: { fontSize: 14, fontWeight: "600", color: colors.textPrimary },
     themeSelector: {
       flexDirection: "row",
       gap: 8,

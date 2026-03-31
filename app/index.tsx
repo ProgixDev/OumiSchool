@@ -50,36 +50,35 @@ function parseRole(raw: string): UserRole | null {
 }
 
 /** Fire-and-forget: refresh profile from API to keep persisted data fresh. */
-function backgroundRefresh(dispatch: AppDispatch) {
-  authApi
-    .getProfile()
-    .then(async (profile) => {
-      const appRole = parseRole(profile.role);
-      if (!appRole) return;
+async function backgroundRefresh(dispatch: AppDispatch) {
+  const currentToken = await getToken();
+  if (!currentToken) return;
 
-      const freshToken = await getToken();
-      if (!freshToken) return;
+  try {
+    const profile = await authApi.getProfile();
+    const appRole = parseRole(profile.role);
+    if (!appRole) return;
 
-      dispatch(
-        saveAuthState({
-          user: {
-            id: profile.id,
-            email: profile.email,
-            name: extractDisplayName(profile),
-            role: appRole,
-            avatar: extractAvatarUrl(profile),
-          },
-          token: freshToken,
-        }) as any,
-      );
-    })
-    .catch(async (err) => {
-      if (isAuthError(err)) {
-        await clearTokens();
-        dispatch(clearPersistedAuth() as any);
-      }
-      // Network errors: silently ignore — cached data stands
-    });
+    const freshToken = (await getToken()) ?? currentToken;
+    dispatch(
+      saveAuthState({
+        user: {
+          id: profile.id,
+          email: profile.email,
+          name: extractDisplayName(profile),
+          role: appRole,
+          avatar: extractAvatarUrl(profile),
+        },
+        token: freshToken,
+      }) as any,
+    );
+  } catch (err) {
+    if (isAuthError(err)) {
+      await clearTokens();
+      dispatch(clearPersistedAuth() as any);
+    }
+    // Network errors: silently ignore — cached data stands
+  }
 }
 
 export default function Index() {

@@ -44,3 +44,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **AI Chat Privacy:** `listSessions` API hook now passes the user's role, ensuring only same-role sessions are returned
 - **Logout Cleanup:** AI context slice (messages, context, typing state) fully resets on logout via `extraReducers` listening to the `logout` action
+- **Timezone Settings (T5, P9):** Parent can now tap "Fuseau horaire" to open a BottomSheet picker with 6 timezone options — selection persists via `updateParentProfile.mutate()` with haptic feedback and success/error modals; language row displays static "Français" (only supported language)
+- **Child Double Login (C5):** Child no longer needs to enter credentials twice — `setToken()`/`setRefreshToken()` and `saveAuthState()` are now awaited before navigation; `backgroundRefresh()` guards against missing tokens to prevent spurious logout; `clearPersistedAuth()` now clears both storage locations atomically; child tab layout defers guard evaluation by one tick for Redux hydration

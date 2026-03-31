@@ -1,5 +1,5 @@
 import { Tabs, useRouter } from "expo-router";
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   BookMarked,
   BookOpen,
@@ -78,8 +78,15 @@ function CustomTabBar({ state, descriptors, navigation }: any) {
 export default function ChildTabLayout() {
   const router = useRouter();
   const user = useAppSelector((state) => state.auth.user);
+  const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
+    const timer = setTimeout(() => setIsReady(true), 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!isReady) return;
     if (!user) {
       router.replace("/sign-in");
     } else if (user.role === "parent") {
@@ -87,9 +94,9 @@ export default function ChildTabLayout() {
     } else if (user.role === "tutor") {
       router.replace("/(tabs-tutor)");
     }
-  }, [user, router]);
+  }, [user, router, isReady]);
 
-  if (!user || user.role !== "child") return null;
+  if (!isReady || !user || user.role !== "child") return null;
 
   return (
     <Tabs

@@ -1,5 +1,6 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { clearTokens } from "@/hooks/api/client";
 
 export type UserRole = "parent" | "child" | "tutor";
 
@@ -132,6 +133,7 @@ export const loadPersistedAuth = () => async (dispatch: any) => {
 export const clearPersistedAuth = () => async (dispatch: any) => {
   try {
     await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
+    await clearTokens();
   } catch (error) {
     console.error("Failed to clear persisted auth:", error);
   }

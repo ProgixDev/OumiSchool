@@ -23,6 +23,7 @@ import {
   extractDisplayName,
   extractAvatarUrl,
 } from "@/hooks/api/auth";
+import { setToken, setRefreshToken } from "@/hooks/api/client";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
 
@@ -54,7 +55,11 @@ export default function SignInScreen() {
           "Ce rôle n'est pas supporté dans l'application mobile.",
         );
       }
-      dispatch(
+      // Write tokens to AsyncStorage before navigating.
+      // mutateAsync resolves before onSuccess, so we write here explicitly.
+      await setToken(data.tokens.accessToken);
+      await setRefreshToken(data.tokens.refreshToken);
+      await dispatch(
         saveAuthState({
           user: {
             id: data.user.id,
