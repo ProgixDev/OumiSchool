@@ -151,7 +151,9 @@ export const paymentsRepo = {
           where: { orderId },
           data: { status: "SCHEDULED" },
         });
-        console.log(`[webhook] session.updateMany for orderId=${orderId} — updated ${updateResult.count} row(s)`);
+        console.log(
+          `[webhook] session.updateMany for orderId=${orderId} — updated ${updateResult.count} row(s)`,
+        );
 
         // Create revenue records for each session in the order
         const paidSessions = await tx.session.findMany({
@@ -188,9 +190,8 @@ export const paymentsRepo = {
       }
 
       if (orderType === OrderType.RESOURCE) {
-        const resourceId = (order.metadata as Record<string, unknown>)?.resourceId as
-          | string
-          | undefined;
+        const resourceId = (order.metadata as Record<string, unknown>)
+          ?.resourceId as string | undefined;
         if (resourceId) {
           await tx.resourceEntitlement.upsert({
             where: {
@@ -244,13 +245,14 @@ export const paymentsRepo = {
       }
 
       if (orderType === OrderType.SUBSCRIPTION) {
-        const planId = (order.metadata as Record<string, unknown>)?.planId as string | undefined;
+        const planId = (order.metadata as Record<string, unknown>)?.planId as
+          | string
+          | undefined;
         if (planId) {
           const plan = await tx.plan.findUnique({ where: { id: planId } });
           if (plan) {
-            const metaExpiresAt = (order.metadata as Record<string, unknown>)?.newExpiresAt as
-              | string
-              | undefined;
+            const metaExpiresAt = (order.metadata as Record<string, unknown>)
+              ?.newExpiresAt as string | undefined;
             const expiresAt = metaExpiresAt
               ? new Date(metaExpiresAt)
               : (() => {
@@ -292,7 +294,9 @@ export const paymentsRepo = {
         where: { orderId, status: "PENDING_PAYMENT" },
         data: { status: "ACCEPTED", orderId: null },
       });
-      console.log(`[handlePaymentFailed] Reverted ${result.count} session(s) to ACCEPTED`);
+      console.log(
+        `[handlePaymentFailed] Reverted ${result.count} session(s) to ACCEPTED`,
+      );
     });
   },
 
@@ -305,9 +309,8 @@ export const paymentsRepo = {
       // Revoke resource entitlement if any
       const order = await tx.order.findUnique({ where: { id: orderId } });
       if (order?.type === OrderType.RESOURCE) {
-        const resourceId = (order.metadata as Record<string, unknown>)?.resourceId as
-          | string
-          | undefined;
+        const resourceId = (order.metadata as Record<string, unknown>)
+          ?.resourceId as string | undefined;
         if (resourceId) {
           await tx.resourceEntitlement.deleteMany({
             where: { orderId, parentId: order.parentId },

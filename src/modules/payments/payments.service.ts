@@ -584,7 +584,9 @@ export async function cancelSessionIntent(
     throw new ValidationError("Session is not pending payment");
   }
 
-  console.log(`[cancelSessionIntent] Reverting session ${sessionId}, orderId=${session.orderId}`);
+  console.log(
+    `[cancelSessionIntent] Reverting session ${sessionId}, orderId=${session.orderId}`,
+  );
 
   // Check actual Stripe PaymentIntent status before reverting — the payment
   // may have succeeded on Stripe's side even though the client reported an error.
@@ -594,9 +596,13 @@ export async function cancelSessionIntent(
     });
     if (order?.stripePaymentIntentId) {
       try {
-        const pi = await stripe.paymentIntents.retrieve(order.stripePaymentIntentId);
+        const pi = await stripe.paymentIntents.retrieve(
+          order.stripePaymentIntentId,
+        );
         if (pi.status === "succeeded") {
-          console.log(`[cancelSessionIntent] Stripe PI already succeeded — skipping cancel, letting webhook handle it`);
+          console.log(
+            `[cancelSessionIntent] Stripe PI already succeeded — skipping cancel, letting webhook handle it`,
+          );
           return;
         }
       } catch {
@@ -670,10 +676,14 @@ export async function handleStripeWebhook(
     };
     const orderId = pi.metadata?.orderId;
     const orderType = pi.metadata?.orderType;
-    console.log(`[webhook] payment_intent.succeeded — orderId=${orderId}, orderType=${orderType}`);
+    console.log(
+      `[webhook] payment_intent.succeeded — orderId=${orderId}, orderType=${orderType}`,
+    );
     if (orderId && orderType) {
       await repo.handlePaymentSuccess(orderId, orderType);
-      console.log(`[webhook] handlePaymentSuccess completed for order ${orderId}`);
+      console.log(
+        `[webhook] handlePaymentSuccess completed for order ${orderId}`,
+      );
       void notifyParentFromOrder(orderId, NotificationType.PAYMENT_RECEIVED);
 
       // Notify tutor that session payment succeeded

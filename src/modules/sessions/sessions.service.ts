@@ -310,9 +310,7 @@ export async function scheduleSession(
       where: { id: session.orderId },
     });
     if (!order || order.status !== "PAID") {
-      throw new DomainError(
-        "Cannot schedule session: payment not confirmed",
-      );
+      throw new DomainError("Cannot schedule session: payment not confirmed");
     }
   }
 
@@ -476,9 +474,7 @@ export async function completeSession(
   // Sessions cannot be marked complete before they end (15-min grace period)
   const gracePeriodMs = 15 * 60 * 1000;
   if (Date.now() < new Date(session.endTime).getTime() - gracePeriodMs) {
-    throw new DomainError(
-      "Session cannot be completed before it ends.",
-    );
+    throw new DomainError("Session cannot be completed before it ends.");
   }
 
   const updated = await prisma.$transaction(async (tx) => {
