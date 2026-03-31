@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- **Tutor Resource Pricing UI (T1, T7):** Removed the "Accès" paid/free chip toggle and price input from the tutor resource upload form — all tutor resources are now free by default; removed "Revenu estimé" stat card from the tutor dashboard
+
 - **Tutor "Lancer" button:** Removed external browser launch for interactive resources — no longer needed since in-app viewer now works correctly
 - **`useGenerateViewToken` / `handleLaunchInteractive`** from tutor resources screen — unused after standardization
 

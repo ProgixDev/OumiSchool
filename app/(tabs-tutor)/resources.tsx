@@ -915,8 +915,6 @@ export default function TutorResourcesScreen() {
     type: "document",
     subject: "",
     grade: "",
-    isPaid: false,
-    price: "",
     tags: [] as string[],
     uploadedFileName: "",
     uploadedFileUri: "",
@@ -932,15 +930,10 @@ export default function TutorResourcesScreen() {
       ? "Veuillez sélectionner un fichier"
       : null,
     subject: !newResource.subject ? "Veuillez sélectionner une matière" : null,
-    price:
-      newResource.isPaid && !newResource.price ? "Le prix est requis" : null,
   };
 
   const canPublish =
-    !formErrors.title &&
-    !formErrors.file &&
-    !formErrors.subject &&
-    !formErrors.price;
+    !formErrors.title && !formErrors.file && !formErrors.subject;
   const canDraft = !formErrors.title && !formErrors.file;
 
   const resetForm = () => {
@@ -950,8 +943,6 @@ export default function TutorResourcesScreen() {
       type: "document",
       subject: "",
       grade: "",
-      isPaid: false,
-      price: "",
       tags: [],
       uploadedFileName: "",
       uploadedFileUri: "",
@@ -1028,18 +1019,8 @@ export default function TutorResourcesScreen() {
     formData.append("subject", normalizedSubject);
     formData.append("type", newResource.type);
     formData.append("status", "PUBLISHED");
-    if (newResource.isPaid) {
-      formData.append("tags", "paid");
-      formData.append("tags", `price:${newResource.price}`);
-      formData.append("isPaid", "true");
-      formData.append(
-        "price",
-        String(Math.round(parseFloat(newResource.price) * 100)),
-      );
-    } else {
-      formData.append("tags", "free");
-      formData.append("isPaid", "false");
-    }
+    formData.append("tags", "free");
+    formData.append("isPaid", "false");
     for (const tag of newResource.tags) {
       formData.append("tags", tag);
     }
@@ -1093,18 +1074,8 @@ export default function TutorResourcesScreen() {
     formData.append("subject", normalizedSubject);
     formData.append("type", newResource.type);
     formData.append("status", "DRAFT");
-    if (newResource.isPaid) {
-      formData.append("tags", "paid");
-      formData.append("tags", `price:${newResource.price}`);
-      formData.append("isPaid", "true");
-      formData.append(
-        "price",
-        String(Math.round(parseFloat(newResource.price) * 100)),
-      );
-    } else {
-      formData.append("tags", "free");
-      formData.append("isPaid", "false");
-    }
+    formData.append("tags", "free");
+    formData.append("isPaid", "false");
     for (const tag of newResource.tags) {
       formData.append("tags", tag);
     }
@@ -1188,24 +1159,12 @@ export default function TutorResourcesScreen() {
       (acc: number, r: Resource) => acc + r.views,
       0,
     );
-    const paidResources = myResources.filter(
-      (r: Resource) => r.isPaid && r.status === "PUBLISHED",
-    );
-    const estimatedRevenue = paidResources.reduce(
-      (acc: number, r: Resource) => {
-        const price = r.price ?? 0;
-        return acc + price * r.downloads;
-      },
-      0,
-    );
-
     return {
       total,
       published,
       drafts,
       totalDownloads,
       totalViews,
-      estimatedRevenue,
     };
   }, [myResources]);
 
@@ -1526,20 +1485,6 @@ export default function TutorResourcesScreen() {
             </>
           )}
         </View>
-
-        {!isFirstLoad && stats.estimatedRevenue > 0 && (
-          <View style={styles.revenueCard}>
-            <View style={styles.revenueInfo}>
-              <Text style={styles.revenueLabel}>Revenu estimé</Text>
-              <Text style={styles.revenueValue}>
-                {(stats.estimatedRevenue / 100).toFixed(2)}€
-              </Text>
-            </View>
-            <Text style={styles.revenueSub}>
-              Basé sur {stats.totalDownloads} téléchargements
-            </Text>
-          </View>
-        )}
 
         <View style={styles.filterSection}>
           {/* Action bar: add + refresh */}
@@ -2297,93 +2242,6 @@ export default function TutorResourcesScreen() {
                     </Text>
                   )}
                 </View>
-
-                {/* ── Access ── */}
-                <View style={styles.fieldLabelRow}>
-                  <Text style={styles.inputLabelField}>Accès</Text>
-                </View>
-                <View style={styles.chipsRow}>
-                  <TouchableOpacity
-                    style={[
-                      styles.accessChip,
-                      !newResource.isPaid && styles.accessChipActiveGreen,
-                    ]}
-                    onPress={() =>
-                      setNewResource((prev) => ({
-                        ...prev,
-                        isPaid: false,
-                        price: "",
-                      }))
-                    }
-                  >
-                    <Unlock
-                      size={14}
-                      color={!newResource.isPaid ? "white" : "#64748B"}
-                    />
-                    <Text
-                      style={[
-                        styles.accessChipText,
-                        !newResource.isPaid && styles.accessChipTextActive,
-                      ]}
-                    >
-                      Gratuit
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.accessChip,
-                      newResource.isPaid && styles.accessChipActivePurple,
-                    ]}
-                    onPress={() =>
-                      setNewResource((prev) => ({ ...prev, isPaid: true }))
-                    }
-                  >
-                    <Lock
-                      size={14}
-                      color={newResource.isPaid ? "white" : "#64748B"}
-                    />
-                    <Text
-                      style={[
-                        styles.accessChipText,
-                        newResource.isPaid && styles.accessChipTextActive,
-                      ]}
-                    >
-                      Payant
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {newResource.isPaid && (
-                  <>
-                    <View style={styles.fieldLabelRow}>
-                      <Text style={styles.inputLabelField}>Prix (€)</Text>
-                      <Text style={styles.requiredStar}>*</Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.priceRowField,
-                        formTouched && formErrors.price
-                          ? { borderColor: "#EF4444" }
-                          : null,
-                      ]}
-                    >
-                      <Text style={styles.priceSymbolText}>€</Text>
-                      <TextInput
-                        style={styles.priceInputField}
-                        placeholder="ex: 4.99"
-                        keyboardType="decimal-pad"
-                        value={newResource.price}
-                        onChangeText={(t) =>
-                          setNewResource((prev) => ({ ...prev, price: t }))
-                        }
-                        placeholderTextColor="#94A3B8"
-                      />
-                    </View>
-                    {formTouched && formErrors.price ? (
-                      <Text style={styles.fieldError}>{formErrors.price}</Text>
-                    ) : null}
-                  </>
-                )}
 
                 {/* ── Submit buttons ── */}
                 <View style={styles.buttonsRow}>
