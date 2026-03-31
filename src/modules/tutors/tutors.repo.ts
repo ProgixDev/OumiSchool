@@ -157,7 +157,12 @@ export function deleteAvailabilitySlot(id: string, db: DbClient = prisma) {
 
 export function findTutorSessions(tutorId: string, db: DbClient = prisma) {
   return db.session.findMany({
-    where: { tutorId },
+    where: {
+      tutorId,
+      status: {
+        in: ["REQUESTED", "ACCEPTED", "PENDING_PAYMENT", "SCHEDULED"],
+      },
+    },
     include: {
       child: true,
       parent: {
