@@ -47,6 +47,7 @@ export async function serveResource(
 
   if (resourceType === "interactive") {
     const content = await fs.readFile(filePath, "utf-8");
+    res.removeHeader("Content-Security-Policy");
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
     res.send(content);

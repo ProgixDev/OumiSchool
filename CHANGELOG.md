@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Interactive Resource Viewer:** Removed `Content-Security-Policy` header from interactive resource responses — `helmet()` default CSP (`script-src 'self'`) was blocking inline scripts and `onclick` handlers in the Android WebView, causing interactive HTML activities to load without JavaScript execution
+
 - **AI Chat Privacy (Critical):** Sessions are now filtered by `role` in addition to `userId` — parents no longer see tutor conversations and vice versa
   - `listSessions()` filters by `userId + role + status`
   - `getSession()` validates `role` ownership before returning session data
