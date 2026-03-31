@@ -14,9 +14,10 @@
     "prisma:seed": "ts-node --transpile-only prisma/seed.ts",
     "db:seed": "npm run prisma:seed",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src/",
-    "lint:fix": "eslint src/ --fix",
-    "format": "prettier -w .",
+    "lint": "eslint --cache src/",
+    "lint:clean": "eslint --no-cache src/",
+    "lint:fix": "eslint --cache --fix src/",
+    "format": "prettier --cache -w .",
     "format:check": "prettier -c ."
   },
   "prisma": {
