@@ -59,7 +59,6 @@ import { getRoleBasedConfig, getIconForPrompt } from "@/utils/chatbotConfig";
 import { AIChatMessage } from "@/types";
 import { useChildren } from "@/hooks/api/parent/hooks";
 import { Child } from "@/hooks/api/parent/api";
-import { streamChat } from "@/hooks/api/ai/api";
 
 import {
   TypingIndicator,
@@ -68,7 +67,7 @@ import {
   SessionDrawer,
 } from "@/components/ai-chat";
 import { useChatSessions, useDeleteChatSession } from "@/hooks/api/ai/hooks";
-import { aiApi, ChatSession } from "@/hooks/api/ai/api";
+import { aiApi, ChatSession, streamChat } from "@/hooks/api/ai/api";
 
 const iconComponents: Record<
   string,

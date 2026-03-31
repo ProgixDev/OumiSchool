@@ -14,6 +14,7 @@ import {
   Clock,
   Brain,
   GraduationCap,
+  BookOpen,
 } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { COLORS } from "@/config/colors";
@@ -24,7 +25,6 @@ import { useSessions } from "@/hooks/api/sessions";
 import { useMyAssignedLessons } from "@/hooks/api/lessons";
 import { resolveSubjectDisplayName } from "@/utils/sessionDisplay";
 import { useTheme } from "@/hooks/use-theme";
-import { BookOpen } from "lucide-react-native";
 import { ThemeColors } from "@/constants/theme";
 
 const DAY_META = [

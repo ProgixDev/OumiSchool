@@ -100,7 +100,7 @@ export default function PlanetsMemoryGame() {
       setFlippedCards([]);
       setCanFlip(true);
     }, 1000);
-  }, [flippedCards, cards, score, childId]);
+  }, [flippedCards, cards, score, childId, recordActivity]);
 
   useEffect(() => {
     if (flippedCards.length === 2) {
