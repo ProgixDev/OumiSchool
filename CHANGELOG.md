@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Tutor Payout Methods (T3):** Tutors can now manage their payout methods via `GET/POST/DELETE /tutors/me/payout-methods`
+  - New `TutorPayoutMethod` Prisma model with `tutorId`, `type` (bank_transfer/paypal/mobile_money), `label`, `accountDetails` (Json), `isDefault`
+  - Routes added to existing `tutors.routes.ts` under `/me/payout-methods`, guarded by `requireRole(TUTOR)`
+  - Default-swap via transaction on create; atomic `deleteMany` with ownership check on delete
+
 - **Resource Grade Filtering (C3, C9):** Resources can now have an optional `grade` field — child library auto-filters to the child's grade level, showing only grade-appropriate and universal ("Tous niveaux") resources
   - Added `grade String?` column to Resource model with database index
   - `GET /resources` accepts `grade` query parameter

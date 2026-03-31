@@ -158,6 +158,7 @@ model Tutor {
   lessons        Lesson[]
   reviews        Review[]
   payouts        Payout[]
+  payoutMethods  TutorPayoutMethod[]
   favoriteTutors FavoriteTutor[]
 
   @@index([approvalStatus])
@@ -558,6 +559,23 @@ model PaymentMethod {
   createdAt  DateTime @default(now())
 
   @@index([parentId])
+}
+
+///////////////////////////
+// TUTOR PAYOUT METHODS
+///////////////////////////
+
+model TutorPayoutMethod {
+  id             String   @id @default(uuid())
+  tutorId        String
+  tutor          Tutor    @relation(fields: [tutorId], references: [id])
+  type           String   // bank_transfer | paypal | mobile_money
+  label          String
+  accountDetails Json?
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  @@index([tutorId])
 }
 
 ///////////////////////////

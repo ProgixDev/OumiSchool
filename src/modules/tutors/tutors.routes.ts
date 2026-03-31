@@ -7,6 +7,7 @@ import { UserRole } from "../../shared/constants/enums";
 import * as controller from "./tutors.controller";
 import { uploadMiddleware } from "../../shared/utils/upload";
 import * as lessonsController from "../lessons/lessons.controller";
+import * as payoutMethodsController from "./tutor-payout-methods.controller";
 import {
   AvailabilitySlotSchema,
   BookedSlotsQuerySchema,
@@ -15,6 +16,7 @@ import {
   UpdateTutorProfileSchema,
   WeeklyAvailabilityQuerySchema,
 } from "./tutors.types";
+import { CreateTutorPayoutMethodSchema } from "./tutor-payout-methods.types";
 
 const router = Router();
 
@@ -120,6 +122,22 @@ router.get(
   requireRole(UserRole.TUTOR),
   validate(MonthlyAvailabilityQuerySchema, "query"),
   asyncHandler(controller.getMyAvailabilityMonthly),
+);
+router.get(
+  "/me/payout-methods",
+  requireRole(UserRole.TUTOR),
+  asyncHandler(payoutMethodsController.list),
+);
+router.post(
+  "/me/payout-methods",
+  requireRole(UserRole.TUTOR),
+  validate(CreateTutorPayoutMethodSchema),
+  asyncHandler(payoutMethodsController.create),
+);
+router.delete(
+  "/me/payout-methods/:id",
+  requireRole(UserRole.TUTOR),
+  asyncHandler(payoutMethodsController.remove),
 );
 
 export default router;
