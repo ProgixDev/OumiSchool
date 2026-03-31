@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Schedule Scrolling (T6):** Child home screen schedule timeline now scrolls smoothly on Android — added `nestedScrollEnabled` to the horizontal calendar strip to prevent gesture interception blocking the outer vertical scroll
+- **Child Calendar Week Navigation (C12):** Child dashboard calendar is no longer locked to the current week — prev/next arrows navigate between weeks, day-name string matching replaced with full date comparison so sessions correctly scope to the displayed week; calendar strip hides in week view
+- **Tutor Session Display (T8):** Tutor dashboard stats and planning grid now exclude CANCELLED and REJECTED sessions — client-side status filter added as a defensive layer alongside the server fix
+
 - **Interactive Resource Viewer:** Interactive HTML resources (e.g. multiplication games) now render with full JavaScript interactivity in the in-app WebViewViewer across all roles (parent, child, tutor)
   - Added `originWhitelist`, `mixedContentMode`, and `allowsInlineMediaPlayback` WebView props for robust content rendering
   - Removed tutor-only "Lancer" button — all roles now use the same in-app viewer

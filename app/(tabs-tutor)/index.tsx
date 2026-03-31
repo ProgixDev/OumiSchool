@@ -125,6 +125,12 @@ type Session = {
 };
 
 const DAYS_OF_WEEK = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+const ACTIVE_STATUSES = new Set([
+  "REQUESTED",
+  "ACCEPTED",
+  "PENDING_PAYMENT",
+  "SCHEDULED",
+]);
 
 export default function TutorDashboardScreen() {
   const router = useRouter();
@@ -165,6 +171,7 @@ export default function TutorDashboardScreen() {
 
   const sessions = useMemo(() => {
     return (Array.isArray(mySessionsData) ? mySessionsData : [])
+      .filter((session: any) => ACTIVE_STATUSES.has(session?.status))
       .map((session: any) => {
         const start = new Date(session?.startTime ?? Date.now());
         const end = new Date(session?.endTime ?? Date.now());

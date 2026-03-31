@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import {
   Sparkles,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Brain,
@@ -45,6 +46,14 @@ const LESSON_COLORS = [
   "#EC4899",
 ];
 
+function isSameDate(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
 function getLessonColor(seed: string): string {
   let sum = 0;
   for (let i = 0; i < seed.length; i += 1) sum += seed.charCodeAt(i);
@@ -62,18 +71,24 @@ export default function ChildDashboard() {
     DAY_META[new Date().getDay()].jour,
   );
   const [viewMode, setViewMode] = useState<"day" | "week">("day");
+  const [weekOffset, setWeekOffset] = useState(0);
   const PROGRAMME_SEMAINE = useMemo(() => {
     const today = new Date();
+    const weekSunday = new Date(today);
+    weekSunday.setDate(today.getDate() - today.getDay() + weekOffset * 7);
+    weekSunday.setHours(0, 0, 0, 0);
+
     return DAY_META.map((item, index) => {
-      const d = new Date(today);
-      d.setDate(today.getDate() - today.getDay() + index);
+      const d = new Date(weekSunday);
+      d.setDate(weekSunday.getDate() + index);
       return {
         jour: item.jour,
         full: item.full,
         date: String(d.getDate()).padStart(2, "0"),
+        fullDate: d,
       };
     });
-  }, []);
+  }, [weekOffset]);
 
   const allLessons = useMemo(() => {
     const sessions = Array.isArray(sessionsData) ? sessionsData : [];
@@ -103,6 +118,7 @@ export default function ChildDashboard() {
         return {
           id: session.id,
           day,
+          startDate: start,
           time: start.toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
@@ -118,16 +134,22 @@ export default function ChildDashboard() {
   }, [sessionsData]);
 
   const filteredLessons = useMemo(() => {
-    return viewMode === "day"
-      ? allLessons.filter((l) => l.day === selectedDay)
-      : allLessons;
-  }, [allLessons, selectedDay, viewMode]);
+    const weekStart = PROGRAMME_SEMAINE[0].fullDate;
+    const weekEnd = PROGRAMME_SEMAINE[6].fullDate;
+    const weekLessons = allLessons.filter(
+      (l) => l.startDate >= weekStart && l.startDate <= weekEnd,
+    );
 
-  const nextLesson = allLessons.find((lesson) => {
-    const dayIdx = DAY_META.findIndex((d) => d.jour === lesson.day);
-    if (dayIdx < 0) return false;
-    return dayIdx >= new Date().getDay();
-  });
+    if (viewMode === "week") return weekLessons;
+
+    const selectedSlot = PROGRAMME_SEMAINE.find((d) => d.jour === selectedDay);
+    if (!selectedSlot) return [];
+    return weekLessons.filter((l) =>
+      isSameDate(l.startDate, selectedSlot.fullDate),
+    );
+  }, [allLessons, selectedDay, viewMode, PROGRAMME_SEMAINE]);
+
+  const nextLesson = allLessons.find((l) => l.startDate >= new Date());
 
   return (
     <View style={styles.container}>
@@ -218,6 +240,17 @@ export default function ChildDashboard() {
         <View style={styles.sectionContainer}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Mon emploi du temps</Text>
+            <View style={styles.weekNav}>
+              <Pressable onPress={() => setWeekOffset((o) => o - 1)}>
+                <ChevronLeft size={18} color={colors.textSecondary} />
+              </Pressable>
+              <Text style={styles.weekLabel}>
+                {PROGRAMME_SEMAINE[0].date}–{PROGRAMME_SEMAINE[6].date}
+              </Text>
+              <Pressable onPress={() => setWeekOffset((o) => o + 1)}>
+                <ChevronRight size={18} color={colors.textSecondary} />
+              </Pressable>
+            </View>
             <View style={styles.toggleContainer}>
               <Pressable
                 onPress={() => setViewMode("day")}
@@ -254,36 +287,39 @@ export default function ChildDashboard() {
             </View>
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.calendarStrip}
-          >
-            {PROGRAMME_SEMAINE.map((item, index) => {
-              const isActive = selectedDay === item.jour;
-              return (
-                <Pressable
-                  key={index}
-                  onPress={() => {
-                    setSelectedDay(item.jour);
-                    setViewMode("day");
-                  }}
-                  style={[styles.calCard, isActive && styles.calCardActive]}
-                >
-                  <Text
-                    style={[styles.calDay, isActive && styles.calTextActive]}
+          {viewMode === "day" && (
+            <ScrollView
+              horizontal
+              nestedScrollEnabled={true}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.calendarStrip}
+            >
+              {PROGRAMME_SEMAINE.map((item, index) => {
+                const isActive = selectedDay === item.jour;
+                return (
+                  <Pressable
+                    key={index}
+                    onPress={() => {
+                      setSelectedDay(item.jour);
+                      setViewMode("day");
+                    }}
+                    style={[styles.calCard, isActive && styles.calCardActive]}
                   >
-                    {item.jour}
-                  </Text>
-                  <Text
-                    style={[styles.calDate, isActive && styles.calTextActive]}
-                  >
-                    {item.date}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+                    <Text
+                      style={[styles.calDay, isActive && styles.calTextActive]}
+                    >
+                      {item.jour}
+                    </Text>
+                    <Text
+                      style={[styles.calDate, isActive && styles.calTextActive]}
+                    >
+                      {item.date}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
         </View>
 
         {/* TIMELINE AVEC SÉPARATEURS SEMAINE */}
@@ -555,6 +591,18 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: FONTS.fredoka,
       fontSize: 18,
       color: colors.textPrimary,
+    },
+    weekNav: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    weekLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.textSecondary,
+      minWidth: 55,
+      textAlign: "center",
     },
     toggleContainer: {
       flexDirection: "row",
