@@ -17,9 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Relative timestamps and message counts per session
 - **New Chat Button (+):** Header button to start a fresh conversation without opening the drawer
 - **Menu Button:** Header hamburger icon to open the session history drawer
+- **Resource Grade Filter (C3, C9):** Child library auto-filters resources by the child's grade level — grade chip row with "Tous" option to see all; resources without a grade show for all levels
+- **Tutor Upload Grade Field:** Tutors can now specify the target grade when uploading resources
 
 ### Fixed
 
+- **Child Auth Grade:** Child's grade is now populated in auth state at login
 - **Library Browse Empty State (P8):** Browse tab now shows all published resources instead of hiding owned ones — removed `!res.hasEntitlement` filter from `filteredResources` memo; added green `CheckCircle2` badge on owned resources in browse view
 - **Child AI Assistant — Oumi (C2):** Child users can now access the AI coach without 403 errors — guarded `useChildren()` with `enabled: isParent`, hid `ChildSelectorSheet` for non-parent roles, auto-set child's own ID as AI context
 - **Revenue Week Filter (T4):** Tutor revenue list and session/resource counts now correctly filter by selected period (Semaine/Mois/Total) — added `filteredRevenue` memo used by list, counts, empty state, and PDF export

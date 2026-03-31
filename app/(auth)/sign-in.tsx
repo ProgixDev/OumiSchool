@@ -67,6 +67,9 @@ export default function SignInScreen() {
             name: extractDisplayName(data.user),
             role: appRole,
             avatar: extractAvatarUrl(data.user),
+            ...(appRole === "child" && data.user.child
+              ? { grade: data.user.child.grade }
+              : {}),
           },
           token: data.tokens.accessToken,
         }) as any,

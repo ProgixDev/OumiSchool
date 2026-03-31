@@ -24,6 +24,7 @@ import {
   Star,
   Filter,
   BookMarked,
+  GraduationCap,
 } from "lucide-react-native";
 
 import { FONTS } from "@/config/fonts";
@@ -75,6 +76,19 @@ const TYPE_FILTERS = [
   { key: "interactive", label: "Interactif" },
 ] as const;
 
+const GRADE_OPTIONS = [
+  "Maternelle",
+  "CP",
+  "CE1",
+  "CE2",
+  "CM1",
+  "CM2",
+  "6ème",
+  "5ème",
+  "4ème",
+  "3ème",
+];
+
 function getTypeMeta(type: string) {
   return RESOURCE_TYPE_META[type.toLowerCase()] ?? RESOURCE_TYPE_META.other;
 }
@@ -84,7 +98,8 @@ function getTypeMeta(type: string) {
 export default function ChildResourcesScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  useAppSelector((state) => state.auth.user);
+  const user = useAppSelector((state) => state.auth.user);
+  const childGrade = user?.grade ?? null;
   const { data: allResources = [], isLoading, refetch } = useResources();
   const trackDownload = useTrackResourceDownload();
 
@@ -96,6 +111,7 @@ export default function ChildResourcesScreen() {
   } | null>(null);
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<string>("all");
+  const [selectedGrade, setSelectedGrade] = useState<string | null>(childGrade);
   const [viewerResource, setViewerResource] = useState<Resource | null>(null);
 
   // Only show entitled resources (parent purchased)
@@ -117,6 +133,13 @@ export default function ChildResourcesScreen() {
   const filteredResources = useMemo(() => {
     let result = entitledResources;
 
+    // Grade filter — null means "Tous niveaux" (show all)
+    if (selectedGrade) {
+      result = result.filter(
+        (r) => r.grade === selectedGrade || r.grade === null,
+      );
+    }
+
     if (selectedSubject) {
       result = result.filter(
         (r) => r.subject?.toLowerCase() === selectedSubject.toLowerCase(),
@@ -135,7 +158,13 @@ export default function ChildResourcesScreen() {
     }
 
     return result;
-  }, [entitledResources, selectedSubject, selectedType, searchQuery]);
+  }, [
+    entitledResources,
+    selectedGrade,
+    selectedSubject,
+    selectedType,
+    searchQuery,
+  ]);
 
   // ─── Actions ──────────────────────────────────────────────────────────
 
@@ -177,6 +206,48 @@ export default function ChildResourcesScreen() {
   );
 
   // ─── Render Helpers ───────────────────────────────────────────────────
+
+  const renderGradeChips = () => (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.chipsContainer}
+    >
+      <HapticPressable
+        hapticType="selection"
+        onPress={() => setSelectedGrade(null)}
+        style={[styles.chip, !selectedGrade && styles.chipActive]}
+      >
+        <GraduationCap
+          size={14}
+          color={!selectedGrade ? "#FFFFFF" : colors.accent}
+        />
+        <Text
+          style={[styles.chipText, !selectedGrade && styles.chipTextActive]}
+        >
+          Tous
+        </Text>
+      </HapticPressable>
+      {GRADE_OPTIONS.map((grade) => {
+        const isActive = selectedGrade === grade;
+        return (
+          <HapticPressable
+            key={grade}
+            hapticType="selection"
+            onPress={() => setSelectedGrade(isActive ? null : grade)}
+            style={[styles.chip, isActive && styles.chipActive]}
+          >
+            <Text
+              style={[styles.chipText, isActive && styles.chipTextActive]}
+              numberOfLines={1}
+            >
+              {grade}
+            </Text>
+          </HapticPressable>
+        );
+      })}
+    </ScrollView>
+  );
 
   const renderSubjectChips = () => (
     <ScrollView
@@ -516,6 +587,15 @@ export default function ChildResourcesScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          {/* Grade chips */}
+          <View style={styles.filterSection}>
+            <View style={styles.filterLabelRow}>
+              <GraduationCap size={14} color={colors.textSecondary} />
+              <Text style={styles.filterLabel}>NIVEAU</Text>
+            </View>
+            {renderGradeChips()}
+          </View>
+
           {/* Subject chips */}
           <View style={styles.filterSection}>
             <View style={styles.filterLabelRow}>

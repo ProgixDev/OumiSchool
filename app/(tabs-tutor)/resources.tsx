@@ -827,6 +827,7 @@ interface Resource {
   status: string;
   isPaid: boolean;
   price: number | null;
+  grade: string | null;
   downloads: number;
   views: number;
   createdAt: string;
@@ -913,6 +914,7 @@ export default function TutorResourcesScreen() {
     description: "",
     type: "document",
     subject: "",
+    grade: "",
     isPaid: false,
     price: "",
     tags: [] as string[],
@@ -947,6 +949,7 @@ export default function TutorResourcesScreen() {
       description: "",
       type: "document",
       subject: "",
+      grade: "",
       isPaid: false,
       price: "",
       tags: [],
@@ -1040,6 +1043,9 @@ export default function TutorResourcesScreen() {
     for (const tag of newResource.tags) {
       formData.append("tags", tag);
     }
+    if (newResource.grade) {
+      formData.append("grade", newResource.grade);
+    }
 
     formData.append("file", {
       uri: newResource.uploadedFileUri,
@@ -1101,6 +1107,9 @@ export default function TutorResourcesScreen() {
     }
     for (const tag of newResource.tags) {
       formData.append("tags", tag);
+    }
+    if (newResource.grade) {
+      formData.append("grade", newResource.grade);
     }
 
     formData.append("file", {
@@ -2184,6 +2193,49 @@ export default function TutorResourcesScreen() {
                 {formTouched && formErrors.subject ? (
                   <Text style={styles.fieldError}>{formErrors.subject}</Text>
                 ) : null}
+
+                {/* ── Grade ── */}
+                <Text style={styles.inputLabelField}>Niveau (optionnel)</Text>
+                <View style={styles.chipsRow}>
+                  {[
+                    "Maternelle",
+                    "CP",
+                    "CE1",
+                    "CE2",
+                    "CM1",
+                    "CM2",
+                    "6ème",
+                    "5ème",
+                    "4ème",
+                    "3ème",
+                  ].map((grade) => (
+                    <TouchableOpacity
+                      key={grade}
+                      style={[
+                        styles.chip,
+                        newResource.grade === grade && styles.chipActive,
+                      ]}
+                      onPress={() =>
+                        setNewResource((prev) => ({
+                          ...prev,
+                          grade: prev.grade === grade ? "" : grade,
+                        }))
+                      }
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          newResource.grade === grade && styles.chipTextActive,
+                        ]}
+                      >
+                        {grade}
+                      </Text>
+                      {newResource.grade === grade && (
+                        <Check size={14} color="white" />
+                      )}
+                    </TouchableOpacity>
+                  ))}
+                </View>
 
                 {/* ── Tags ── */}
 

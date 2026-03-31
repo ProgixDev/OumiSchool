@@ -39,6 +39,7 @@ export interface Resource {
   status: string;
   isPaid: boolean;
   price: number | null; // in cents
+  grade: string | null;
   hasEntitlement?: boolean; // set when fetching a single resource as authenticated parent
   downloads: number;
   views: number;
@@ -56,6 +57,7 @@ export interface CreateResourcePayload {
   description?: string;
   tags?: string[];
   status?: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  grade?: string;
 }
 
 export function resolveResourceUrl(fileUrl: string | null | undefined): string {

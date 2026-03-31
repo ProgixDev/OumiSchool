@@ -27,6 +27,14 @@ export interface AuthUser {
     lastName?: string;
     avatarUrl?: string | null;
   } | null;
+  child?: {
+    id: string;
+    name: string;
+    grade: string;
+    avgScore: number;
+    attendanceRate: number;
+    enrolledSubjects?: string[];
+  } | null;
 }
 
 export interface AuthResponse {
@@ -55,6 +63,7 @@ export interface UserProfile {
   child?: {
     id: string;
     name: string;
+    grade: string;
     avgScore: number;
     attendanceRate: number;
     enrolledSubjects?: string[];
