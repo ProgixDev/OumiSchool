@@ -4,15 +4,16 @@
   "version": "0.1.0",
   "scripts": {
     "start": "expo start",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
-    "web": "expo start --web",
+    "dev:android": "expo run:android",
     "lint": "expo lint",
+    "lint:clean": "expo lint --no-cache",
+    "lint:fix": "expo lint --fix",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "build:apk": "eas build -p android --profile preview",
-    "build:apk:local": "eas build --local -p android --profile preview"
+    "format": "prettier --cache -w .",
+    "format:check": "prettier -c .",
+    "build:apk": "bash scripts/build-release-apk.sh",
+    "android": "expo run:android",
+    "ios": "expo run:ios"
   },
   "dependencies": {
     "@expo-google-fonts/fredoka": "^0.4.1",

@@ -38,6 +38,56 @@ function formatRelativeDate(dateStr: string): string {
   return date.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 }
 
+function DeleteAction({
+  sessionId,
+  drag,
+  onDelete,
+}: {
+  sessionId: string;
+  drag: SharedValue<number>;
+  onDelete: (id: string) => void;
+}) {
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        scale:
+          drag.value < -80
+            ? 1
+            : drag.value > 0
+              ? 0.5
+              : 0.5 + (0.5 * Math.abs(drag.value)) / 80,
+      },
+    ],
+  }));
+
+  return (
+    <Reanimated.View
+      style={[
+        {
+          width: 72,
+          justifyContent: "center",
+          alignItems: "center",
+        },
+        animatedStyle,
+      ]}
+    >
+      <TouchableOpacity
+        onPress={() => onDelete(sessionId)}
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: 12,
+          backgroundColor: "#EF4444",
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        <Trash2 size={20} color="white" />
+      </TouchableOpacity>
+    </Reanimated.View>
+  );
+}
+
 interface SessionDrawerProps {
   visible: boolean;
   onClose: () => void;
@@ -62,47 +112,13 @@ export const SessionDrawer: React.FC<SessionDrawerProps> = ({
   gradientColors,
 }) => {
   const RightAction = useCallback(
-    ({ sessionId, drag }: { sessionId: string; drag: SharedValue<number> }) => {
-      const animatedStyle = useAnimatedStyle(() => ({
-        transform: [
-          {
-            scale:
-              drag.value < -80
-                ? 1
-                : drag.value > 0
-                  ? 0.5
-                  : 0.5 + (0.5 * Math.abs(drag.value)) / 80,
-          },
-        ],
-      }));
-
-      return (
-        <Reanimated.View
-          style={[
-            {
-              width: 72,
-              justifyContent: "center",
-              alignItems: "center",
-            },
-            animatedStyle,
-          ]}
-        >
-          <TouchableOpacity
-            onPress={() => onDeleteSession(sessionId)}
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: 12,
-              backgroundColor: "#EF4444",
-              justifyContent: "center",
-              alignItems: "center",
-            }}
-          >
-            <Trash2 size={20} color="white" />
-          </TouchableOpacity>
-        </Reanimated.View>
-      );
-    },
+    ({ sessionId, drag }: { sessionId: string; drag: SharedValue<number> }) => (
+      <DeleteAction
+        sessionId={sessionId}
+        drag={drag}
+        onDelete={onDeleteSession}
+      />
+    ),
     [onDeleteSession],
   );
 
