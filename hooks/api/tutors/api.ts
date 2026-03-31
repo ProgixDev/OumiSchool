@@ -146,6 +146,23 @@ export interface TutorSessionRow {
   } | null;
 }
 
+export interface TutorPayoutMethod {
+  id: string;
+  tutorId: string;
+  type: "bank_transfer" | "paypal" | "mobile_money";
+  label: string;
+  accountDetails: Record<string, unknown> | null;
+  isDefault: boolean;
+  createdAt: string;
+}
+
+export interface CreateTutorPayoutMethodPayload {
+  type: "bank_transfer" | "paypal" | "mobile_money";
+  label: string;
+  accountDetails?: Record<string, unknown>;
+  isDefault?: boolean;
+}
+
 export interface BookedSlot {
   startTime: string;
   endTime: string;
@@ -214,4 +231,10 @@ export const tutorApi = {
       .then((res) => (res as any)?.entries ?? res),
   getMyPayouts: () =>
     apiClient.get<PayoutRecord[]>("/revenue/tutor/me/payouts"),
+  getMyPayoutMethods: () =>
+    apiClient.get<TutorPayoutMethod[]>("/tutors/me/payout-methods"),
+  createPayoutMethod: (body: CreateTutorPayoutMethodPayload) =>
+    apiClient.post<TutorPayoutMethod>("/tutors/me/payout-methods", body),
+  deletePayoutMethod: (id: string) =>
+    apiClient.del<void>(`/tutors/me/payout-methods/${id}`),
 };

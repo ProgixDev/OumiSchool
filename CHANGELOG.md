@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Tutor Payout Methods UI (T3):** "Moyens de versement" section on tutor payments screen — list payout methods with type labels, default badge, delete button; inline add form with type picker, label input, and default toggle
+  - New hooks: `useMyPayoutMethods`, `useCreatePayoutMethod`, `useDeletePayoutMethod`
+- **Parent Payment Methods (T3):** Parent subscription screen now shows real saved payment methods instead of hardcoded `4242` card — loading state, empty state with "Ajouter" prompt, and add-payment-method form (type picker, last4, expiry)
+
 - **Session History Drawer:** Slide-out drawer (from left) showing all past AI conversations for the current role
   - Tap a session to load its full message history
   - Swipe left to delete a session

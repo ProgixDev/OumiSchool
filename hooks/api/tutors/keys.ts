@@ -18,4 +18,5 @@ export const tutorKeys = {
   myResources: () => [...tutorKeys.all, "me", "resources"] as const,
   myRevenue: () => [...tutorKeys.all, "me", "revenue"] as const,
   myPayouts: () => [...tutorKeys.all, "me", "payouts"] as const,
+  myPayoutMethods: () => [...tutorKeys.all, "me", "payout-methods"] as const,
 };

@@ -5,6 +5,8 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  TextInput,
+  Switch,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,13 +18,23 @@ import {
   Download,
   Wallet,
   TrendingUp,
+  Banknote,
+  Plus,
+  Trash2,
 } from "lucide-react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
 import { FONTS } from "@/config/fonts";
-import { useMyEarnings, useMyRevenue, useMyPayouts } from "@/hooks/api/tutors";
+import {
+  useMyEarnings,
+  useMyRevenue,
+  useMyPayouts,
+  useMyPayoutMethods,
+  useCreatePayoutMethod,
+  useDeletePayoutMethod,
+} from "@/hooks/api/tutors";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
 
@@ -34,6 +46,20 @@ const STATUS_CONFIG: Record<
   FAILED: { label: "Échoué", color: "#EF4444", bg: "#EF444415" },
   RECORDED: { label: "Enregistré", color: "#F59E0B", bg: "#F59E0B15" },
 };
+
+const PAYOUT_TYPE_OPTIONS = [
+  {
+    id: "bank_transfer" as const,
+    label: "Virement bancaire",
+    short: "Virement",
+  },
+  { id: "paypal" as const, label: "PayPal", short: "PayPal" },
+  { id: "mobile_money" as const, label: "Mobile Money", short: "Mobile" },
+];
+
+const PAYOUT_TYPE_LABELS: Record<string, string> = Object.fromEntries(
+  PAYOUT_TYPE_OPTIONS.map((t) => [t.id, t.label]),
+);
 
 function formatDate(dateStr: string): string {
   const d = new Date(dateStr);
@@ -57,10 +83,19 @@ export default function TutorPaymentsScreen() {
     "week" | "month" | "total"
   >("month");
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [addPayoutForm, setAddPayoutForm] = useState<{
+    type: "bank_transfer" | "paypal" | "mobile_money";
+    label: string;
+    isDefault: boolean;
+  } | null>(null);
 
   const { data: earningsData } = useMyEarnings();
   const { data: revenueData = [], isLoading: revenueLoading } = useMyRevenue();
   const { data: payoutsData = [], isLoading: payoutsLoading } = useMyPayouts();
+  const { data: payoutMethods = [], isLoading: payoutMethodsLoading } =
+    useMyPayoutMethods();
+  const createPayoutMethod = useCreatePayoutMethod();
+  const deletePayoutMethod = useDeletePayoutMethod();
 
   const weekStart = useMemo(() => {
     const d = new Date();
@@ -347,8 +382,145 @@ export default function TutorPaymentsScreen() {
           </View>
         </Animated.View>
 
+        {/* Payout Methods */}
+        <Animated.View entering={FadeInDown.delay(350).duration(400)}>
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleContainer}>
+                <Banknote size={16} color={colors.accent} />
+                <Text style={styles.sectionTitle}>Moyens de versement</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.addButton}
+                onPress={() =>
+                  setAddPayoutForm((f) =>
+                    f
+                      ? null
+                      : {
+                          type: "bank_transfer",
+                          label: "",
+                          isDefault: false,
+                        },
+                  )
+                }
+              >
+                <Plus size={14} color={colors.accent} />
+                <Text style={styles.addButtonText}>Ajouter</Text>
+              </TouchableOpacity>
+            </View>
+
+            {payoutMethodsLoading ? (
+              <Text style={styles.emptyText}>Chargement...</Text>
+            ) : payoutMethods.length === 0 && !addPayoutForm ? (
+              <View style={styles.emptyState}>
+                <Banknote size={36} color={colors.textMuted} />
+                <Text style={styles.emptyTitle}>Aucun moyen de versement</Text>
+                <Text style={styles.emptyText}>
+                  Ajoutez un compte pour recevoir vos paiements
+                </Text>
+              </View>
+            ) : (
+              payoutMethods.map((method) => (
+                <View key={method.id} style={styles.payoutMethodRow}>
+                  <View style={styles.payoutMethodIcon}>
+                    <Banknote size={14} color={colors.accent} />
+                  </View>
+                  <View style={styles.payoutMethodInfo}>
+                    <Text style={styles.payoutMethodLabel}>{method.label}</Text>
+                    <Text style={styles.payoutMethodType}>
+                      {PAYOUT_TYPE_LABELS[method.type] ?? method.type}
+                    </Text>
+                  </View>
+                  {method.isDefault && (
+                    <View style={styles.defaultBadge}>
+                      <Text style={styles.defaultBadgeText}>Par défaut</Text>
+                    </View>
+                  )}
+                  <TouchableOpacity
+                    onPress={() => deletePayoutMethod.mutate(method.id)}
+                    style={styles.deleteButton}
+                  >
+                    <Trash2 size={14} color="#EF4444" />
+                  </TouchableOpacity>
+                </View>
+              ))
+            )}
+
+            {addPayoutForm && (
+              <View style={styles.addForm}>
+                <Text style={styles.addFormLabel}>Type</Text>
+                <View style={styles.typeSelector}>
+                  {PAYOUT_TYPE_OPTIONS.map((t) => (
+                    <TouchableOpacity
+                      key={t.id}
+                      style={[
+                        styles.typeOption,
+                        addPayoutForm.type === t.id && styles.typeOptionActive,
+                      ]}
+                      onPress={() =>
+                        setAddPayoutForm((f) => f && { ...f, type: t.id })
+                      }
+                    >
+                      <Text
+                        style={[
+                          styles.typeOptionText,
+                          addPayoutForm.type === t.id &&
+                            styles.typeOptionTextActive,
+                        ]}
+                      >
+                        {t.short}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <Text style={styles.addFormLabel}>Libellé</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={addPayoutForm.label}
+                  onChangeText={(text) =>
+                    setAddPayoutForm((f) => f && { ...f, label: text })
+                  }
+                  placeholder="Ex: Mon compte BNP"
+                  placeholderTextColor={colors.textMuted}
+                />
+                <View style={styles.defaultRow}>
+                  <Text style={styles.addFormLabel}>Par défaut</Text>
+                  <Switch
+                    value={addPayoutForm.isDefault}
+                    onValueChange={(val) =>
+                      setAddPayoutForm((f) => f && { ...f, isDefault: val })
+                    }
+                    trackColor={{ true: colors.accent }}
+                  />
+                </View>
+                <TouchableOpacity
+                  style={styles.submitButton}
+                  disabled={
+                    !addPayoutForm.label.trim() || createPayoutMethod.isPending
+                  }
+                  onPress={() => {
+                    if (!addPayoutForm.label.trim()) return;
+                    createPayoutMethod.mutate(
+                      {
+                        type: addPayoutForm.type,
+                        label: addPayoutForm.label.trim(),
+                        isDefault: addPayoutForm.isDefault,
+                      },
+                      { onSuccess: () => setAddPayoutForm(null) },
+                    );
+                  }}
+                >
+                  <Text style={styles.submitButtonText}>
+                    {createPayoutMethod.isPending ? "Ajout..." : "Confirmer"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </Animated.View>
+
         {/* PDF Export */}
-        <Animated.View entering={FadeInDown.delay(400).duration(400)}>
+        <Animated.View entering={FadeInDown.delay(450).duration(400)}>
           <TouchableOpacity
             style={styles.exportButton}
             onPress={generateAndSharePdf}
@@ -585,6 +757,132 @@ const createStyles = (colors: ThemeColors) =>
     statusBadgeText: {
       fontSize: 10,
       fontWeight: "600",
+    },
+
+    // Add button
+    addButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 10,
+      backgroundColor: colors.accentLight,
+    },
+    addButtonText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.accent,
+    },
+
+    // Payout method rows
+    payoutMethodRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceTertiary,
+    },
+    payoutMethodIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: colors.accentLight,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 12,
+    },
+    payoutMethodInfo: {
+      flex: 1,
+    },
+    payoutMethodLabel: {
+      fontSize: 14,
+      fontWeight: "500",
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    payoutMethodType: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    defaultBadge: {
+      backgroundColor: colors.accentLight,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+      marginRight: 8,
+    },
+    defaultBadgeText: {
+      fontSize: 10,
+      fontWeight: "600",
+      color: colors.accent,
+    },
+    deleteButton: {
+      width: 32,
+      height: 32,
+      borderRadius: 8,
+      backgroundColor: "#FEF2F2",
+      justifyContent: "center",
+      alignItems: "center",
+    },
+
+    // Add form
+    addForm: {
+      marginTop: 12,
+      gap: 8,
+    },
+    addFormLabel: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    typeSelector: {
+      flexDirection: "row",
+      gap: 8,
+    },
+    typeOption: {
+      flex: 1,
+      paddingVertical: 8,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceTertiary,
+      alignItems: "center",
+    },
+    typeOptionActive: {
+      backgroundColor: colors.accent,
+    },
+    typeOptionText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    typeOptionTextActive: {
+      color: "white",
+    },
+    textInput: {
+      backgroundColor: colors.surfaceTertiary,
+      borderRadius: 10,
+      padding: 12,
+      fontSize: 14,
+      color: colors.textPrimary,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    defaultRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    submitButton: {
+      backgroundColor: colors.accent,
+      borderRadius: 12,
+      padding: 12,
+      alignItems: "center",
+      marginTop: 4,
+    },
+    submitButtonText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: "white",
     },
 
     // Export

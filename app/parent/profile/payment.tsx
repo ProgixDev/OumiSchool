@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  TextInput,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -17,6 +18,7 @@ import {
   Calendar,
   Zap,
   Download,
+  Plus,
 } from "lucide-react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
@@ -24,6 +26,10 @@ import { FONTS } from "@/config/fonts";
 import { FeedbackModal } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
+import {
+  usePaymentMethods,
+  useCreatePaymentMethod,
+} from "@/hooks/api/payment-methods";
 
 interface PlanCardProps {
   name: string;
@@ -93,6 +99,20 @@ export default function ParentSubscriptionScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [currentPlan] = useState("family");
+  const { data: paymentMethods = [], isLoading: pmLoading } =
+    usePaymentMethods();
+  const createPaymentMethod = useCreatePaymentMethod();
+  const defaultMethod = useMemo(
+    () =>
+      paymentMethods.find((pm) => pm.isDefault) ?? paymentMethods[0] ?? null,
+    [paymentMethods],
+  );
+  const [addCardForm, setAddCardForm] = useState<{
+    type: "card" | "paypal" | "bank";
+    last4: string;
+    expiryDate: string;
+  } | null>(null);
+
   const [feedback, setFeedback] = useState<{
     visible: boolean;
     type: "error" | "success" | "info" | "warning";
@@ -255,22 +275,130 @@ export default function ParentSubscriptionScreen() {
             <Text style={styles.sectionTitle}>Paiement</Text>
           </View>
           <View style={styles.paymentCard}>
-            <View style={styles.paymentRow}>
-              <View style={styles.paymentIcon}>
-                <CreditCard size={16} color={colors.accent} />
+            {pmLoading ? (
+              <Text style={styles.cardExpiry}>Chargement...</Text>
+            ) : defaultMethod ? (
+              <View style={styles.paymentRow}>
+                <View style={styles.paymentIcon}>
+                  <CreditCard size={16} color={colors.accent} />
+                </View>
+                <View style={styles.paymentInfo}>
+                  <Text style={styles.cardNumber}>
+                    {defaultMethod.last4
+                      ? `\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 ${defaultMethod.last4}`
+                      : defaultMethod.type}
+                  </Text>
+                  {defaultMethod.expiryDate ? (
+                    <Text style={styles.cardExpiry}>
+                      Expire {defaultMethod.expiryDate}
+                    </Text>
+                  ) : null}
+                </View>
+                <TouchableOpacity style={styles.changeButton}>
+                  <Text style={styles.changeButtonText}>Modifier</Text>
+                </TouchableOpacity>
               </View>
-              <View style={styles.paymentInfo}>
-                <Text style={styles.cardNumber}>
-                  \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022
-                  \u2022\u2022\u2022\u2022 4242
+            ) : (
+              <TouchableOpacity
+                style={styles.addCardPrompt}
+                onPress={() =>
+                  setAddCardForm({ type: "card", last4: "", expiryDate: "" })
+                }
+              >
+                <Plus size={16} color={colors.accent} />
+                <Text style={styles.addCardPromptText}>
+                  Ajouter un moyen de paiement
                 </Text>
-                <Text style={styles.cardExpiry}>Expire 12/25</Text>
-              </View>
-              <TouchableOpacity style={styles.changeButton}>
-                <Text style={styles.changeButtonText}>Modifier</Text>
               </TouchableOpacity>
-            </View>
+            )}
           </View>
+
+          {addCardForm && (
+            <View style={styles.addCardForm}>
+              <View style={styles.addCardTypeRow}>
+                {(
+                  [
+                    { id: "card", label: "Carte" },
+                    { id: "paypal", label: "PayPal" },
+                    { id: "bank", label: "Banque" },
+                  ] as const
+                ).map((t) => (
+                  <TouchableOpacity
+                    key={t.id}
+                    style={[
+                      styles.addCardTypeOption,
+                      addCardForm.type === t.id &&
+                        styles.addCardTypeOptionActive,
+                    ]}
+                    onPress={() =>
+                      setAddCardForm((f) => f && { ...f, type: t.id })
+                    }
+                  >
+                    <Text
+                      style={[
+                        styles.addCardTypeText,
+                        addCardForm.type === t.id &&
+                          styles.addCardTypeTextActive,
+                      ]}
+                    >
+                      {t.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <TextInput
+                style={styles.addCardInput}
+                value={addCardForm.last4}
+                onChangeText={(text) =>
+                  setAddCardForm(
+                    (f) =>
+                      f && { ...f, last4: text.replace(/\D/g, "").slice(0, 4) },
+                  )
+                }
+                placeholder="4 derniers chiffres"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="number-pad"
+                maxLength={4}
+              />
+              <TextInput
+                style={styles.addCardInput}
+                value={addCardForm.expiryDate}
+                onChangeText={(text) =>
+                  setAddCardForm((f) => f && { ...f, expiryDate: text })
+                }
+                placeholder="MM/YY"
+                placeholderTextColor={colors.textMuted}
+                maxLength={5}
+              />
+              <View style={styles.addCardActions}>
+                <TouchableOpacity
+                  style={styles.addCardCancel}
+                  onPress={() => setAddCardForm(null)}
+                >
+                  <Text style={styles.addCardCancelText}>Annuler</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.addCardSubmit}
+                  disabled={createPaymentMethod.isPending}
+                  onPress={() => {
+                    createPaymentMethod.mutate(
+                      {
+                        type: addCardForm.type,
+                        last4: addCardForm.last4 || undefined,
+                        expiryDate: addCardForm.expiryDate || undefined,
+                        isDefault: true,
+                      },
+                      { onSuccess: () => setAddCardForm(null) },
+                    );
+                  }}
+                >
+                  <Text style={styles.addCardSubmitText}>
+                    {createPaymentMethod.isPending ? "Ajout..." : "Ajouter"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
         </View>
 
         {/* Historique */}
@@ -611,6 +739,87 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 12,
       color: colors.accent,
       fontWeight: "600",
+    },
+    addCardPrompt: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      paddingVertical: 12,
+    },
+    addCardPromptText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.accent,
+    },
+    addCardForm: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
+      marginTop: 10,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      gap: 10,
+    },
+    addCardTypeRow: {
+      flexDirection: "row",
+      gap: 8,
+    },
+    addCardTypeOption: {
+      flex: 1,
+      paddingVertical: 8,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceTertiary,
+      alignItems: "center",
+    },
+    addCardTypeOptionActive: {
+      backgroundColor: colors.accent,
+    },
+    addCardTypeText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    addCardTypeTextActive: {
+      color: "white",
+    },
+    addCardInput: {
+      backgroundColor: colors.surfaceTertiary,
+      borderRadius: 10,
+      padding: 12,
+      fontSize: 14,
+      color: colors.textPrimary,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    addCardActions: {
+      flexDirection: "row",
+      gap: 10,
+      marginTop: 4,
+    },
+    addCardCancel: {
+      flex: 1,
+      backgroundColor: colors.surfaceTertiary,
+      borderRadius: 12,
+      padding: 12,
+      alignItems: "center",
+    },
+    addCardCancelText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    addCardSubmit: {
+      flex: 1,
+      backgroundColor: colors.accent,
+      borderRadius: 12,
+      padding: 12,
+      alignItems: "center",
+    },
+    addCardSubmitText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: "white",
     },
     invoicesCard: {
       backgroundColor: colors.surfaceSecondary,

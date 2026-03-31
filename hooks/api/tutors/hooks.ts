@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { tutorApi, TutorUpdatePayload, CreateAvailabilityPayload } from "./api";
+import {
+  tutorApi,
+  TutorUpdatePayload,
+  CreateAvailabilityPayload,
+  CreateTutorPayoutMethodPayload,
+} from "./api";
 import { tutorKeys } from "./keys";
 
 export function useTutors(params?: {
@@ -170,6 +175,34 @@ export function useToggleAvailability() {
     mutationFn: (id: string) => tutorApi.toggleAvailability(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: tutorKeys.all });
+    },
+  });
+}
+
+export function useMyPayoutMethods() {
+  return useQuery({
+    queryKey: tutorKeys.myPayoutMethods(),
+    queryFn: tutorApi.getMyPayoutMethods,
+  });
+}
+
+export function useCreatePayoutMethod() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateTutorPayoutMethodPayload) =>
+      tutorApi.createPayoutMethod(body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: tutorKeys.myPayoutMethods() });
+    },
+  });
+}
+
+export function useDeletePayoutMethod() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => tutorApi.deletePayoutMethod(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: tutorKeys.myPayoutMethods() });
     },
   });
 }
