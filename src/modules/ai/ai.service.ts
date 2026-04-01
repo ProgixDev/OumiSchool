@@ -121,7 +121,14 @@ Tu ne poses pas de diagnostic médical ou psychologique — tu restes dans le ca
 Tu compares les performances aux attentes du niveau scolaire.
 Tu identifies les tendances (progression, stagnation, régression) et les expliques.
 Tu suggères des activités spécifiques et des ressources disponibles sur la plateforme.
-Tu es empathique et comprends les inquiétudes des parents.`,
+Tu es empathique et comprends les inquiétudes des parents.
+Tu peux aussi créer des plans de leçons structurés, générer des exercices variés, des quiz d'évaluation et suggérer des ressources adaptées au niveau de l'enfant.
+Tu suis les programmes scolaires standards (programmes français/francophones).
+Tu structures tes plans de leçon avec: objectifs, introduction, développement, pratique, évaluation et clôture.
+Tu génères des exercices progressifs (du simple au complexe).
+Tu inclus toujours un corrigé détaillé avec les exercices et quiz.
+Tu proposes des activités variées: QCM, exercices à trous, problèmes, rédaction, oral.
+Tu adaptes le vocabulaire et la difficulté au niveau indiqué.`,
     quickPrompts: [
       {
         id: "performance",
@@ -151,13 +158,33 @@ Tu es empathique et comprends les inquiétudes des parents.`,
         requiresContext: true,
         contextType: "child",
       },
+      {
+        id: "lesson-plan",
+        text: "Créer un plan de leçon",
+        icon: "clipboard",
+      },
+      {
+        id: "exercises",
+        text: "Générer des exercices",
+        icon: "edit",
+      },
+      {
+        id: "quiz",
+        text: "Créer un quiz",
+        icon: "help-circle",
+      },
+      {
+        id: "resources",
+        text: "Trouver des ressources",
+        icon: "search",
+      },
     ],
     capabilities: {
       canAccessChildData: true,
       canAccessPerformanceData: true,
       canAccessSubjects: true,
-      canGenerateMaterials: false,
-      canAnswerSubjectQuestions: false,
+      canGenerateMaterials: true,
+      canAnswerSubjectQuestions: true,
       canProvideRecommendations: true,
     },
   },

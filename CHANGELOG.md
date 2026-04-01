@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Parent AI — Full Tutor-Level Capabilities (P6):** Parent AI config now has content creation capabilities matching the tutor — `canGenerateMaterials: true`, `canAnswerSubjectQuestions: true`
+  - System prompt extended with lesson plan structure, progressive exercises, answer keys, quiz formats (QCM, fill-in-the-blank, problems, oral), and grade-level adaptation
+  - 4 new quick prompts added: "Créer un plan de leçon", "Générer des exercices", "Créer un quiz", "Trouver des ressources"
+  - Existing performance analysis capabilities preserved unchanged
+
 - **Tutor Payout Methods (T3):** Tutors can now manage their payout methods via `GET/POST/DELETE /tutors/me/payout-methods`
   - New `TutorPayoutMethod` Prisma model with `tutorId`, `type` (bank_transfer/paypal/mobile_money), `label`, `accountDetails` (Json), `isDefault`
   - Routes added to existing `tutors.routes.ts` under `/me/payout-methods`, guarded by `requireRole(TUTOR)`
