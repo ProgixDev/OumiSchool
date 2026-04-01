@@ -32,7 +32,7 @@ export interface Child {
   weaknesses?: string[];
   recentActivities?: {
     id: string;
-    type: "lesson" | "exercise" | "quiz";
+    type: "lesson" | "exercise" | "quiz" | "resource";
     title: string;
     subject: string;
     score?: number;

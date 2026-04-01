@@ -150,7 +150,7 @@ export interface SubjectPerformance {
 
 export interface ActivityRecord {
   id: string;
-  type: "lesson" | "exercise" | "quiz";
+  type: "lesson" | "exercise" | "quiz" | "resource";
   subjectId: string;
   title: string;
   score?: number;

@@ -76,6 +76,12 @@ export function useTrackResourceDownload() {
   });
 }
 
+export function useRecordResourceView() {
+  return useMutation({
+    mutationFn: (id: string) => resourcesApi.recordView(id),
+  });
+}
+
 export function useAddToLibrary() {
   const qc = useQueryClient();
   return useMutation({

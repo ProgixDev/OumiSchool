@@ -55,12 +55,14 @@ import {
   useAssignLesson,
   useRemoveLesson,
 } from "@/hooks/api/lessons";
+import { useActivities } from "@/hooks/api/performance";
 import AssignLessonModal from "@/components/AssignLessonModal";
 import { resolveSubjectDisplayName } from "@/utils/sessionDisplay";
 import { THEME } from "@/config/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
 import { Skeleton, BottomSheet } from "@/components/ui";
+import { ACTIVITY_TYPE_LABELS } from "@/constants/performance";
 
 const CHILD_COLORS = [
   "#3B82F6",
@@ -155,6 +157,7 @@ export default function ChildDetailsScreen() {
   const { data: assignedLessons = [] } = useChildLessons(childId);
   const assignLessonMutation = useAssignLesson();
   const removeLessonMutation = useRemoveLesson();
+  const { data: performanceActivities = [] } = useActivities(childId, 10);
   const [assignModalVisible, setAssignModalVisible] = useState(false);
   const assignedLessonIds = useMemo(
     () => assignedLessons.map((a) => a.lessonId),
@@ -929,6 +932,77 @@ export default function ChildDetailsScreen() {
                         <View style={styles.sessionModeBadge}>
                           <Text style={styles.sessionModeText}>
                             {modeLabel}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </View>
+
+        {/* Progression — performance activities */}
+        <View style={styles.section}>
+          <View style={styles.sectionTitleContainer}>
+            <BookOpen size={18} color={childColor} />
+            <Text style={styles.sectionTitle}>Progression</Text>
+          </View>
+          {performanceActivities.length === 0 ? (
+            <View style={styles.emptyActivity}>
+              <Text style={styles.emptyActivityText}>
+                Aucune activité pour le moment
+              </Text>
+            </View>
+          ) : (
+            performanceActivities.map((activity) => {
+              const typeLabel =
+                ACTIVITY_TYPE_LABELS[activity.activityType] ??
+                activity.activityType;
+              const subjectName = activity.subject?.name ?? "Cours";
+              const formattedDate = new Date(
+                activity.recordedAt,
+              ).toLocaleDateString("fr-FR", {
+                weekday: "short",
+                day: "numeric",
+                month: "long",
+              });
+              const scoreText =
+                activity.score != null
+                  ? `${Math.round(activity.score)}%`
+                  : null;
+
+              return (
+                <View key={activity.id} style={styles.sessionCard}>
+                  <View style={styles.sessionHeader}>
+                    <View style={styles.sessionInfo}>
+                      <Text style={styles.sessionTutor}>
+                        {activity.title ?? typeLabel}
+                      </Text>
+                      <Text style={styles.sessionSubject}>{subjectName}</Text>
+                      <Text style={styles.sessionDate}>{formattedDate}</Text>
+                    </View>
+                    <View style={styles.sessionBadges}>
+                      <View
+                        style={[
+                          styles.sessionStatusBadge,
+                          { backgroundColor: childColor + "15" },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.sessionStatusText,
+                            { color: childColor },
+                          ]}
+                        >
+                          {typeLabel}
+                        </Text>
+                      </View>
+                      {scoreText && (
+                        <View style={styles.sessionModeBadge}>
+                          <Text style={styles.sessionModeText}>
+                            {scoreText}
                           </Text>
                         </View>
                       )}

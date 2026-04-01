@@ -97,4 +97,6 @@ export const resourcesApi = {
     ),
   getActivity: (id: string) =>
     apiClient.get<ResourceActivity>(`/resources/${id}/activity`),
+  recordView: (id: string) =>
+    apiClient.post<{ recorded: boolean }>(`/resources/${id}/record-view`),
 };

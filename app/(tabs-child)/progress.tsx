@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { ACTIVITY_TYPE_LABELS } from "@/constants/performance";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import {
   Trophy,
@@ -99,6 +100,8 @@ export default function ChildProgressScreen() {
     subject: activity.subject?.name ?? "Cours",
     date: new Date(activity.recordedAt).toLocaleDateString("fr-FR"),
     color: getSubjectColor(activity.subject?.name ?? activity.activityType),
+    typeLabel:
+      ACTIVITY_TYPE_LABELS[activity.activityType] ?? activity.activityType,
   }));
 
   const overallProgress = Math.round(performanceData?.avgScore ?? 0);
@@ -227,7 +230,7 @@ export default function ChildProgressScreen() {
                 <View style={styles.activityInfo}>
                   <Text style={styles.activityTitle}>{activity.title}</Text>
                   <Text style={styles.activityMeta}>
-                    {activity.subject} • {activity.date}
+                    {activity.typeLabel} • {activity.subject} • {activity.date}
                   </Text>
                 </View>
               </View>

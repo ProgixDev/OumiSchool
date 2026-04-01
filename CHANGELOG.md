@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Auto-Record Progress on Resource Completion (C8):** Child resource views are now automatically tracked as performance activities
+  - `useRecordResourceView` hook fires alongside `trackDownload` on every resource open (fire-and-forget)
+  - Parent child detail screen shows a new "Progression" section with the child's recent performance activities — each card displays title, subject, date, French type badge ("Ressource", "Leçon", "Quiz", "Exercice"), and score when applicable
+  - Child progress screen prepends French activity type label to the meta line (e.g. "Ressource • Mathématiques • 01/04/2026")
+  - Shared `ACTIVITY_TYPE_LABELS` constant in `constants/performance.ts` for French labels
+  - Updated TypeScript unions in `types.d.ts` and `childrenSlice.ts` to include `"resource"`
+  - AI chatbot helper maps "resource" to 📚 icon
+
 - **Parent AI — Full Tutor-Level Capabilities (P6):** Parent AI assistant can now create lesson plans, generate exercises, design quizzes, and find resources — same content creation capabilities as the tutor AI, while keeping performance analysis
   - 8 quick prompts split into two groups: "Suivi des performances" (4 context-required) and "Création de contenu" (4 content creation)
   - Parent capabilities set to `canGenerateMaterials: true`, `canAnswerSubjectQuestions: true`

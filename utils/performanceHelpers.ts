@@ -204,7 +204,9 @@ export const formatRecentActivities = (child: Child): string => {
         ? "📖"
         : activity.type === "quiz"
           ? "📝"
-          : "✏️";
+          : activity.type === "resource"
+            ? "📚"
+            : "✏️";
     const scoreText = activity.score ? ` - ${activity.score}%` : "";
     const date = new Date(activity.completedAt).toLocaleDateString("fr-FR", {
       day: "numeric",

@@ -35,6 +35,7 @@ import { AnimatedSection, HapticPressable } from "@/components/ui";
 import {
   useResources,
   useTrackResourceDownload,
+  useRecordResourceView,
   resourcesApi,
 } from "@/hooks/api/resources";
 import type { Resource } from "@/hooks/api/resources";
@@ -102,6 +103,7 @@ export default function ChildResourcesScreen() {
   const childGrade = user?.grade ?? null;
   const { data: allResources = [], isLoading, refetch } = useResources();
   const trackDownload = useTrackResourceDownload();
+  const recordView = useRecordResourceView();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeViewer, setActiveViewer] = useState<{
@@ -194,8 +196,9 @@ export default function ChildResourcesScreen() {
         Linking.openURL(resourcesApi.getSecureDownloadUrl(resource.id));
       }
       trackDownload.mutate(resource.id);
+      recordView.mutate(resource.id);
     },
-    [trackDownload],
+    [trackDownload, recordView],
   );
 
   const handleOpenResource = useCallback(
