@@ -504,6 +504,7 @@ model Resource {
   fileUrl     String
   fileSize    String?
   isPaid      Boolean   @default(false)
+  isGame      Boolean   @default(false)
   price       Int? // price in cents (e.g. 999 = $9.99)
   grade       String?
   uploaderId  String
@@ -523,6 +524,7 @@ model Resource {
   @@index([uploaderId])
   @@index([subject])
   @@index([isPaid])
+  @@index([isGame])
   @@index([grade])
 }
 

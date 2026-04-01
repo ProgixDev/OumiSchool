@@ -8,6 +8,7 @@ import {
 import {
   ActivityType,
   ResourceStatus,
+  ResourceType,
   SubscriptionStatus,
   UserRole,
 } from "../../shared/constants/enums";
@@ -80,7 +81,12 @@ async function resolveSubjectName(subjectInput: string): Promise<string> {
 }
 
 export async function listResources(
-  filters: { uploaderId?: string; subject?: string; grade?: string } = {},
+  filters: {
+    uploaderId?: string;
+    subject?: string;
+    grade?: string;
+    isGame?: boolean;
+  } = {},
   userId?: string,
 ) {
   const isOwner = !!filters.uploaderId && filters.uploaderId === userId;
@@ -328,6 +334,26 @@ export async function updateResource(
     throw new ForbiddenError("Only owner or admin can update resource");
   }
 
+  if (data.isGame !== undefined) {
+    if (user.role !== UserRole.ADMIN) {
+      throw new ForbiddenError("Only admins can tag resources as games");
+    }
+    if (
+      data.isGame &&
+      (data.type ?? resource.type) !== ResourceType.INTERACTIVE
+    ) {
+      throw new ValidationError(
+        "Only interactive resources can be tagged as games",
+      );
+    }
+  }
+
+  if (data.type && data.type !== ResourceType.INTERACTIVE && resource.isGame) {
+    throw new ValidationError(
+      "Cannot change type of a resource tagged as a game",
+    );
+  }
+
   const subject = data.subject
     ? await resolveSubjectName(data.subject)
     : undefined;
@@ -360,6 +386,7 @@ export async function updateResource(
     tags: data.tags ? Array.from(new Set(data.tags)) : undefined,
     status: data.status,
     grade: data.grade,
+    isGame: data.isGame,
   });
 }
 

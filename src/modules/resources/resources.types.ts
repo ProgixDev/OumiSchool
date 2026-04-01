@@ -59,6 +59,7 @@ export const UploadResourceSchema = z.object({
   tags: TagsSchema,
   status: ResourceStatusSchema.optional(),
   isPaid: z.boolean().optional(),
+  isGame: z.boolean().optional(),
   price: z.number().int().positive().optional(), // price in cents
   grade: GradeSchema.optional(),
 });
@@ -95,6 +96,7 @@ export const ListResourcesQuerySchema = z.object({
   uploaderId: z.string().uuid().optional(),
   subject: z.string().optional(),
   grade: z.string().optional(),
+  isGame: z.string().optional(),
 });
 export type ListResourcesQuery = z.infer<typeof ListResourcesQuerySchema>;
 

@@ -60,14 +60,22 @@ export async function listResources(
   req: Request,
   res: Response,
 ): Promise<void> {
-  const { uploaderId, subject, grade } = req.query as Record<
+  const { uploaderId, subject, grade, isGame } = req.query as Record<
     string,
     string | undefined
   >;
   const userId = req.user?.userId;
   sendSuccess(
     res,
-    await service.listResources({ uploaderId, subject, grade }, userId),
+    await service.listResources(
+      {
+        uploaderId,
+        subject,
+        grade,
+        isGame: isGame === "true" ? true : undefined,
+      },
+      userId,
+    ),
   );
 }
 

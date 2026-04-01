@@ -15,13 +15,19 @@ const resourceInclude = {
 } satisfies Prisma.ResourceInclude;
 
 export function findPublished(
-  filters: { uploaderId?: string; subject?: string; grade?: string } = {},
+  filters: {
+    uploaderId?: string;
+    subject?: string;
+    grade?: string;
+    isGame?: boolean;
+  } = {},
   db: DbClient = prisma,
 ) {
   return db.resource.findMany({
     where: {
       status: "PUBLISHED",
       deletedAt: null,
+      isGame: filters.isGame ?? false,
       ...(filters.uploaderId ? { uploaderId: filters.uploaderId } : {}),
       ...(filters.subject ? { subject: filters.subject } : {}),
       ...(filters.grade ? { grade: filters.grade } : {}),

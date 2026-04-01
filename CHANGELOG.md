@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Mini-Games as Separate Resource Category (C10):** Interactive resources can now be tagged as mini-games by admins, routing them to the child Games tab instead of the library
+  - `isGame Boolean @default(false)` added to `Resource` model with index (`bunx prisma db push`)
+  - `GET /resources?isGame=true` returns only game-tagged resources; default queries exclude games (`isGame: false` applied in `findPublished`)
+  - `PUT /resources/:id` accepts `isGame` — admin-only guard enforced at service layer; validates `type === "interactive"`; prevents changing type away from `interactive` on already-tagged resources
+
 - **Auto-Record Progress on Resource Completion (C8):** When a child opens a resource, a `PerformanceRecord` is automatically created with `activityType: "resource"`, the resource title, resolved `subjectId`, and `attended: true`
   - New `POST /resources/:id/record-view` endpoint — accessible only to authenticated child users
   - Added `RESOURCE: "resource"` to `ActivityType` enum and `RecordActivitySchema`
