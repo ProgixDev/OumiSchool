@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Parent AI — Full Tutor-Level Capabilities (P6):** Parent AI assistant can now create lesson plans, generate exercises, design quizzes, and find resources — same content creation capabilities as the tutor AI, while keeping performance analysis
+  - 8 quick prompts split into two groups: "Suivi des performances" (4 context-required) and "Création de contenu" (4 content creation)
+  - Parent capabilities set to `canGenerateMaterials: true`, `canAnswerSubjectQuestions: true`
+- **Prompt Fill Instead of Auto-Submit:** Tapping a suggested prompt chip now fills the input with a customizable template (e.g. "Créer un quiz sur ") with a contextual placeholder — user can specify details before sending instead of auto-submitting
+  - Parent context-required prompts auto-fill the child's name after selection (e.g. "Voir les performances de Ahmed en ")
+  - Input auto-focuses with keyboard open on chip tap
+- **AI Content Export as PDF with OumiSchool Watermark (P7):** New `FileDown` button on AI response bubbles exports the message as a branded PDF
+  - Header with OumiSchool logo and platform name on every page (via `thead` repeating)
+  - Semi-transparent "OumiSchool" watermark across all pages
+  - Meta chips for child name and subject when context is set
+  - Markdown-to-HTML conversion for clean formatted output
+  - Footer with generation date and "Propulsé par OumiSchool AI"
+  - Preview modal with page navigation before sharing via native share sheet
+  - Loading spinner on export button during PDF generation
+- **Copy to Clipboard Fix:** AI message copy button now actually copies text to clipboard using `expo-clipboard` (was a no-op before)
+
 - **Tutor Payout Methods UI (T3):** "Moyens de versement" section on tutor payments screen — list payout methods with type labels, default badge, delete button; inline add form with type picker, label input, and default toggle
   - New hooks: `useMyPayoutMethods`, `useCreatePayoutMethod`, `useDeletePayoutMethod`
 - **Parent Payment Methods (T3):** Parent subscription screen now shows real saved payment methods instead of hardcoded `4242` card — loading state, empty state with "Ajouter" prompt, and add-payment-method form (type picker, last4, expiry)

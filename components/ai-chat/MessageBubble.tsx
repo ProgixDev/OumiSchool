@@ -1,5 +1,11 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, Pressable } from "react-native";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Pressable,
+  ActivityIndicator,
+} from "react-native";
 import Animated, {
   FadeInDown,
   useAnimatedStyle,
@@ -7,6 +13,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
+import * as Clipboard from "expo-clipboard";
 import {
   Sparkles,
   Copy,
@@ -14,6 +21,7 @@ import {
   ThumbsDown,
   Check,
   CheckCheck,
+  FileDown,
 } from "lucide-react-native";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
@@ -25,12 +33,18 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 interface MessageBubbleProps {
   message: AIChatMessage;
   delay: number;
+  onExportPdf?: (message: AIChatMessage) => void | Promise<void>;
 }
 
-export function MessageBubble({ message, delay }: MessageBubbleProps) {
+export function MessageBubble({
+  message,
+  delay,
+  onExportPdf,
+}: MessageBubbleProps) {
   const isUser = message.type === "user";
   const [copied, setCopied] = useState(false);
   const [liked, setLiked] = useState<"up" | "down" | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
   const scale = useSharedValue(1);
 
@@ -44,12 +58,17 @@ export function MessageBubble({ message, delay }: MessageBubbleProps) {
     });
   };
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (process.env.EXPO_OS === "ios") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await Clipboard.setStringAsync(message.content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard unavailable — no feedback
+    }
   };
 
   const handleLike = (type: "up" | "down") => {
@@ -192,6 +211,33 @@ export function MessageBubble({ message, delay }: MessageBubbleProps) {
                   fill={liked === "down" ? "#EF4444" : "transparent"}
                 />
               </TouchableOpacity>
+              {onExportPdf && (
+                <TouchableOpacity
+                  onPress={async () => {
+                    if (isExporting) return;
+                    setIsExporting(true);
+                    try {
+                      await onExportPdf(message);
+                    } finally {
+                      setIsExporting(false);
+                    }
+                  }}
+                  disabled={isExporting}
+                  style={{
+                    padding: 6,
+                    borderRadius: 8,
+                    backgroundColor: isExporting
+                      ? "rgba(139, 92, 246, 0.2)"
+                      : "rgba(255,255,255,0.08)",
+                  }}
+                >
+                  {isExporting ? (
+                    <ActivityIndicator size={15} color="#A78BFA" />
+                  ) : (
+                    <FileDown size={15} color="#94A3B8" />
+                  )}
+                </TouchableOpacity>
+              )}
             </View>
           )}
         </View>

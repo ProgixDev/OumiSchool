@@ -115,6 +115,8 @@ export interface QuickPrompt {
   icon: string;
   requiresContext?: boolean;
   contextType?: "child" | "subject";
+  template?: string;
+  placeholder?: string;
 }
 
 // Subject Types

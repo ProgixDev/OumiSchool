@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Pressable,
+  Alert,
 } from "react-native";
 import BottomSheet, {
   BottomSheetBackdrop,
@@ -56,7 +57,6 @@ import {
   setIsTyping,
 } from "@/store/slices/aiContextSlice";
 import { getRoleBasedConfig, getIconForPrompt } from "@/utils/chatbotConfig";
-import { AIChatMessage } from "@/types";
 import { useChildren } from "@/hooks/api/parent/hooks";
 import { Child } from "@/hooks/api/parent/api";
 
@@ -65,7 +65,11 @@ import {
   MessageBubble,
   InputBar,
   SessionDrawer,
+  type InputBarRef,
 } from "@/components/ai-chat";
+import { GeneratedPdfViewer } from "@/components/ai-chat/GeneratedPdfViewer";
+import { QuickPrompt as QuickPromptType, AIChatMessage } from "@/types";
+import { exportMessageToPdf } from "@/utils/exportMessagePdf";
 import { useChatSessions, useDeleteChatSession } from "@/hooks/api/ai/hooks";
 import { aiApi, ChatSession, streamChat } from "@/hooks/api/ai/api";
 
@@ -349,6 +353,13 @@ export default function AICoachScreen() {
   const isTypingFromStore = useAppSelector((state) => state.aiContext.isTyping);
 
   const [inputText, setInputText] = useState("");
+  const [activePromptPlaceholder, setActivePromptPlaceholder] = useState<
+    string | undefined
+  >();
+  const [pendingPrompt, setPendingPrompt] = useState<QuickPromptType | null>(
+    null,
+  );
+  const inputBarRef = useRef<InputBarRef>(null);
   const [showChildSelector, setShowChildSelector] = useState(false);
   const [currentRole, setCurrentRole] = useState<string | undefined>(
     user?.role,
@@ -356,6 +367,8 @@ export default function AICoachScreen() {
   const [sessionId, setSessionId] = useState<string | undefined>();
   const [streamingContent, setStreamingContent] = useState("");
   const [showSessionDrawer, setShowSessionDrawer] = useState(false);
+  const [pdfViewerUri, setPdfViewerUri] = useState<string | null>(null);
+  const isGeneratingPdfRef = useRef(false);
   const abortRef = useRef<{ abort: () => void } | null>(null);
 
   const roleConfig = getRoleBasedConfig(user?.role || "child");
@@ -435,6 +448,7 @@ export default function AICoachScreen() {
       };
       dispatch(addMessage(userMessage));
       setInputText("");
+      setActivePromptPlaceholder(undefined);
       dispatch(setIsTyping(true));
       setStreamingContent("");
 
@@ -504,19 +518,50 @@ export default function AICoachScreen() {
 
       // Reset session when child context changes
       setSessionId(undefined);
+
+      if (pendingPrompt) {
+        applyPromptToInput(pendingPrompt, selectedChild.name ?? "");
+        setPendingPrompt(null);
+      }
     }
   };
 
-  const handleQuickPrompt = (prompt: any) => {
+  const applyPromptToInput = (prompt: QuickPromptType, childName: string) => {
+    const template = prompt.template ?? prompt.text;
+    setInputText(template.replace("{childName}", childName));
+    setActivePromptPlaceholder(prompt.placeholder);
+    setTimeout(() => inputBarRef.current?.focus(), 100);
+  };
+
+  const handleQuickPrompt = (prompt: QuickPromptType) => {
     if (process.env.EXPO_OS === "ios") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     }
 
     if (prompt.requiresContext && user?.role === "parent" && !context.childId) {
+      setPendingPrompt(prompt);
       setShowChildSelector(true);
       return;
     }
-    handleSendMessage(prompt.text);
+
+    applyPromptToInput(prompt, context.childData?.name ?? "");
+  };
+
+  const handleExportPdf = async (message: AIChatMessage) => {
+    if (isGeneratingPdfRef.current) return;
+    isGeneratingPdfRef.current = true;
+    try {
+      const uri = await exportMessageToPdf({
+        messageContent: message.content,
+        childName: context.childData?.name,
+      });
+      setPdfViewerUri(uri);
+    } catch (error) {
+      console.error("[pdf export]", error);
+      Alert.alert("Erreur", "Impossible de générer le PDF.");
+    } finally {
+      isGeneratingPdfRef.current = false;
+    }
   };
 
   const handleClearContext = () => {
@@ -786,6 +831,9 @@ export default function AICoachScreen() {
                 key={message.id}
                 message={message}
                 delay={index * 50}
+                onExportPdf={
+                  message.type === "ai" ? handleExportPdf : undefined
+                }
               />
             ))}
 
@@ -1061,49 +1109,135 @@ export default function AICoachScreen() {
                 entering={FadeInUp.delay(400).duration(600)}
                 style={{ marginTop: 8 }}
               >
-                <Text
-                  style={{
-                    fontFamily: FONTS.secondary,
-                    fontSize: 12,
-                    color: COLORS.secondary[500],
-                    marginBottom: 8,
-                    fontWeight: "600",
-                  }}
-                >
-                  Suggestions rapides
-                </Text>
-                <View
-                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
-                >
-                  {roleConfig.quickPrompts.map((prompt) => {
-                    const IconComponent =
-                      iconComponents[getIconForPrompt(prompt.icon)] || Sparkles;
-                    return (
-                      <QuickPrompt
-                        key={prompt.id}
-                        Icon={IconComponent}
-                        text={prompt.text}
-                        onPress={() => handleQuickPrompt(prompt)}
-                      />
-                    );
-                  })}
-                </View>
+                {isParent ? (
+                  <>
+                    <Text
+                      style={{
+                        fontFamily: FONTS.secondary,
+                        fontSize: 12,
+                        color: COLORS.secondary[500],
+                        marginBottom: 8,
+                        fontWeight: "600",
+                      }}
+                    >
+                      Suivi des performances
+                    </Text>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        gap: 6,
+                      }}
+                    >
+                      {roleConfig.quickPrompts
+                        .filter((p) => p.requiresContext)
+                        .map((prompt) => {
+                          const IconComponent =
+                            iconComponents[getIconForPrompt(prompt.icon)] ||
+                            Sparkles;
+                          return (
+                            <QuickPrompt
+                              key={prompt.id}
+                              Icon={IconComponent}
+                              text={prompt.text}
+                              onPress={() => handleQuickPrompt(prompt)}
+                            />
+                          );
+                        })}
+                    </View>
+                    <Text
+                      style={{
+                        fontFamily: FONTS.secondary,
+                        fontSize: 12,
+                        color: COLORS.secondary[500],
+                        marginBottom: 8,
+                        marginTop: 12,
+                        fontWeight: "600",
+                      }}
+                    >
+                      Création de contenu
+                    </Text>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        gap: 6,
+                      }}
+                    >
+                      {roleConfig.quickPrompts
+                        .filter((p) => !p.requiresContext)
+                        .map((prompt) => {
+                          const IconComponent =
+                            iconComponents[getIconForPrompt(prompt.icon)] ||
+                            Sparkles;
+                          return (
+                            <QuickPrompt
+                              key={prompt.id}
+                              Icon={IconComponent}
+                              text={prompt.text}
+                              onPress={() => handleQuickPrompt(prompt)}
+                            />
+                          );
+                        })}
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <Text
+                      style={{
+                        fontFamily: FONTS.secondary,
+                        fontSize: 12,
+                        color: COLORS.secondary[500],
+                        marginBottom: 8,
+                        fontWeight: "600",
+                      }}
+                    >
+                      Suggestions rapides
+                    </Text>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        gap: 6,
+                      }}
+                    >
+                      {roleConfig.quickPrompts.map((prompt) => {
+                        const IconComponent =
+                          iconComponents[getIconForPrompt(prompt.icon)] ||
+                          Sparkles;
+                        return (
+                          <QuickPrompt
+                            key={prompt.id}
+                            Icon={IconComponent}
+                            text={prompt.text}
+                            onPress={() => handleQuickPrompt(prompt)}
+                          />
+                        );
+                      })}
+                    </View>
+                  </>
+                )}
               </Animated.View>
             )}
           </ScrollView>
 
           <InputBar
+            ref={inputBarRef}
             value={inputText}
-            onChangeText={setInputText}
+            onChangeText={(text) => {
+              setInputText(text);
+              if (!text) setActivePromptPlaceholder(undefined);
+            }}
             onSend={() => handleSendMessage()}
             placeholder={
-              user?.role === "parent"
+              activePromptPlaceholder ??
+              (user?.role === "parent"
                 ? context.childId
                   ? "Posez votre question..."
                   : "Choisir un enfant..."
                 : user?.role === "tutor"
                   ? "Créez du contenu pédagogique..."
-                  : "Pose ta question..."
+                  : "Pose ta question...")
             }
             disabled={
               isTyping || (user?.role === "parent" ? !context.childId : false)
@@ -1139,6 +1273,14 @@ export default function AICoachScreen() {
         onDeleteSession={handleDeleteSession}
         gradientColors={gradientColors}
       />
+      {pdfViewerUri && (
+        <GeneratedPdfViewer
+          visible
+          uri={pdfViewerUri}
+          title="Réponse IA — OumiSchool"
+          onClose={() => setPdfViewerUri(null)}
+        />
+      )}
     </>
   );
 }
