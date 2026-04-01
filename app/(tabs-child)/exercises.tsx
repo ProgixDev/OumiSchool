@@ -6,6 +6,7 @@ import {
   ScrollView,
   Pressable,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useRouter } from "expo-router";
 import {
@@ -20,7 +21,8 @@ import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
-import { ExerciseItem } from "@/types";
+import { useGameResources } from "@/hooks/api/resources";
+import { WebViewViewer } from "@/components/resource-viewers";
 import Animated, {
   FadeInUp,
   useSharedValue,
@@ -91,7 +93,15 @@ const LESSONS = [
 
 const springConfig = { damping: 12, stiffness: 150 };
 
-// --- TA LOGIQUE DE BOUNCY CARD (CONSERVÉE) ---
+function colorForSubject(subject: string): string {
+  const key = subject.toLowerCase();
+  if (key.includes("math")) return "#3B82F6";
+  if (key.includes("fr")) return "#EF4444";
+  if (key.includes("science")) return "#8B5CF6";
+  if (key.includes("english")) return "#06B6D4";
+  return COLORS.purple.DEFAULT;
+}
+
 function BouncyCard({ children, onPress, delay, style }: any) {
   const scale = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({
@@ -118,8 +128,12 @@ export default function ChildExercisesScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"games" | "lessons">("games");
-
-  const data: ExerciseItem[] = activeTab === "games" ? GAMES : LESSONS;
+  const [activeViewer, setActiveViewer] = useState<{
+    resourceId: string;
+    resourceTitle: string;
+  } | null>(null);
+  const { data: gameResources = [], isLoading: isLoadingGames } =
+    useGameResources({ enabled: activeTab === "games" });
 
   // Navigation sécurisée pour éviter l'erreur pathname
   const handlePress = (route: string) => {
@@ -186,43 +200,162 @@ export default function ChildExercisesScreen() {
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.section}>
-          {data.map((item, index) => (
-            <BouncyCard
-              key={item.id}
-              delay={100 + index * 100}
-              style={styles.exerciseCard}
-              onPress={() => handlePress(item.route)}
-            >
-              <View style={styles.exerciseContent}>
-                {/* Icône avec cercle de couleur doux */}
-                <View
+          {activeTab === "games" ? (
+            <>
+              <Text
+                style={[styles.sectionLabel, { color: colors.textSecondary }]}
+              >
+                Jeux intégrés
+              </Text>
+              {GAMES.map((item, index) => (
+                <BouncyCard
+                  key={item.id}
+                  delay={100 + index * 100}
+                  style={styles.exerciseCard}
+                  onPress={() => handlePress(item.route)}
+                >
+                  <View style={styles.exerciseContent}>
+                    <View
+                      style={[
+                        styles.exerciseIcon,
+                        { backgroundColor: item.color + "15" },
+                      ]}
+                    >
+                      <item.Icon size={26} color={item.color} />
+                    </View>
+                    <View style={styles.exerciseInfo}>
+                      <Text
+                        style={[styles.exerciseSubject, { color: item.color }]}
+                      >
+                        {item.subject.toUpperCase()}
+                      </Text>
+                      <Text style={styles.exerciseTitle}>{item.title}</Text>
+                      <Text
+                        style={styles.exerciseDescription}
+                        numberOfLines={1}
+                      >
+                        {item.description}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.playCircle,
+                        { backgroundColor: item.color },
+                      ]}
+                    >
+                      <Play size={12} color="white" fill="white" />
+                    </View>
+                  </View>
+                </BouncyCard>
+              ))}
+
+              {(isLoadingGames || gameResources.length > 0) && (
+                <Text
                   style={[
-                    styles.exerciseIcon,
-                    { backgroundColor: item.color + "15" },
+                    styles.sectionLabel,
+                    { color: colors.textSecondary, marginTop: 8 },
                   ]}
                 >
-                  <item.Icon size={26} color={item.color} />
+                  Jeux interactifs
+                </Text>
+              )}
+              {isLoadingGames ? (
+                <ActivityIndicator
+                  size="small"
+                  color={colors.accent}
+                  style={{ marginVertical: 12 }}
+                />
+              ) : (
+                gameResources.map((resource, index) => {
+                  const color = colorForSubject(resource.subject);
+                  return (
+                    <BouncyCard
+                      key={resource.id}
+                      delay={400 + index * 100}
+                      style={styles.exerciseCard}
+                      onPress={() =>
+                        setActiveViewer({
+                          resourceId: resource.id,
+                          resourceTitle: resource.title,
+                        })
+                      }
+                    >
+                      <View style={styles.exerciseContent}>
+                        <View
+                          style={[
+                            styles.exerciseIcon,
+                            { backgroundColor: color + "15" },
+                          ]}
+                        >
+                          <Globe size={26} color={color} />
+                        </View>
+                        <View style={styles.exerciseInfo}>
+                          <Text style={[styles.exerciseSubject, { color }]}>
+                            {resource.subject.toUpperCase()}
+                          </Text>
+                          <Text style={styles.exerciseTitle}>
+                            {resource.title}
+                          </Text>
+                          {resource.description ? (
+                            <Text
+                              style={styles.exerciseDescription}
+                              numberOfLines={1}
+                            >
+                              {resource.description}
+                            </Text>
+                          ) : null}
+                        </View>
+                        <View
+                          style={[
+                            styles.playCircle,
+                            { backgroundColor: color },
+                          ]}
+                        >
+                          <Play size={12} color="white" fill="white" />
+                        </View>
+                      </View>
+                    </BouncyCard>
+                  );
+                })
+              )}
+            </>
+          ) : (
+            LESSONS.map((item, index) => (
+              <BouncyCard
+                key={item.id}
+                delay={100 + index * 100}
+                style={styles.exerciseCard}
+                onPress={() => handlePress(item.route)}
+              >
+                <View style={styles.exerciseContent}>
+                  <View
+                    style={[
+                      styles.exerciseIcon,
+                      { backgroundColor: item.color + "15" },
+                    ]}
+                  >
+                    <item.Icon size={26} color={item.color} />
+                  </View>
+                  <View style={styles.exerciseInfo}>
+                    <Text
+                      style={[styles.exerciseSubject, { color: item.color }]}
+                    >
+                      {item.subject.toUpperCase()}
+                    </Text>
+                    <Text style={styles.exerciseTitle}>{item.title}</Text>
+                    <Text style={styles.exerciseDescription} numberOfLines={1}>
+                      {item.description}
+                    </Text>
+                  </View>
+                  <View
+                    style={[styles.playCircle, { backgroundColor: item.color }]}
+                  >
+                    <Play size={12} color="white" fill="white" />
+                  </View>
                 </View>
-
-                <View style={styles.exerciseInfo}>
-                  <Text style={[styles.exerciseSubject, { color: item.color }]}>
-                    {item.subject.toUpperCase()}
-                  </Text>
-
-                  <Text style={styles.exerciseTitle}>{item.title}</Text>
-                  <Text style={styles.exerciseDescription} numberOfLines={1}>
-                    {item.description}
-                  </Text>
-                </View>
-
-                <View
-                  style={[styles.playCircle, { backgroundColor: item.color }]}
-                >
-                  <Play size={12} color="white" fill="white" />
-                </View>
-              </View>
-            </BouncyCard>
-          ))}
+              </BouncyCard>
+            ))
+          )}
         </View>
 
         {/* PETIT RAPPEL IA EN BAS */}
@@ -233,6 +366,15 @@ export default function ChildExercisesScreen() {
           </Text>
         </View>
       </ScrollView>
+
+      {activeViewer && (
+        <WebViewViewer
+          visible
+          resourceId={activeViewer.resourceId}
+          resourceTitle={activeViewer.resourceTitle}
+          onClose={() => setActiveViewer(null)}
+        />
+      )}
     </View>
   );
 }
@@ -412,5 +554,13 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textSecondary,
       textAlign: "center",
       fontStyle: "italic",
+    },
+    sectionLabel: {
+      fontFamily: FONTS.secondary,
+      fontSize: 11,
+      fontWeight: "700",
+      letterSpacing: 0.8,
+      marginBottom: 10,
+      marginTop: 4,
     },
   });

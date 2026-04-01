@@ -38,6 +38,7 @@ export interface Resource {
   tags: string[];
   status: string;
   isPaid: boolean;
+  isGame?: boolean;
   price: number | null; // in cents
   grade: string | null;
   hasEntitlement?: boolean; // set when fetching a single resource as authenticated parent

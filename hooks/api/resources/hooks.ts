@@ -98,6 +98,17 @@ export function useGenerateViewToken() {
   });
 }
 
+export function useGameResources({
+  enabled = true,
+}: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: resourceKeys.list({ isGame: "true" }),
+    queryFn: () => resourcesApi.list({ isGame: "true" }),
+    staleTime: 5 * 60 * 1000,
+    enabled,
+  });
+}
+
 export function useResourceActivity(id: string) {
   return useQuery({
     queryKey: [...resourceKeys.detail(id), "activity"],

@@ -116,9 +116,9 @@ export default function ChildResourcesScreen() {
   const [selectedGrade, setSelectedGrade] = useState<string | null>(childGrade);
   const [viewerResource, setViewerResource] = useState<Resource | null>(null);
 
-  // Only show entitled resources (parent purchased)
+  // Only show entitled resources (parent purchased), exclude games
   const entitledResources = useMemo(
-    () => allResources.filter((r) => r.hasEntitlement === true),
+    () => allResources.filter((r) => r.hasEntitlement === true && !r.isGame),
     [allResources],
   );
 

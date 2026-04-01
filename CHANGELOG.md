@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Mini-Games as Separate Resource Category (C10):** Games tab now shows both built-in and admin-managed interactive game resources
+  - "Jeux intégrés" section (hardcoded games) and "Jeux interactifs" section (fetched from API with `isGame=true`) in the Mini-jeux sub-tab
+  - `useGameResources({ enabled })` hook with 5-minute `staleTime`; only fetches when the games tab is active
+  - `colorForSubject()` maps game resource subjects to consistent card colors
+  - Tapping a game resource opens it in `WebViewViewer` (same token-authenticated WebView as the library)
+  - Child library tab filters out `isGame=true` resources
+
 - **Auto-Record Progress on Resource Completion (C8):** Child resource views are now automatically tracked as performance activities
   - `useRecordResourceView` hook fires alongside `trackDownload` on every resource open (fire-and-forget)
   - Parent child detail screen shows a new "Progression" section with the child's recent performance activities — each card displays title, subject, date, French type badge ("Ressource", "Leçon", "Quiz", "Exercice"), and score when applicable
