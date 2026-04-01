@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Self-Directed Sessions (C11):** Parents can now create autonomous study sessions for their children, independent of tutor bookings
+  - New `CreateSelfDirectedSessionSheet` bottom sheet — title, subject picker, date/time via `PlatformDatePicker`, optional resource attachment via `ResourcePickerSheet`
+  - New `ResourcePickerSheet` for selecting resources to attach to a session
+  - New `PlatformDatePicker` component with native iOS inline picker and Android modal picker
+  - New `app/calendar-event/[id].tsx` detail screen for calendar events
+  - Child schedule screen (`app/parent/child/schedule.tsx`) now merges self-directed sessions with tutor sessions — shows "Autonome" badge (BookOpen icon), tapping opens the edit sheet; tutor count stat excludes self-directed entries
+  - Weekly plan screen (`app/parent/weekly-plan.tsx`) includes self-directed sessions sorted by date with FAB to create new ones; items show `isSelfDirected` flag
+  - Child home tab updated to surface upcoming self-directed sessions
+  - Calendar API (`hooks/api/calendar/api.ts`) extended: `CalendarEvent.type` (`session | event | self_directed`), `subjectId`, `resources[]`; new `get(id)` method; create/update payloads accept `type`, `subjectId`, `resourceIds`
+
+- **Shared `colorForSubject` Utility:** Extracted duplicated subject-color mapping from 4 screens into `utils/subjectColor.ts` — consistent palette with `history` support and a new default green
+
 - **Mini-Games as Separate Resource Category (C10):** Games tab now shows both built-in and admin-managed interactive game resources
   - "Jeux intégrés" section (hardcoded games) and "Jeux interactifs" section (fetched from API with `isGame=true`) in the Mini-jeux sub-tab
   - `useGameResources({ enabled })` hook with 5-minute `staleTime`; only fetches when the games tab is active

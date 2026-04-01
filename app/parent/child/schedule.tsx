@@ -15,17 +15,22 @@ import {
   ChevronRight,
   Calendar,
   Video,
-  Clock,
   MapPin,
   CalendarDays,
   X,
   Users,
+  Plus,
+  User,
+  BookOpen,
 } from "lucide-react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { FONTS } from "@/config/fonts";
 import { useChild } from "@/hooks/api/parent";
 import { useSessions } from "@/hooks/api/sessions";
+import { useCalendarEvents } from "@/hooks/api/calendar";
+import type { CalendarEvent } from "@/hooks/api/calendar/api";
+import { useSubjectMap } from "@/hooks/api/subjects";
 import { useAppSelector } from "@/store/hooks";
 import {
   resolveSubjectDisplayName,
@@ -33,18 +38,21 @@ import {
 } from "@/utils/sessionDisplay";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
+import CreateSelfDirectedSessionSheet from "@/components/CreateSelfDirectedSessionSheet";
 
 interface Session {
   id: string;
-  tutorName: string;
+  tutorName: string | null;
   tutorAvatar: string | null;
   subject: string;
   subjectColor: string;
   time: string;
   duration: number;
-  mode: "online" | "inPerson";
+  mode: "online" | "inPerson" | null;
   startAt: Date;
   location?: string;
+  isSelfDirected?: boolean;
+  calendarEvent?: CalendarEvent;
 }
 
 interface DaySchedule {
@@ -54,14 +62,7 @@ interface DaySchedule {
   sessions: Session[];
 }
 
-function colorForSubject(subject: string): string {
-  const key = subject.toLowerCase();
-  if (key.includes("math")) return "#3B82F6";
-  if (key.includes("fr")) return "#EF4444";
-  if (key.includes("science")) return "#10B981";
-  if (key.includes("english")) return "#6366F1";
-  return "#6366F1";
-}
+import { colorForSubject } from "@/utils/subjectColor";
 
 const getDayName = (date: Date): string => {
   const days = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
@@ -139,6 +140,11 @@ export default function ChildScheduleScreen() {
   const childId = params.id as string;
   const { data: sessionsData = [] } = useSessions();
   const { data: apiChild, isLoading: isChildLoading } = useChild(childId);
+  const { data: calendarEventsData = [] } = useCalendarEvents({ childId });
+  const subjectMap = useSubjectMap();
+
+  const [showCreateSheet, setShowCreateSheet] = useState(false);
+  const [editEvent, setEditEvent] = useState<CalendarEvent | undefined>();
 
   const localChild = useAppSelector((state) =>
     state.children.children.find((c) => c.id === childId),
@@ -160,44 +166,70 @@ export default function ChildScheduleScreen() {
 
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const liveSessions: Session[] = useMemo(
-    () =>
-      sessionsData
-        .filter(
-          (session: any) =>
-            !childId ||
-            session?.childId === childId ||
-            session?.child?.id === childId,
-        )
-        .map((session) => {
-          const start = new Date(session.startTime);
-          const end = new Date(session.endTime);
-          const duration = Math.max(
-            30,
-            Math.round((end.getTime() - start.getTime()) / 60000),
-          );
-          const subject = resolveSubjectDisplayName(
-            session as unknown as Record<string, unknown>,
-            "Cours",
-          );
-          const tutorName = resolveTutorDisplayName(
-            session as unknown as Record<string, unknown>,
-            "Tuteur",
-          );
-          return {
-            id: session.id,
-            tutorName,
-            tutorAvatar: null as string | null,
-            subject,
-            subjectColor: colorForSubject(subject),
-            time: `${String(start.getHours()).padStart(2, "0")}:${String(start.getMinutes()).padStart(2, "0")}`,
-            duration,
-            mode: session.mode === "presential" ? "inPerson" : "online",
-            startAt: start,
-          };
-        }),
-    [childId, sessionsData],
-  );
+  const liveSessions: Session[] = useMemo(() => {
+    const tutorSessions: Session[] = sessionsData
+      .filter(
+        (session: any) =>
+          !childId ||
+          session?.childId === childId ||
+          session?.child?.id === childId,
+      )
+      .map((session) => {
+        const start = new Date(session.startTime);
+        const end = new Date(session.endTime);
+        const duration = Math.max(
+          30,
+          Math.round((end.getTime() - start.getTime()) / 60000),
+        );
+        const subject = resolveSubjectDisplayName(
+          session as unknown as Record<string, unknown>,
+          "Cours",
+        );
+        const tutorName = resolveTutorDisplayName(
+          session as unknown as Record<string, unknown>,
+          "Tuteur",
+        );
+        return {
+          id: session.id,
+          tutorName,
+          tutorAvatar: null as string | null,
+          subject,
+          subjectColor: colorForSubject(subject),
+          time: `${String(start.getHours()).padStart(2, "0")}:${String(start.getMinutes()).padStart(2, "0")}`,
+          duration,
+          mode: session.mode === "presential" ? "inPerson" : "online",
+          startAt: start,
+        };
+      });
+
+    const selfDirectedSessions: Session[] = calendarEventsData
+      .filter((e) => e.type === "self_directed")
+      .map((e) => {
+        const start = new Date(e.startTime);
+        const end = e.endTime ? new Date(e.endTime) : null;
+        const duration = end
+          ? Math.round((end.getTime() - start.getTime()) / 60000)
+          : 60;
+        const subjectColor = e.subjectId
+          ? (subjectMap.get(e.subjectId)?.color ?? "#6366F1")
+          : "#6366F1";
+        return {
+          id: e.id,
+          tutorName: null,
+          tutorAvatar: null,
+          subject: e.title,
+          subjectColor,
+          time: `${String(start.getHours()).padStart(2, "0")}:${String(start.getMinutes()).padStart(2, "0")}`,
+          duration,
+          mode: null,
+          startAt: start,
+          isSelfDirected: true,
+          calendarEvent: e,
+        };
+      });
+
+    return [...tutorSessions, ...selfDirectedSessions];
+  }, [childId, sessionsData, calendarEventsData, subjectMap]);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<"week" | "month">("week");
   const [selectedDay, setSelectedDay] = useState<DaySchedule | null>(null);
@@ -239,8 +271,12 @@ export default function ChildScheduleScreen() {
   );
   const totalTutors = useMemo(
     () =>
-      new Set(weekDates.flatMap((day) => day.sessions.map((s) => s.tutorName)))
-        .size,
+      new Set(
+        weekDates
+          .flatMap((day) => day.sessions)
+          .filter((s) => !s.isSelfDirected && s.tutorName)
+          .map((s) => s.tutorName),
+      ).size,
     [weekDates],
   );
   const monthDates = useMemo((): DaySchedule[] => {
@@ -388,7 +424,7 @@ export default function ChildScheduleScreen() {
             </View>
             <View style={styles.summaryDivider} />
             <View style={styles.summaryItem}>
-              <Clock size={16} color={colors.textSecondary} />
+              <User size={16} color={colors.textSecondary} />
               <Text style={styles.summaryValue}>{totalTutors}</Text>
               <Text style={styles.summaryLabel}>Tuteurs</Text>
             </View>
@@ -435,7 +471,17 @@ export default function ChildScheduleScreen() {
                         <TouchableOpacity
                           key={session.id}
                           style={styles.sessionCard}
-                          onPress={() => setSelectedDay(day)}
+                          onPress={() => {
+                            if (
+                              session.isSelfDirected &&
+                              session.calendarEvent
+                            ) {
+                              setEditEvent(session.calendarEvent);
+                              setShowCreateSheet(true);
+                            } else {
+                              setSelectedDay(day);
+                            }
+                          }}
                         >
                           <View style={styles.sessionHeader}>
                             <View
@@ -455,52 +501,85 @@ export default function ChildScheduleScreen() {
                                 {session.time}
                               </Text>
                             </View>
-                            <View style={styles.sessionMode}>
-                              {session.mode === "online" ? (
-                                <Video size={12} color={childColor} />
-                              ) : (
-                                <MapPin size={12} color={childColor} />
-                              )}
-                            </View>
+                            {session.isSelfDirected ? (
+                              <View style={styles.autonomeBadge}>
+                                <BookOpen
+                                  size={10}
+                                  color={session.subjectColor}
+                                />
+                                <Text
+                                  style={[
+                                    styles.autonomeBadgeText,
+                                    { color: session.subjectColor },
+                                  ]}
+                                >
+                                  Autonome
+                                </Text>
+                              </View>
+                            ) : (
+                              <View style={styles.sessionMode}>
+                                {session.mode === "online" ? (
+                                  <Video size={12} color={childColor} />
+                                ) : (
+                                  <MapPin size={12} color={childColor} />
+                                )}
+                              </View>
+                            )}
                           </View>
 
                           <View style={styles.sessionContent}>
                             <Text style={styles.sessionSubject}>
                               {session.subject}
                             </Text>
-                            <View style={styles.sessionTutor}>
-                              {session.tutorAvatar ? (
-                                <Image
-                                  source={{ uri: session.tutorAvatar }}
-                                  style={styles.tutorAvatar}
-                                />
-                              ) : (
-                                <View
+                            {session.isSelfDirected ? (
+                              <View style={styles.sessionTutor}>
+                                <User size={12} color={session.subjectColor} />
+                                <Text
                                   style={[
-                                    styles.tutorAvatar,
-                                    {
-                                      backgroundColor:
-                                        session.subjectColor + "20",
-                                      justifyContent: "center",
-                                      alignItems: "center",
-                                    },
+                                    styles.tutorName,
+                                    { color: session.subjectColor },
                                   ]}
                                 >
-                                  <Text
-                                    style={{
-                                      fontSize: 10,
-                                      fontWeight: "600",
-                                      color: session.subjectColor,
-                                    }}
+                                  Individuel
+                                </Text>
+                              </View>
+                            ) : (
+                              <View style={styles.sessionTutor}>
+                                {session.tutorAvatar ? (
+                                  <Image
+                                    source={{ uri: session.tutorAvatar }}
+                                    style={styles.tutorAvatar}
+                                  />
+                                ) : (
+                                  <View
+                                    style={[
+                                      styles.tutorAvatar,
+                                      {
+                                        backgroundColor:
+                                          session.subjectColor + "20",
+                                        justifyContent: "center",
+                                        alignItems: "center",
+                                      },
+                                    ]}
                                   >
-                                    {session.tutorName.charAt(0).toUpperCase()}
-                                  </Text>
-                                </View>
-                              )}
-                              <Text style={styles.tutorName}>
-                                {session.tutorName}
-                              </Text>
-                            </View>
+                                    <Text
+                                      style={{
+                                        fontSize: 10,
+                                        fontWeight: "600",
+                                        color: session.subjectColor,
+                                      }}
+                                    >
+                                      {session.tutorName
+                                        ?.charAt(0)
+                                        .toUpperCase()}
+                                    </Text>
+                                  </View>
+                                )}
+                                <Text style={styles.tutorName}>
+                                  {session.tutorName}
+                                </Text>
+                              </View>
+                            )}
                           </View>
                         </TouchableOpacity>
                       ))}
@@ -583,6 +662,10 @@ export default function ChildScheduleScreen() {
               <MapPin size={14} color={colors.accent} />
               <Text style={styles.legendText}>Présentiel</Text>
             </View>
+            <View style={styles.legendItem}>
+              <BookOpen size={14} color={colors.accent} />
+              <Text style={styles.legendText}>Autonome</Text>
+            </View>
           </View>
         </View>
 
@@ -617,7 +700,18 @@ export default function ChildScheduleScreen() {
             {selectedDay && selectedDay.sessions.length > 0 ? (
               <ScrollView style={styles.modalSessions}>
                 {selectedDay.sessions.map((session) => (
-                  <View key={session.id} style={styles.modalSessionCard}>
+                  <TouchableOpacity
+                    key={session.id}
+                    style={styles.modalSessionCard}
+                    onPress={() => {
+                      if (session.isSelfDirected && session.calendarEvent) {
+                        setSelectedDay(null);
+                        setEditEvent(session.calendarEvent);
+                        setShowCreateSheet(true);
+                      }
+                    }}
+                    activeOpacity={session.isSelfDirected ? 0.7 : 1}
+                  >
                     <View style={styles.modalSessionHeader}>
                       <View
                         style={[
@@ -634,36 +728,45 @@ export default function ChildScheduleScreen() {
                           {session.time}
                         </Text>
                       </View>
-                      <View style={styles.modalSessionMode}>
-                        {session.mode === "online" ? (
-                          <>
-                            <Video size={12} color={colors.accent} />
-                            <Text style={styles.modalSessionModeText}>
-                              En ligne
-                            </Text>
-                          </>
-                        ) : (
-                          <>
-                            <MapPin size={12} color={colors.accent} />
-                            <Text style={styles.modalSessionModeText}>
-                              {session.location}
-                            </Text>
-                          </>
-                        )}
-                      </View>
+                      {session.isSelfDirected ? (
+                        <View style={styles.modalSessionMode}>
+                          <BookOpen size={12} color={session.subjectColor} />
+                          <Text
+                            style={[
+                              styles.modalSessionModeText,
+                              { color: session.subjectColor },
+                            ]}
+                          >
+                            Autonome
+                          </Text>
+                        </View>
+                      ) : (
+                        <View style={styles.modalSessionMode}>
+                          {session.mode === "online" ? (
+                            <>
+                              <Video size={12} color={colors.accent} />
+                              <Text style={styles.modalSessionModeText}>
+                                En ligne
+                              </Text>
+                            </>
+                          ) : (
+                            <>
+                              <MapPin size={12} color={colors.accent} />
+                              <Text style={styles.modalSessionModeText}>
+                                {session.location}
+                              </Text>
+                            </>
+                          )}
+                        </View>
+                      )}
                     </View>
 
                     <View style={styles.modalSessionBody}>
                       <Text style={styles.modalSessionSubject}>
                         {session.subject}
                       </Text>
-                      <View style={styles.modalSessionTutor}>
-                        {session.tutorAvatar ? (
-                          <Image
-                            source={{ uri: session.tutorAvatar }}
-                            style={styles.modalTutorAvatar}
-                          />
-                        ) : (
+                      {session.isSelfDirected ? (
+                        <View style={styles.modalSessionTutor}>
                           <View
                             style={[
                               styles.modalTutorAvatar,
@@ -674,28 +777,58 @@ export default function ChildScheduleScreen() {
                               },
                             ]}
                           >
-                            <Text
-                              style={{
-                                fontSize: 14,
-                                fontWeight: "600",
-                                color: session.subjectColor,
-                              }}
-                            >
-                              {session.tutorName.charAt(0).toUpperCase()}
+                            <User size={14} color={session.subjectColor} />
+                          </View>
+                          <View>
+                            <Text style={styles.modalTutorName}>
+                              Individuel
+                            </Text>
+                            <Text style={styles.modalTutorDuration}>
+                              {session.duration} minutes
                             </Text>
                           </View>
-                        )}
-                        <View>
-                          <Text style={styles.modalTutorName}>
-                            {session.tutorName}
-                          </Text>
-                          <Text style={styles.modalTutorDuration}>
-                            {session.duration} minutes
-                          </Text>
                         </View>
-                      </View>
+                      ) : (
+                        <View style={styles.modalSessionTutor}>
+                          {session.tutorAvatar ? (
+                            <Image
+                              source={{ uri: session.tutorAvatar }}
+                              style={styles.modalTutorAvatar}
+                            />
+                          ) : (
+                            <View
+                              style={[
+                                styles.modalTutorAvatar,
+                                {
+                                  backgroundColor: session.subjectColor + "20",
+                                  justifyContent: "center",
+                                  alignItems: "center",
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={{
+                                  fontSize: 14,
+                                  fontWeight: "600",
+                                  color: session.subjectColor,
+                                }}
+                              >
+                                {session.tutorName?.charAt(0).toUpperCase()}
+                              </Text>
+                            </View>
+                          )}
+                          <View>
+                            <Text style={styles.modalTutorName}>
+                              {session.tutorName}
+                            </Text>
+                            <Text style={styles.modalTutorDuration}>
+                              {session.duration} minutes
+                            </Text>
+                          </View>
+                        </View>
+                      )}
                     </View>
-                  </View>
+                  </TouchableOpacity>
                 ))}
               </ScrollView>
             ) : (
@@ -707,6 +840,27 @@ export default function ChildScheduleScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* FAB */}
+      <TouchableOpacity
+        style={[styles.fab, { backgroundColor: childColor }]}
+        onPress={() => {
+          setEditEvent(undefined);
+          setShowCreateSheet(true);
+        }}
+      >
+        <Plus size={22} color="#fff" />
+      </TouchableOpacity>
+
+      <CreateSelfDirectedSessionSheet
+        visible={showCreateSheet}
+        onClose={() => {
+          setShowCreateSheet(false);
+          setEditEvent(undefined);
+        }}
+        childId={childId}
+        editEvent={editEvent}
+      />
     </SafeAreaView>
   );
 }
@@ -1189,6 +1343,35 @@ const createStyles = (colors: ThemeColors) =>
     backButtonText: {
       color: "white",
       fontSize: 14,
+      fontWeight: "600",
+    },
+    fab: {
+      position: "absolute",
+      bottom: 32,
+      right: 20,
+      width: 52,
+      height: 52,
+      borderRadius: 16,
+      justifyContent: "center",
+      alignItems: "center",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
+      elevation: 6,
+    },
+    autonomeBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      paddingHorizontal: 6,
+      paddingVertical: 3,
+      borderRadius: 6,
+      backgroundColor: "transparent",
+    },
+    autonomeBadgeText: {
+      fontSize: 10,
+      fontFamily: FONTS.secondary,
       fontWeight: "600",
     },
   });

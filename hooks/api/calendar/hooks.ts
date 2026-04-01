@@ -6,6 +6,14 @@ import {
 } from "./api";
 import { calendarKeys } from "./keys";
 
+export function useCalendarEvent(id: string) {
+  return useQuery({
+    queryKey: calendarKeys.event(id),
+    queryFn: () => calendarApi.get(id),
+    enabled: !!id,
+  });
+}
+
 export function useCalendarEvents(params?: Record<string, string>) {
   return useQuery({
     queryKey: calendarKeys.events(params),

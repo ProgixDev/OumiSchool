@@ -24,6 +24,8 @@ import { AnimatedSection } from "@/components/ui";
 import { useSessions } from "@/hooks/api/sessions";
 import { useMyAssignedLessons } from "@/hooks/api/lessons";
 import { resolveSubjectDisplayName } from "@/utils/sessionDisplay";
+import { useCalendarEvents } from "@/hooks/api/calendar";
+import { useSubjectMap } from "@/hooks/api/subjects";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
 
@@ -67,6 +69,8 @@ export default function ChildDashboard() {
   const user = useAppSelector((state) => state.auth.user);
   const { data: sessionsData = [] } = useSessions();
   const { data: assignedLessons = [] } = useMyAssignedLessons();
+  const { data: calendarEventsData = [] } = useCalendarEvents();
+  const subjectMap = useSubjectMap();
   const [selectedDay, setSelectedDay] = useState(
     DAY_META[new Date().getDay()].jour,
   );
@@ -92,13 +96,8 @@ export default function ChildDashboard() {
 
   const allLessons = useMemo(() => {
     const sessions = Array.isArray(sessionsData) ? sessionsData : [];
-    return sessions
+    const sessionItems = sessions
       .filter((s) => s.status !== "CANCELLED" && s.status !== "REJECTED")
-      .slice()
-      .sort(
-        (a, b) =>
-          new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
-      )
       .map((session) => {
         const start = new Date(session.startTime);
         const end = new Date(session.endTime);
@@ -129,9 +128,49 @@ export default function ChildDashboard() {
           accent: getLessonColor(seed),
           meetingLink: (session as any).meetingLink ?? null,
           isOnline: session.mode === "online",
+          isSelfDirected: false,
+          calendarEventId: null as string | null,
         };
       });
-  }, [sessionsData]);
+
+    const selfDirectedItems = calendarEventsData
+      .filter((e) => e.type === "self_directed")
+      .map((e) => {
+        const start = new Date(e.startTime);
+        const end = e.endTime ? new Date(e.endTime) : null;
+        const day = DAY_META[start.getDay()].jour;
+        const durationMin = end
+          ? Math.max(1, Math.round((end.getTime() - start.getTime()) / 60000))
+          : 60;
+        const subjectName =
+          (e.subjectId ? subjectMap.get(e.subjectId)?.name : null) ??
+          "Autonome";
+        const accent =
+          (e.subjectId ? subjectMap.get(e.subjectId)?.color : null) ??
+          "#6366F1";
+        return {
+          id: e.id,
+          day,
+          startDate: start,
+          time: start.toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          subject: subjectName,
+          title: e.title,
+          duration: `${durationMin} min`,
+          accent,
+          meetingLink: null,
+          isOnline: false,
+          isSelfDirected: true,
+          calendarEventId: e.id as string | null,
+        };
+      });
+
+    return [...sessionItems, ...selfDirectedItems].sort(
+      (a, b) => a.startDate.getTime() - b.startDate.getTime(),
+    );
+  }, [sessionsData, calendarEventsData, subjectMap]);
 
   const filteredLessons = useMemo(() => {
     const weekStart = PROGRAMME_SEMAINE[0].fullDate;
@@ -179,7 +218,11 @@ export default function ChildDashboard() {
             <View style={styles.tagLive}>
               <View style={styles.liveDot} />
               <Text style={styles.liveText}>
-                {nextLesson ? "PROCHAIN COURS" : "AUCUN COURS À VENIR"}
+                {nextLesson
+                  ? nextLesson.isSelfDirected
+                    ? "PROCHAINE SESSION AUTONOME"
+                    : "PROCHAIN COURS"
+                  : "AUCUN COURS À VENIR"}
               </Text>
             </View>
             <Text style={styles.classMain}>
@@ -188,7 +231,11 @@ export default function ChildDashboard() {
                 : "Ton planning est à jour"}
             </Text>
             <View style={styles.batchContainer}>
-              <GraduationCap size={14} color="rgba(255,255,255,0.8)" />
+              {nextLesson?.isSelfDirected ? (
+                <BookOpen size={14} color="rgba(255,255,255,0.8)" />
+              ) : (
+                <GraduationCap size={14} color="rgba(255,255,255,0.8)" />
+              )}
               <Text style={styles.batchText}>
                 {nextLesson ? `${nextLesson.day} à ${nextLesson.time}` : "—"}
               </Text>
@@ -196,10 +243,13 @@ export default function ChildDashboard() {
             <Pressable
               style={[
                 styles.joinButton,
-                !nextLesson?.meetingLink && { opacity: 0.5 },
+                !nextLesson?.meetingLink &&
+                  !nextLesson?.isSelfDirected && { opacity: 0.5 },
               ]}
               onPress={() => {
-                if (nextLesson?.meetingLink) {
+                if (nextLesson?.isSelfDirected && nextLesson.calendarEventId) {
+                  router.push(`/calendar-event/${nextLesson.calendarEventId}`);
+                } else if (nextLesson?.meetingLink) {
                   Linking.openURL(nextLesson.meetingLink);
                 } else if (nextLesson) {
                   router.push(`/sessions/${nextLesson.id}`);
@@ -207,7 +257,11 @@ export default function ChildDashboard() {
               }}
             >
               <Text style={styles.joinButtonText}>
-                {nextLesson?.meetingLink ? "Rejoindre" : "Voir détails"}
+                {nextLesson?.isSelfDirected
+                  ? "Voir ressources"
+                  : nextLesson?.meetingLink
+                    ? "Rejoindre"
+                    : "Voir détails"}
               </Text>
               <ChevronRight size={16} color={colors.accent} />
             </Pressable>
@@ -363,7 +417,15 @@ export default function ChildDashboard() {
                     </View>
                     <Pressable
                       style={styles.lessonCard}
-                      onPress={() => router.push(`/sessions/${lesson.id}`)}
+                      onPress={() => {
+                        if (lesson.isSelfDirected && lesson.calendarEventId) {
+                          router.push(
+                            `/calendar-event/${lesson.calendarEventId}`,
+                          );
+                        } else {
+                          router.push(`/sessions/${lesson.id}`);
+                        }
+                      }}
                     >
                       <View
                         style={[
@@ -373,14 +435,39 @@ export default function ChildDashboard() {
                       />
                       <View style={styles.lessonContent}>
                         <View style={{ flex: 1 }}>
-                          <Text
-                            style={[
-                              styles.subjectTag,
-                              { color: lesson.accent },
-                            ]}
+                          <View
+                            style={{
+                              flexDirection: "row",
+                              alignItems: "center",
+                              gap: 6,
+                            }}
                           >
-                            {lesson.subject}
-                          </Text>
+                            <Text
+                              style={[
+                                styles.subjectTag,
+                                { color: lesson.accent },
+                              ]}
+                            >
+                              {lesson.subject}
+                            </Text>
+                            {lesson.isSelfDirected && (
+                              <View
+                                style={[
+                                  styles.autonomeBadge,
+                                  { backgroundColor: lesson.accent + "22" },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.autonomeBadgeText,
+                                    { color: lesson.accent },
+                                  ]}
+                                >
+                                  Autonome
+                                </Text>
+                              </View>
+                            )}
+                          </View>
                           <Text style={styles.lessonTitle}>{lesson.title}</Text>
                           <View style={styles.durationRow}>
                             <Clock size={12} color={colors.textMuted} />
@@ -399,15 +486,19 @@ export default function ChildDashboard() {
                             },
                           ]}
                         >
-                          <Text
-                            style={{
-                              fontSize: 18,
-                              fontWeight: "700",
-                              color: lesson.accent,
-                            }}
-                          >
-                            {lesson.subject.charAt(0).toUpperCase()}
-                          </Text>
+                          {lesson.isSelfDirected ? (
+                            <BookOpen size={18} color={lesson.accent} />
+                          ) : (
+                            <Text
+                              style={{
+                                fontSize: 18,
+                                fontWeight: "700",
+                                color: lesson.accent,
+                              }}
+                            >
+                              {lesson.subject.charAt(0).toUpperCase()}
+                            </Text>
+                          )}
                         </View>
                       </View>
                     </Pressable>
@@ -722,6 +813,17 @@ const createStyles = (colors: ThemeColors) =>
 
     emptyState: { padding: 40, alignItems: "center" },
     emptyText: { color: colors.textMuted, fontFamily: FONTS.secondary },
+
+    autonomeBadge: {
+      borderRadius: 10,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+    },
+    autonomeBadgeText: {
+      fontSize: 10,
+      fontFamily: FONTS.secondary,
+      fontWeight: "600" as const,
+    },
 
     coachWrapper: { paddingHorizontal: 24, marginTop: 10, paddingBottom: 40 },
     coachCard: {

@@ -65,14 +65,7 @@ function asNumber(value: unknown, fallback = 0): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
-function colorForSubject(subject: string): string {
-  const key = subject.toLowerCase();
-  if (key.includes("math")) return "#3B82F6";
-  if (key.includes("fr")) return "#EF4444";
-  if (key.includes("science")) return "#10B981";
-  if (key.includes("english")) return "#6366F1";
-  return "#6366F1";
-}
+import { colorForSubject } from "@/utils/subjectColor";
 
 function statusFromApi(status: string): TabType {
   const key = status.toUpperCase();

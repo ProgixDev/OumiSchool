@@ -6,7 +6,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   TextInput,
-  Platform,
 } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import {
@@ -21,7 +20,7 @@ import {
   Crown,
   AlertCircle,
 } from "lucide-react-native";
-import DateTimePicker from "@react-native-community/datetimepicker";
+import { PlatformDatePicker } from "@/components/ui/PlatformDatePicker";
 import * as Haptics from "expo-haptics";
 
 import { FONTS } from "@/config/fonts";
@@ -337,14 +336,6 @@ export default function AddChildModal({
     return d;
   };
 
-  const handleDateChange = (event: any, selectedDate?: Date) => {
-    if (Platform.OS === "android") setShowDatePicker(false);
-    if (selectedDate) {
-      setDateOfBirth(selectedDate.toISOString());
-      setErrors({});
-    }
-  };
-
   const isNextEnabled = () => {
     if (step === 0) return name.trim().length >= 2;
     if (step === 1) return !!dateOfBirth;
@@ -562,11 +553,14 @@ export default function AddChildModal({
             )}
 
             {showDatePicker && (
-              <DateTimePicker
+              <PlatformDatePicker
                 value={getDefaultDate()}
                 mode="date"
-                display={Platform.OS === "ios" ? "spinner" : "default"}
-                onChange={handleDateChange}
+                onChange={(d) => {
+                  setDateOfBirth(d.toISOString());
+                  setErrors({});
+                }}
+                onClose={() => setShowDatePicker(false)}
                 maximumDate={(() => {
                   const d = new Date();
                   d.setFullYear(d.getFullYear() - 3);

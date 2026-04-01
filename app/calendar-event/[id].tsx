@@ -1,0 +1,496 @@
+import React, { useMemo, useState } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  BookOpen,
+  Play,
+  CheckCircle,
+  FileText,
+  Video,
+  Puzzle,
+  File,
+} from "lucide-react-native";
+
+import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
+import type { ThemeColors } from "@/constants/theme";
+import { useCalendarEvent, useUpdateCalendarEvent } from "@/hooks/api/calendar";
+import { useSubjectMap } from "@/hooks/api/subjects";
+import { CalendarEventResource } from "@/hooks/api/calendar/api";
+import {
+  WebViewViewer,
+  PdfViewer,
+  VideoViewer,
+} from "@/components/resource-viewers";
+
+function resourceTypeIcon(type: string, color: string, size = 18) {
+  switch (type) {
+    case "video":
+      return <Video size={size} color={color} />;
+    case "interactive":
+      return <Puzzle size={size} color={color} />;
+    case "document":
+      return <FileText size={size} color={color} />;
+    default:
+      return <File size={size} color={color} />;
+  }
+}
+
+function formatDisplayTime(isoString: string): string {
+  return new Date(isoString).toLocaleTimeString("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatDisplayDate(isoString: string): string {
+  return new Date(isoString).toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+export default function CalendarEventDetailScreen() {
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
+  const { data: event, isLoading } = useCalendarEvent(id ?? "");
+  const subjectMap = useSubjectMap();
+  const updateMutation = useUpdateCalendarEvent();
+
+  // Resource viewer state
+  const [viewerResource, setViewerResource] =
+    useState<CalendarEventResource | null>(null);
+  const [viewerVisible, setViewerVisible] = useState(false);
+
+  const subject = event?.subjectId ? subjectMap.get(event.subjectId) : null;
+  const accentColor = subject?.color ?? colors.accent;
+
+  const durationMinutes = event?.endTime
+    ? Math.round(
+        (new Date(event.endTime).getTime() -
+          new Date(event.startTime).getTime()) /
+          60000,
+      )
+    : null;
+
+  const handleMarkDone = async () => {
+    if (!event) return;
+    try {
+      await updateMutation.mutateAsync({
+        id: event.id,
+        body: { completed: true },
+      });
+    } catch {
+      Alert.alert("Erreur", "Impossible de marquer comme terminée.");
+    }
+  };
+
+  const launchResource = (resource: CalendarEventResource) => {
+    setViewerResource(resource);
+    setViewerVisible(true);
+  };
+
+  const closeViewer = () => {
+    setViewerVisible(false);
+    setViewerResource(null);
+  };
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ActivityIndicator
+          size="large"
+          color={colors.accent}
+          style={{ marginTop: 60 }}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  if (!event) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <ArrowLeft size={20} color={colors.textPrimary} />
+        </TouchableOpacity>
+        <Text style={styles.errorText}>Session introuvable</Text>
+      </SafeAreaView>
+    );
+  }
+
+  const isVideo = viewerResource?.type === "video";
+  const isPdf = viewerResource?.type === "document";
+
+  return (
+    <SafeAreaView style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <ArrowLeft size={20} color={colors.textPrimary} />
+        </TouchableOpacity>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Session autonome</Text>
+          {event.completed && (
+            <View style={styles.doneBadge}>
+              <CheckCircle size={12} color="#10B981" />
+              <Text style={styles.doneBadgeText}>Terminée</Text>
+            </View>
+          )}
+        </View>
+        <View style={{ width: 40 }} />
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scroll}
+      >
+        {/* Subject badge */}
+        {subject && (
+          <View
+            style={[
+              styles.subjectBadge,
+              { backgroundColor: accentColor + "18" },
+            ]}
+          >
+            <View
+              style={[styles.subjectDot, { backgroundColor: accentColor }]}
+            />
+            <Text style={[styles.subjectName, { color: accentColor }]}>
+              {subject.name}
+            </Text>
+          </View>
+        )}
+
+        {/* Title */}
+        <Text style={styles.title}>{event.title}</Text>
+
+        {/* Time info */}
+        <View style={styles.infoCard}>
+          <View style={styles.infoRow}>
+            <View style={styles.infoIcon}>
+              <Calendar size={16} color={accentColor} />
+            </View>
+            <Text style={styles.infoText}>
+              {formatDisplayDate(event.startTime)}
+            </Text>
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.infoRow}>
+            <View style={styles.infoIcon}>
+              <Clock size={16} color={accentColor} />
+            </View>
+            <Text style={styles.infoText}>
+              {formatDisplayTime(event.startTime)}
+              {event.endTime ? ` → ${formatDisplayTime(event.endTime)}` : ""}
+              {durationMinutes ? `  ·  ${durationMinutes} min` : ""}
+            </Text>
+          </View>
+        </View>
+
+        {/* Description */}
+        {event.description && (
+          <View style={styles.descCard}>
+            <Text style={styles.descLabel}>Description</Text>
+            <Text style={styles.descText}>{event.description}</Text>
+          </View>
+        )}
+
+        {/* Resources */}
+        {(event.resources ?? []).length > 0 && (
+          <View style={styles.resourcesSection}>
+            <Text style={styles.sectionLabel}>Ressources</Text>
+            {(event.resources ?? []).map((r) => (
+              <View key={r.id} style={styles.resourceCard}>
+                <View
+                  style={[
+                    styles.resourceIcon,
+                    { backgroundColor: accentColor + "18" },
+                  ]}
+                >
+                  {resourceTypeIcon(r.type, accentColor)}
+                </View>
+                <View style={styles.resourceInfo}>
+                  <Text style={styles.resourceTitle} numberOfLines={1}>
+                    {r.title}
+                  </Text>
+                  <Text style={styles.resourceSubject}>{r.subject}</Text>
+                </View>
+                <TouchableOpacity
+                  style={[styles.launchBtn, { backgroundColor: accentColor }]}
+                  onPress={() => launchResource(r)}
+                >
+                  <Play size={14} color="#fff" />
+                  <Text style={styles.launchBtnText}>Lancer</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* Mark done */}
+        {!event.completed && (
+          <TouchableOpacity
+            style={[
+              styles.doneBtn,
+              updateMutation.isPending && styles.doneBtnDisabled,
+            ]}
+            onPress={handleMarkDone}
+            disabled={updateMutation.isPending}
+          >
+            {updateMutation.isPending ? (
+              <ActivityIndicator size="small" color="#10B981" />
+            ) : (
+              <>
+                <CheckCircle size={18} color="#10B981" />
+                <Text style={styles.doneBtnText}>Marquer comme terminée</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
+
+        <View style={{ height: 40 }} />
+      </ScrollView>
+
+      {/* Resource viewers */}
+      {viewerResource && (
+        <>
+          {isVideo ? (
+            <VideoViewer
+              visible={viewerVisible}
+              resourceId={viewerResource.id}
+              resourceTitle={viewerResource.title}
+              onClose={closeViewer}
+            />
+          ) : isPdf ? (
+            <PdfViewer
+              visible={viewerVisible}
+              resourceId={viewerResource.id}
+              resourceTitle={viewerResource.title}
+              onClose={closeViewer}
+            />
+          ) : (
+            <WebViewViewer
+              visible={viewerVisible}
+              resourceId={viewerResource.id}
+              resourceTitle={viewerResource.title}
+              onClose={closeViewer}
+            />
+          )}
+        </>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    scroll: { paddingHorizontal: 20, paddingTop: 16 },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    backBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    headerCenter: { flex: 1, alignItems: "center", gap: 4 },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+    },
+    doneBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: "#10B98118",
+      borderRadius: 12,
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+    },
+    doneBadgeText: {
+      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      color: "#10B981",
+    },
+    subjectBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      alignSelf: "flex-start",
+      borderRadius: 20,
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      marginBottom: 12,
+    },
+    subjectDot: { width: 8, height: 8, borderRadius: 4 },
+    subjectName: {
+      fontSize: 14,
+      fontFamily: FONTS.secondary,
+      fontWeight: "600",
+    },
+    title: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 26,
+      color: colors.textPrimary,
+      marginBottom: 20,
+    },
+    infoCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      marginBottom: 16,
+    },
+    infoRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+    infoIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: 8,
+      backgroundColor: colors.surfaceSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    infoText: {
+      flex: 1,
+      fontSize: 15,
+      fontFamily: FONTS.secondary,
+      color: colors.textPrimary,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.border,
+      marginVertical: 12,
+    },
+    descCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      marginBottom: 16,
+    },
+    descLabel: {
+      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      color: colors.textMuted,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      marginBottom: 8,
+    },
+    descText: {
+      fontSize: 14,
+      fontFamily: FONTS.secondary,
+      color: colors.textPrimary,
+      lineHeight: 21,
+    },
+    resourcesSection: { marginBottom: 16 },
+    sectionLabel: {
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      color: colors.textSecondary,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      marginBottom: 12,
+    },
+    resourceCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 12,
+      marginBottom: 8,
+      gap: 12,
+    },
+    resourceIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 10,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    resourceInfo: { flex: 1 },
+    resourceTitle: {
+      fontSize: 14,
+      fontFamily: FONTS.secondary,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    resourceSubject: {
+      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    launchBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 10,
+    },
+    launchBtnText: {
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      fontWeight: "600",
+      color: "#fff",
+    },
+    doneBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 10,
+      borderRadius: 16,
+      borderWidth: 2,
+      borderColor: "#10B981",
+      paddingVertical: 14,
+      marginBottom: 8,
+    },
+    doneBtnDisabled: { opacity: 0.4 },
+    doneBtnText: {
+      fontSize: 15,
+      fontFamily: FONTS.secondary,
+      fontWeight: "600",
+      color: "#10B981",
+    },
+    errorText: {
+      textAlign: "center",
+      color: colors.textMuted,
+      fontFamily: FONTS.secondary,
+      fontSize: 16,
+      marginTop: 40,
+    },
+  });

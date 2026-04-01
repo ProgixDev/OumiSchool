@@ -93,14 +93,7 @@ const LESSONS = [
 
 const springConfig = { damping: 12, stiffness: 150 };
 
-function colorForSubject(subject: string): string {
-  const key = subject.toLowerCase();
-  if (key.includes("math")) return "#3B82F6";
-  if (key.includes("fr")) return "#EF4444";
-  if (key.includes("science")) return "#8B5CF6";
-  if (key.includes("english")) return "#06B6D4";
-  return COLORS.purple.DEFAULT;
-}
+import { colorForSubject } from "@/utils/subjectColor";
 
 function BouncyCard({ children, onPress, delay, style }: any) {
   const scale = useSharedValue(1);

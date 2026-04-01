@@ -19,11 +19,16 @@ import {
   CalendarDays,
   TrendingUp,
   Target,
+  Plus,
+  User,
 } from "lucide-react-native";
 
 import { FONTS } from "@/config/fonts";
 import { useSessions } from "@/hooks/api/sessions";
+import { useCalendarEvents } from "@/hooks/api/calendar";
+import { CalendarEvent } from "@/hooks/api/calendar/api";
 import { useAppSelector } from "@/store/hooks";
+import CreateSelfDirectedSessionSheet from "@/components/CreateSelfDirectedSessionSheet";
 import {
   resolveSubjectDisplayName,
   resolveTutorDisplayName,
@@ -75,17 +80,11 @@ interface PlanItem {
   done: boolean;
   isPaid: boolean;
   tutorName: string | null;
+  isSelfDirected?: boolean;
+  calendarEvent?: CalendarEvent;
 }
 
-function colorForSubject(subject: string): string {
-  const key = subject.toLowerCase();
-  if (key.includes("math")) return "#3B82F6";
-  if (key.includes("fr")) return "#EF4444";
-  if (key.includes("science")) return "#8B5CF6";
-  if (key.includes("english")) return "#06B6D4";
-  if (key.includes("history")) return "#F59E0B";
-  return "#10B981";
-}
+import { colorForSubject } from "@/utils/subjectColor";
 
 function formatDateStr(date: Date): string {
   return date.toISOString().split("T")[0];
@@ -117,11 +116,18 @@ export default function WeeklyPlanScreen() {
   const [calendarMonth, setCalendarMonth] = useState(today.getMonth());
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
   const [completedIds, setCompletedIds] = useState<string[]>([]);
+  const [showCreateSheet, setShowCreateSheet] = useState(false);
+  const [editEvent, setEditEvent] = useState<CalendarEvent | undefined>();
+
   const selectedChildId = children[selectedChildIdx]?.id;
+
+  const { data: calendarEventsData = [] } = useCalendarEvents(
+    selectedChildId ? { childId: selectedChildId } : undefined,
+  );
 
   const planData = useMemo((): PlanItem[] => {
     const rows = Array.isArray(sessionsData) ? sessionsData : [];
-    return rows
+    const sessionItems: PlanItem[] = rows
       .filter(
         (session: any) =>
           !selectedChildId || session?.childId === selectedChildId,
@@ -152,7 +158,35 @@ export default function WeeklyPlanScreen() {
         };
       })
       .filter((item) => !!item.id);
-  }, [selectedChildId, sessionsData]);
+
+    const selfDirectedItems: PlanItem[] = calendarEventsData
+      .filter((e) => e.type === "self_directed")
+      .map((e) => {
+        const start = new Date(e.startTime);
+        const end = e.endTime ? new Date(e.endTime) : null;
+        const durationMinutes = end
+          ? Math.round((end.getTime() - start.getTime()) / 60000)
+          : 60;
+        return {
+          id: e.id,
+          childId: e.childId ?? selectedChildId ?? "",
+          date: start.toISOString().split("T")[0],
+          subject: "Autonome",
+          topic: e.title,
+          duration: `${durationMinutes} min`,
+          color: "#6366F1",
+          done: e.completed,
+          isPaid: false,
+          tutorName: null,
+          isSelfDirected: true,
+          calendarEvent: e,
+        };
+      });
+
+    return [...sessionItems, ...selfDirectedItems]
+      .filter((item) => !!item.id)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [selectedChildId, sessionsData, calendarEventsData]);
 
   useEffect(() => {
     setCompletedIds(planData.filter((p) => p.done).map((p) => p.id));
@@ -612,7 +646,14 @@ export default function WeeklyPlanScreen() {
                     { borderLeftColor: item.color },
                     isDone && styles.sessionCardDone,
                   ]}
-                  onPress={() => toggleDone(item.id)}
+                  onPress={() => {
+                    if (item.isSelfDirected && item.calendarEvent) {
+                      setEditEvent(item.calendarEvent);
+                      setShowCreateSheet(true);
+                    } else {
+                      toggleDone(item.id);
+                    }
+                  }}
                   activeOpacity={0.85}
                 >
                   <View style={styles.sessionLeft}>
@@ -622,7 +663,11 @@ export default function WeeklyPlanScreen() {
                         { backgroundColor: item.color + "18" },
                       ]}
                     >
-                      <BookOpen size={16} color={item.color} />
+                      {item.isSelfDirected ? (
+                        <User size={16} color={item.color} />
+                      ) : (
+                        <BookOpen size={16} color={item.color} />
+                      )}
                     </View>
                     <View style={styles.sessionInfo}>
                       <View style={styles.sessionTopRow}>
@@ -634,6 +679,26 @@ export default function WeeklyPlanScreen() {
                         >
                           {item.subject}
                         </Text>
+                        {item.isSelfDirected && (
+                          <View
+                            style={[
+                              styles.paidBadge,
+                              {
+                                backgroundColor: "#6366F118",
+                                borderColor: "#6366F1",
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.paidBadgeText,
+                                { color: "#6366F1" },
+                              ]}
+                            >
+                              Autonome
+                            </Text>
+                          </View>
+                        )}
                         {item.isPaid && (
                           <View style={styles.paidBadge}>
                             <Lock size={9} color={colors.accent} />
@@ -663,11 +728,13 @@ export default function WeeklyPlanScreen() {
                       </View>
                     </View>
                   </View>
-                  <View
-                    style={[styles.checkBtn, isDone && styles.checkBtnDone]}
-                  >
-                    {isDone && <Check size={14} color="white" />}
-                  </View>
+                  {!item.isSelfDirected && (
+                    <View
+                      style={[styles.checkBtn, isDone && styles.checkBtnDone]}
+                    >
+                      {isDone && <Check size={14} color="white" />}
+                    </View>
+                  )}
                 </TouchableOpacity>
               );
             })
@@ -748,8 +815,30 @@ export default function WeeklyPlanScreen() {
           </View>
         </View>
 
-        <View style={{ height: 40 }} />
+        <View style={{ height: 100 }} />
       </ScrollView>
+
+      {/* FAB — Nouvelle session autonome */}
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => {
+          setEditEvent(undefined);
+          setShowCreateSheet(true);
+        }}
+        activeOpacity={0.85}
+      >
+        <Plus size={22} color="#fff" />
+      </TouchableOpacity>
+
+      <CreateSelfDirectedSessionSheet
+        visible={showCreateSheet}
+        onClose={() => {
+          setShowCreateSheet(false);
+          setEditEvent(undefined);
+        }}
+        childId={selectedChildId}
+        editEvent={editEvent}
+      />
     </SafeAreaView>
   );
 }
@@ -1089,6 +1178,22 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: "center",
     },
     checkBtnDone: { backgroundColor: "#10B981", borderColor: "#10B981" },
+    fab: {
+      position: "absolute",
+      bottom: 24,
+      right: 24,
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: colors.accent,
+      justifyContent: "center",
+      alignItems: "center",
+      shadowColor: colors.accent,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.4,
+      shadowRadius: 8,
+      elevation: 6,
+    },
 
     // Summary mensuel
     summarySection: { paddingHorizontal: 20, marginBottom: 10 },
