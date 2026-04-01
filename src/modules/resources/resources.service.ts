@@ -6,12 +6,14 @@ import {
   ValidationError,
 } from "../../shared/errors/AppError";
 import {
+  ActivityType,
   ResourceStatus,
   SubscriptionStatus,
   UserRole,
 } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./resources.repo";
+import * as performanceRepo from "../performance/performance.repo";
 import {
   ResourceRecord,
   UploadResourceInput,
@@ -58,13 +60,10 @@ async function requireActiveUser(userId: string) {
   return user;
 }
 
-async function resolveSubjectName(subjectInput: string): Promise<string> {
-  const normalized = subjectInput.trim();
-  if (!normalized) {
-    throw new ValidationError("Subject is required");
-  }
-
-  const subject = await prisma.subject.findFirst({
+async function findSubject(input: string) {
+  const normalized = input.trim();
+  if (!normalized) return null;
+  return prisma.subject.findFirst({
     where: {
       OR: [
         { id: normalized },
@@ -72,11 +71,11 @@ async function resolveSubjectName(subjectInput: string): Promise<string> {
       ],
     },
   });
+}
 
-  if (!subject) {
-    throw new ValidationError("Subject is invalid");
-  }
-
+async function resolveSubjectName(subjectInput: string): Promise<string> {
+  const subject = await findSubject(subjectInput);
+  if (!subject) throw new ValidationError("Subject is required");
   return subject.name;
 }
 
@@ -907,4 +906,58 @@ export async function getResourceActivity(userId: string, resourceId: string) {
       date: e.createdAt,
     })),
   };
+}
+
+export async function recordResourceView(
+  userId: string,
+  role: UserRole,
+  resourceId: string,
+): Promise<{ recorded: boolean }> {
+  if (role !== UserRole.CHILD) {
+    throw new ForbiddenError("Only child accounts can record resource views");
+  }
+
+  const [child, resource] = await Promise.all([
+    prisma.child.findFirst({ where: { userId, deletedAt: null } }),
+    prisma.resource.findUnique({ where: { id: resourceId } }),
+  ]);
+  if (!child) throw new NotFoundError("Child profile not found");
+  if (!resource || resource.deletedAt) {
+    throw new NotFoundError("Resource not found");
+  }
+
+  const subject = await findSubject(resource.subject);
+  if (!subject) return { recorded: false };
+
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const tomorrow = new Date(today);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+
+  const recorded = await prisma.$transaction(async (tx) => {
+    const existing = await tx.performanceRecord.findFirst({
+      where: {
+        childId: child.id,
+        activityType: ActivityType.RESOURCE,
+        title: resource.title,
+        recordedAt: { gte: today, lt: tomorrow },
+      },
+    });
+    if (existing) return false;
+
+    await performanceRepo.createRecord(
+      {
+        childId: child.id,
+        subjectId: subject.id,
+        activityType: ActivityType.RESOURCE,
+        title: resource.title,
+        attended: true,
+      },
+      tx,
+    );
+    await performanceRepo.refreshChildAggregates(child.id, tx);
+    return true;
+  });
+
+  return { recorded };
 }

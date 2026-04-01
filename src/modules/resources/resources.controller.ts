@@ -134,6 +134,18 @@ export async function getResourceActivity(
   );
 }
 
+export async function recordResourceView(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const result = await service.recordResourceView(
+    req.user!.userId,
+    req.user!.role,
+    req.params.id,
+  );
+  sendSuccess(res, result);
+}
+
 export async function downloadSecure(
   req: Request,
   res: Response,

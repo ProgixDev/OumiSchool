@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Auto-Record Progress on Resource Completion (C8):** When a child opens a resource, a `PerformanceRecord` is automatically created with `activityType: "resource"`, the resource title, resolved `subjectId`, and `attended: true`
+  - New `POST /resources/:id/record-view` endpoint — accessible only to authenticated child users
+  - Added `RESOURCE: "resource"` to `ActivityType` enum and `RecordActivitySchema`
+  - Same-day deduplication inside a transaction (UTC day boundary) prevents duplicate records
+  - Subject name → Subject UUID resolution via shared `findSubject()` helper
+  - `getRecommendations` excludes resource records from scoring to avoid false "needs improvement" flags
+  - `aggregateBySubject` repo function accepts optional `excludeActivityType` filter
+
 - **Parent AI — Full Tutor-Level Capabilities (P6):** Parent AI config now has content creation capabilities matching the tutor — `canGenerateMaterials: true`, `canAnswerSubjectQuestions: true`
   - System prompt extended with lesson plan structure, progressive exercises, answer keys, quiz formats (QCM, fill-in-the-blank, problems, oral), and grade-level adaptation
   - 4 new quick prompts added: "Créer un plan de leçon", "Générer des exercices", "Créer un quiz", "Trouver des ressources"

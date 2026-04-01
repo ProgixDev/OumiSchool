@@ -1,5 +1,5 @@
 import { ForbiddenError, NotFoundError } from "../../shared/errors/AppError";
-import { UserRole } from "../../shared/constants/enums";
+import { ActivityType, UserRole } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./performance.repo";
 import { RecordActivityInput } from "./performance.types";
@@ -167,7 +167,7 @@ export async function getRecommendations(
   if (!child || child.deletedAt) throw new NotFoundError("Child not found");
 
   const [bySubject, allSubjects] = await Promise.all([
-    repo.aggregateBySubject(childId),
+    repo.aggregateBySubject(childId, prisma, ActivityType.RESOURCE),
     prisma.subject.findMany({
       select: { id: true, name: true, color: true, icon: true },
     }),

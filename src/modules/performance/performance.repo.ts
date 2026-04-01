@@ -26,10 +26,19 @@ export function findByChildAndSubject(
   });
 }
 
-export function aggregateBySubject(childId: string, db: DbClient = prisma) {
+export function aggregateBySubject(
+  childId: string,
+  db: DbClient = prisma,
+  excludeActivityType?: string,
+) {
   return db.performanceRecord.groupBy({
     by: ["subjectId"],
-    where: { childId },
+    where: {
+      childId,
+      ...(excludeActivityType && {
+        activityType: { not: excludeActivityType },
+      }),
+    },
     _avg: { score: true },
     _count: { _all: true },
   });
