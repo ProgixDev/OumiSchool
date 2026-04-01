@@ -104,6 +104,13 @@ export const SessionType = {
 } as const;
 export type SessionType = (typeof SessionType)[keyof typeof SessionType];
 
+export const CalendarEventType = {
+  EVENT: "event",
+  SELF_DIRECTED: "self_directed",
+} as const;
+export type CalendarEventType =
+  (typeof CalendarEventType)[keyof typeof CalendarEventType];
+
 export const NotificationType = {
   // Sessions
   SESSION_REQUESTED: "SESSION_REQUESTED", // → tutor: parent booked a session

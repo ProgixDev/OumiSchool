@@ -17,6 +17,17 @@ export async function getEvents(req: Request, res: Response): Promise<void> {
   );
 }
 
+export async function getEvent(req: Request, res: Response): Promise<void> {
+  sendSuccess(
+    res,
+    await service.getCalendarEvent(
+      req.user!.userId,
+      req.user!.role,
+      req.params.id,
+    ),
+  );
+}
+
 export async function createEvent(req: Request, res: Response): Promise<void> {
   sendCreated(
     res,

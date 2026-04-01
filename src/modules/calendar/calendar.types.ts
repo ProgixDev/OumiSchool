@@ -8,11 +8,15 @@ export const CreateCalendarEventSchema = z.object({
   endTime: z.string().datetime().optional(),
   allDay: z.boolean().default(false),
   color: z.string().optional(),
+  type: z.enum(["event", "self_directed"]).default("event"),
+  subjectId: z.string().uuid().optional(),
+  resourceIds: z.array(z.string().uuid()).optional().default([]),
 });
 
 export const UpdateCalendarEventSchema =
   CreateCalendarEventSchema.partial().extend({
     completed: z.boolean().optional(),
+    resourceIds: z.array(z.string().uuid()).optional(),
   });
 
 export const CalendarEventsQuerySchema = z.object({

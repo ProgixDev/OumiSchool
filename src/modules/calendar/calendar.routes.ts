@@ -17,6 +17,7 @@ router.get(
   validate(CalendarEventsQuerySchema, "query"),
   asyncHandler(controller.getEvents),
 );
+router.get("/:id", asyncHandler(controller.getEvent));
 router.post(
   "/",
   validate(CreateCalendarEventSchema),

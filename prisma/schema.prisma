@@ -516,9 +516,10 @@ model Resource {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  entitlements ResourceEntitlement[]
-  revenues     Revenue[]
-  viewTokens   ResourceViewToken[]
+  entitlements           ResourceEntitlement[]
+  revenues               Revenue[]
+  viewTokens             ResourceViewToken[]
+  calendarEventResources CalendarEventResource[]
 
   @@index([status])
   @@index([uploaderId])
@@ -627,11 +628,29 @@ model CalendarEvent {
   allDay      Boolean   @default(false)
   color       String?
   completed   Boolean   @default(false)
+  type        String    @default("event") // CalendarEventType: event | self_directed
+  subjectId   String? // references Subject.id (no FK, follows project convention)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  resources CalendarEventResource[]
+
   @@index([childId])
   @@index([startTime])
+  @@index([type])
+}
+
+model CalendarEventResource {
+  id              String        @id @default(uuid())
+  calendarEventId String
+  calendarEvent   CalendarEvent @relation(fields: [calendarEventId], references: [id], onDelete: Cascade)
+  resourceId      String
+  resource        Resource      @relation(fields: [resourceId], references: [id])
+  createdAt       DateTime      @default(now())
+
+  @@unique([calendarEventId, resourceId])
+  @@index([calendarEventId])
+  @@index([resourceId])
 }
 
 ///////////////////////////

@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Self-Directed Sessions Backend (C11):** Calendar events can now represent autonomous child study sessions with attached resources
+  - New `CalendarEventResource` join model linking `CalendarEvent` to `Resource` (cascade delete, unique constraint per pair)
+  - `CalendarEvent` extended with `type String @default("event")` (values: `event | self_directed`) and `subjectId String?` (soft reference to `Subject.id`, no FK per project convention)
+  - New `CalendarEventType` enum in `src/shared/constants/enums.ts`
+  - New `GET /calendar/events/:id` endpoint — returns single event with resources, validates child access
+  - `createCalendarEvent` and `updateCalendarEvent` accept `type`, `subjectId`, and `resourceIds[]`; resource links are created/replaced inside a transaction
+  - `getCalendarEvents` fetches sessions and calendar events in parallel (`Promise.all`); all events now include `resources[]` and `subjectId`; uses new `resolveChildId` utility to resolve child from parent context
+  - New `src/shared/utils/resolveChildId.ts` — resolves a `childId` for the authenticated user based on role (parent's first child if no ID supplied)
+
 - **Mini-Games as Separate Resource Category (C10):** Interactive resources can now be tagged as mini-games by admins, routing them to the child Games tab instead of the library
   - `isGame Boolean @default(false)` added to `Resource` model with index (`bunx prisma db push`)
   - `GET /resources?isGame=true` returns only game-tagged resources; default queries exclude games (`isGame: false` applied in `findPublished`)
