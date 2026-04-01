@@ -228,11 +228,6 @@ export default function TutorProfileScreen() {
           <LogOut size={18} color="#EF4444" />
           <Text style={styles.logoutText}>Se déconnecter</Text>
         </Pressable>
-
-        {/* Version */}
-        <View style={styles.versionContainer}>
-          <Text style={styles.versionText}>Oumi&apos;School v1.0.0</Text>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );

@@ -11,6 +11,7 @@ import Animated, {
   Easing,
 } from "react-native-reanimated";
 import { Image } from "expo-image";
+import Constants from "expo-constants";
 import { ASSETS } from "@/config/assets";
 
 const { height } = Dimensions.get("window");
@@ -23,6 +24,7 @@ const PHOTO_3 = require("@/assets/images/3.svg");
 export const AnimatedSplashScreen: React.FC<{
   onFinish?: () => void;
 }> = ({ onFinish }) => {
+  const appVersion = Constants.expoConfig?.version ?? "0.0.0";
   const onFinishRef = useRef(onFinish);
   useEffect(() => {
     onFinishRef.current = onFinish;
@@ -192,7 +194,7 @@ export const AnimatedSplashScreen: React.FC<{
         </View>
       </Animated.View>
 
-      <Text style={styles.versionText}>v1.0.0</Text>
+      <Text style={styles.versionText}>v{appVersion}</Text>
     </View>
   );
 };

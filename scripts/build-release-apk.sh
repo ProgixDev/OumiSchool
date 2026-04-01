@@ -4,10 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION=$(node -p "require('./package.json').version")
-APK_NAME="oumischool-mobile-v${VERSION}.apk"
+GITHUB_SHA=$(git rev-parse --short HEAD)
+APK_NAME="oumischool-mobile-v${VERSION}-${GITHUB_SHA}.apk"
 RELEASES_DIR="./releases"
 
-echo "Building release APK v${VERSION}..."
+echo "Building release APK v${VERSION} (${GITHUB_SHA})..."
 
 # 1. Generate native Android project
 bunx expo prebuild --platform android
