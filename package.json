@@ -1,6 +1,6 @@
 {
-  "name": "oumischool-server",
-  "version": "0.1.0",
+  "name": "@oumischool/server",
+  "version": "0.3.0",
   "description": "OumiSchool backend — Express + Prisma + TypeScript modular monolith",
   "main": "dist/server.js",
   "scripts": {
