@@ -2,6 +2,9 @@ import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 import {
   AccountStatus,
+  ActivityType,
+  CalendarEventType,
+  NotificationType,
   SessionStatus,
   TutorApprovalStatus,
   UserRole,
@@ -11,331 +14,1692 @@ const prisma = new PrismaClient();
 const BCRYPT_ROUNDS = Number(process.env.BCRYPT_ROUNDS ?? 12);
 
 const CREDENTIALS = {
-  superAdmin: { email: "superadmin@email.com", password: "password123" },
+  admin: { email: "superadmin@email.com", password: "password123" },
   tutor: { email: "tutor@email.com", password: "password123" },
   parent: { email: "parent@email.com", password: "password123" },
   student: { email: "student@email.com", password: "password123" },
 };
 
-async function hash(password: string): Promise<string> {
-  return bcrypt.hash(password, BCRYPT_ROUNDS);
+// ─── helpers ─────────────────────────────────────────────────────────────────
+
+const hash = (p: string) => bcrypt.hash(p, BCRYPT_ROUNDS);
+const ago = (days: number, hours = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  d.setHours(d.getHours() - hours);
+  return d;
+};
+const fromNow = (days: number, hours = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  d.setHours(d.getHours() + hours);
+  return d;
+};
+
+// ─── clear ───────────────────────────────────────────────────────────────────
+
+async function clearAll() {
+  console.log("🧹 Clearing existing data...");
+  await prisma.calendarEventResource.deleteMany();
+  await prisma.calendarEvent.deleteMany();
+  await prisma.chatMessage.deleteMany();
+  await prisma.chatSession.deleteMany();
+  await prisma.resourceViewToken.deleteMany();
+  await prisma.resourceEntitlement.deleteMany();
+  await prisma.orderItem.deleteMany();
+  await prisma.order.deleteMany();
+  await prisma.messageRead.deleteMany();
+  await prisma.message.deleteMany();
+  await prisma.conversationParticipant.deleteMany();
+  await prisma.conversation.deleteMany();
+  await prisma.review.deleteMany();
+  await prisma.notification.deleteMany();
+  await prisma.performanceRecord.deleteMany();
+  await prisma.childLessonAssignment.deleteMany();
+  await prisma.lessonMaterial.deleteMany();
+  await prisma.lesson.deleteMany();
+  await prisma.lessonSeries.deleteMany();
+  await prisma.payment.deleteMany();
+  await prisma.invoice.deleteMany();
+  await prisma.subscription.deleteMany();
+  await prisma.revenue.deleteMany();
+  await prisma.sessionChild.deleteMany();
+  await prisma.session.deleteMany();
+  await prisma.resource.deleteMany();
+  await prisma.payout.deleteMany();
+  await prisma.tutorPayoutMethod.deleteMany();
+  await prisma.favoriteTutor.deleteMany();
+  await prisma.monthlyDownloadQuota.deleteMany();
+  await prisma.paymentMethod.deleteMany();
+  await prisma.availabilitySlot.deleteMany();
+  await prisma.child.deleteMany();
+  await prisma.tutor.deleteMany();
+  await prisma.parent.deleteMany();
+  await prisma.user.deleteMany();
+  await prisma.plan.deleteMany();
+  await prisma.subject.deleteMany();
+  await prisma.platformSetting.deleteMany();
+  await prisma.stripeEventLog.deleteMany();
+  await prisma.passwordResetToken.deleteMany();
+  await prisma.emailOtp.deleteMany();
+  console.log("   ✓ Cleared\n");
 }
+
+// ─── platform setting ────────────────────────────────────────────────────────
+
+async function seedPlatformSetting() {
+  console.log("⚙️  Platform setting...");
+  await prisma.platformSetting.create({ data: { commissionPct: 0.2 } });
+}
+
+// ─── subjects ────────────────────────────────────────────────────────────────
 
 async function seedSubjects() {
-  const subjects = [
-    { name: "Mathématiques", color: "#3B82F6", icon: "math" },
-    { name: "Français", color: "#EF4444", icon: "french" },
-    { name: "Sciences", color: "#10B981", icon: "science" },
-    { name: "Anglais", color: "#6366F1", icon: "english" },
-  ];
-
-  await Promise.all(
-    subjects.map((subject) =>
-      prisma.subject.upsert({
-        where: { name: subject.name },
-        update: { color: subject.color, icon: subject.icon },
-        create: subject,
-      }),
-    ),
-  );
+  console.log("📚 Subjects...");
+  const [math, francais, sciences, anglais] = await Promise.all([
+    prisma.subject.create({
+      data: { name: "Mathématiques", color: "#3B82F6", icon: "math" },
+    }),
+    prisma.subject.create({
+      data: { name: "Français", color: "#EF4444", icon: "french" },
+    }),
+    prisma.subject.create({
+      data: { name: "Sciences", color: "#10B981", icon: "science" },
+    }),
+    prisma.subject.create({
+      data: { name: "Anglais", color: "#6366F1", icon: "english" },
+    }),
+  ]);
+  return { math, francais, sciences, anglais };
 }
+
+// ─── plans ───────────────────────────────────────────────────────────────────
 
 async function seedPlans() {
-  const plans = [
-    {
-      id: "starter",
-      name: "Starter",
-      price: 29,
-      description: "Plan d'entrée idéal pour un seul enfant.",
-      features: ["1 enfant"],
-      maxChildren: 1,
-      includesFreeResources: true,
-      includesPaidResources: false,
-      maxResourceDownloads: 5,
-      hasPrioritySupport: false,
-      hasAdvancedAnalytics: false,
-    },
-    {
-      id: "family",
-      name: "Family",
-      price: 59,
-      description: "Parfait pour les familles avec plusieurs enfants.",
-      features: ["Jusqu'à 3 enfants"],
-      maxChildren: 3,
-      includesFreeResources: true,
-      includesPaidResources: false,
-      maxResourceDownloads: 15,
-      hasPrioritySupport: true,
-      hasAdvancedAnalytics: false,
-    },
-    {
-      id: "premium",
-      name: "Premium",
-      price: 89,
-      description: "L'offre complète pour les familles nombreuses.",
-      features: ["Enfants illimités"],
-      maxChildren: null,
-      includesFreeResources: true,
-      includesPaidResources: true,
-      maxResourceDownloads: 0,
-      hasPrioritySupport: true,
-      hasAdvancedAnalytics: true,
-    },
-  ];
-
-  await Promise.all(
-    plans.map((plan) =>
-      prisma.plan.upsert({
-        where: { name: plan.name },
-        update: {
-          price: plan.price,
-          description: plan.description,
-          features: plan.features,
-          maxChildren: plan.maxChildren,
-          includesFreeResources: plan.includesFreeResources,
-          includesPaidResources: plan.includesPaidResources,
-          maxResourceDownloads: plan.maxResourceDownloads,
-          hasPrioritySupport: plan.hasPrioritySupport,
-          hasAdvancedAnalytics: plan.hasAdvancedAnalytics,
-          isActive: true,
-        },
-        create: {
-          id: plan.id,
-          name: plan.name,
-          price: plan.price,
-          description: plan.description,
-          features: plan.features,
-          maxChildren: plan.maxChildren,
-          includesFreeResources: plan.includesFreeResources,
-          includesPaidResources: plan.includesPaidResources,
-          maxResourceDownloads: plan.maxResourceDownloads,
-          hasPrioritySupport: plan.hasPrioritySupport,
-          hasAdvancedAnalytics: plan.hasAdvancedAnalytics,
-          isActive: true,
-        },
-      }),
-    ),
-  );
+  console.log("💳 Plans...");
+  const [starter, family, premium] = await Promise.all([
+    prisma.plan.create({
+      data: {
+        id: "starter",
+        name: "Starter",
+        price: 29,
+        description: "Plan d'entrée idéal pour un seul enfant.",
+        features: [
+          "1 enfant",
+          "5 téléchargements / mois",
+          "Accès aux ressources gratuites",
+        ],
+        maxChildren: 1,
+        includesFreeResources: true,
+        includesPaidResources: false,
+        maxResourceDownloads: 5,
+        hasPrioritySupport: false,
+        hasAdvancedAnalytics: false,
+      },
+    }),
+    prisma.plan.create({
+      data: {
+        id: "family",
+        name: "Family",
+        price: 59,
+        description: "Parfait pour les familles avec plusieurs enfants.",
+        features: [
+          "Jusqu'à 3 enfants",
+          "15 téléchargements / mois",
+          "Ressources gratuites",
+          "Support prioritaire",
+        ],
+        maxChildren: 3,
+        includesFreeResources: true,
+        includesPaidResources: false,
+        maxResourceDownloads: 15,
+        hasPrioritySupport: true,
+        hasAdvancedAnalytics: false,
+      },
+    }),
+    prisma.plan.create({
+      data: {
+        id: "premium",
+        name: "Premium",
+        price: 89,
+        description: "L'offre complète pour les familles ambitieuses.",
+        features: [
+          "Enfants illimités",
+          "Téléchargements illimités",
+          "Ressources payantes incluses",
+          "Support prioritaire",
+          "Analyses avancées",
+        ],
+        maxChildren: null,
+        includesFreeResources: true,
+        includesPaidResources: true,
+        maxResourceDownloads: 0,
+        hasPrioritySupport: true,
+        hasAdvancedAnalytics: true,
+      },
+    }),
+  ]);
+  return { starter, family, premium };
 }
 
-async function seedUsers() {
-  const superAdmin = await prisma.user.upsert({
-    where: { email: CREDENTIALS.superAdmin.email },
-    update: {
-      passwordHash: await hash(CREDENTIALS.superAdmin.password),
-      role: UserRole.ADMIN,
-      status: AccountStatus.ACTIVE,
-      emailVerified: true,
-    },
-    create: {
-      email: CREDENTIALS.superAdmin.email,
-      passwordHash: await hash(CREDENTIALS.superAdmin.password),
+// ─── users & profiles ────────────────────────────────────────────────────────
+
+async function seedUsers(
+  subjects: Awaited<ReturnType<typeof seedSubjects>>,
+  plans: Awaited<ReturnType<typeof seedPlans>>,
+) {
+  console.log("👤 Users & profiles...");
+
+  const pw = await hash("password123");
+
+  // Admin
+  const adminUser = await prisma.user.create({
+    data: {
+      email: CREDENTIALS.admin.email,
+      passwordHash: pw,
       role: UserRole.ADMIN,
       status: AccountStatus.ACTIVE,
       emailVerified: true,
     },
   });
 
-  const tutorUser = await prisma.user.upsert({
-    where: { email: CREDENTIALS.tutor.email },
-    update: {
-      passwordHash: await hash(CREDENTIALS.tutor.password),
-      role: UserRole.TUTOR,
-      status: AccountStatus.ACTIVE,
-      emailVerified: true,
-    },
-    create: {
+  // Tutor — Karim Benali (all subjects)
+  const tutorUser = await prisma.user.create({
+    data: {
       email: CREDENTIALS.tutor.email,
-      passwordHash: await hash(CREDENTIALS.tutor.password),
+      passwordHash: pw,
       role: UserRole.TUTOR,
       status: AccountStatus.ACTIVE,
       emailVerified: true,
     },
   });
-
-  const parentUser = await prisma.user.upsert({
-    where: { email: CREDENTIALS.parent.email },
-    update: {
-      passwordHash: await hash(CREDENTIALS.parent.password),
-      role: UserRole.PARENT,
-      status: AccountStatus.ACTIVE,
-      emailVerified: true,
-    },
-    create: {
-      email: CREDENTIALS.parent.email,
-      passwordHash: await hash(CREDENTIALS.parent.password),
-      role: UserRole.PARENT,
-      status: AccountStatus.ACTIVE,
-      emailVerified: true,
-    },
-  });
-
-  const studentUser = await prisma.user.upsert({
-    where: { email: CREDENTIALS.student.email },
-    update: {
-      passwordHash: await hash(CREDENTIALS.student.password),
-      role: UserRole.CHILD,
-      status: AccountStatus.ACTIVE,
-      emailVerified: true,
-    },
-    create: {
-      email: CREDENTIALS.student.email,
-      passwordHash: await hash(CREDENTIALS.student.password),
-      role: UserRole.CHILD,
-      status: AccountStatus.ACTIVE,
-      emailVerified: true,
-    },
-  });
-
-  const tutor = await prisma.tutor.upsert({
-    where: { userId: tutorUser.id },
-    update: {
-      approvalStatus: TutorApprovalStatus.APPROVED,
-      bio: "Tuteur seed pour l'environnement local.",
-      hourlyRate: 25,
-      subjects: ["Mathématiques", "Sciences"],
-      languages: ["Français", "Anglais"],
-      qualifications: ["Licence en Mathématiques"],
-      location: "Casablanca",
-      experience: "5 ans",
-      sessionPricing: {
-        individual: { online: 25, presential: 30 },
-      },
-    },
-    create: {
+  const tutor = await prisma.tutor.create({
+    data: {
       userId: tutorUser.id,
+      firstName: "Karim",
+      lastName: "Benali",
       approvalStatus: TutorApprovalStatus.APPROVED,
-      bio: "Tuteur seed pour l'environnement local.",
+      bio: "Professeur polyvalent passionné, 8 ans d'expérience à Casablanca. Mathématiques, Sciences, Français et Anglais — cycles 2 et 3.",
       hourlyRate: 25,
-      subjects: ["Mathématiques", "Sciences"],
-      languages: ["Français", "Anglais"],
-      qualifications: ["Licence en Mathématiques"],
+      subjects: ["Mathématiques", "Sciences", "Français", "Anglais"],
+      languages: ["Français", "Arabe", "Anglais"],
+      qualifications: [
+        "Master en Mathématiques Appliquées – UCA Marrakech",
+        "Certification CNED",
+        "Cambridge CELTA",
+      ],
       location: "Casablanca",
-      experience: "5 ans",
+      experience: "8 ans",
+      rating: 4.8,
+      reviewsCount: 12,
       sessionPricing: {
         individual: { online: 25, presential: 30 },
+        group: { online: 18, presential: 25, maxStudents: 4 },
       },
     },
   });
-
-  const parent = await prisma.parent.upsert({
-    where: { userId: parentUser.id },
-    update: {
-      firstName: "Seed",
-      lastName: "Parent",
-      phone: "+212600000000",
-      location: "Rabat",
-      notes: "Parent de test seed.",
-    },
-    create: {
-      userId: parentUser.id,
-      firstName: "Seed",
-      lastName: "Parent",
-      phone: "+212600000000",
-      location: "Rabat",
-      notes: "Parent de test seed.",
-    },
-  });
-
-  const child = await prisma.child.upsert({
-    where: { userId: studentUser.id },
-    update: {
-      parentId: parent.id,
-      name: "Seed Student",
-      dateOfBirth: new Date("2014-05-20T00:00:00.000Z"),
-      grade: "CE2",
-      enrolledSubjects: ["Mathématiques", "Français", "Sciences"],
-      avgScore: 84,
-      attendanceRate: 96,
-      deletedAt: null,
-    },
-    create: {
-      userId: studentUser.id,
-      parentId: parent.id,
-      name: "Seed Student",
-      dateOfBirth: new Date("2014-05-20T00:00:00.000Z"),
-      grade: "CE2",
-      enrolledSubjects: ["Mathématiques", "Français", "Sciences"],
-      avgScore: 84,
-      attendanceRate: 96,
-    },
-  });
-
-  const starterPlan = await prisma.plan.findUnique({
-    where: { name: "Starter" },
-  });
-  if (starterPlan) {
-    const expiresAt = new Date();
-    expiresAt.setMonth(expiresAt.getMonth() + 1);
-
-    await prisma.subscription.upsert({
-      where: { parentId: parent.id },
-      update: {
-        planId: starterPlan.id,
-        status: "ACTIVE",
-        expiresAt,
-      },
-      create: {
-        parentId: parent.id,
-        planId: starterPlan.id,
-        status: "ACTIVE",
-        expiresAt,
-      },
-    });
-  }
-
-  const mathSubject = await prisma.subject.findUnique({
-    where: { name: "Mathématiques" },
-    select: { id: true },
-  });
-
-  const existingSession = await prisma.session.findFirst({
-    where: {
+  await prisma.tutorPayoutMethod.create({
+    data: {
       tutorId: tutor.id,
-      parentId: parent.id,
-      childId: child.id,
-      subjectId: mathSubject?.id,
+      type: "bank_transfer",
+      label: "CIH Bank – Casablanca",
+      accountDetails: { iban: "MA64 0000 0000 0000 0000 0000 00" },
+      isDefault: true,
     },
   });
 
-  if (!existingSession && mathSubject) {
-    const startTime = new Date();
-    startTime.setDate(startTime.getDate() + 1);
-    startTime.setHours(14, 0, 0, 0);
-    const endTime = new Date(startTime.getTime() + 60 * 60 * 1000);
+  // Parent — Yasmine Cheddadi (Starter plan)
+  const parentUser = await prisma.user.create({
+    data: {
+      email: CREDENTIALS.parent.email,
+      passwordHash: pw,
+      role: UserRole.PARENT,
+      status: AccountStatus.ACTIVE,
+      emailVerified: true,
+    },
+  });
+  const parent = await prisma.parent.create({
+    data: {
+      userId: parentUser.id,
+      firstName: "Yasmine",
+      lastName: "Cheddadi",
+      phone: "+212661234567",
+      location: "Casablanca",
+      timezone: "Africa/Casablanca",
+      preferredLanguage: "fr",
+    },
+  });
+  await prisma.paymentMethod.create({
+    data: {
+      parentId: parent.id,
+      type: "card",
+      last4: "4242",
+      expiryDate: "12/27",
+      isDefault: true,
+    },
+  });
+  await prisma.subscription.create({
+    data: {
+      parentId: parent.id,
+      planId: plans.starter.id,
+      status: "ACTIVE",
+      startedAt: ago(15),
+      expiresAt: fromNow(15),
+    },
+  });
 
-    await prisma.session.create({
+  // Child — Amine Cheddadi (parent: Yasmine, CE2)
+  const childUser = await prisma.user.create({
+    data: {
+      email: CREDENTIALS.student.email,
+      passwordHash: pw,
+      role: UserRole.CHILD,
+      status: AccountStatus.ACTIVE,
+      emailVerified: true,
+    },
+  });
+  const child = await prisma.child.create({
+    data: {
+      userId: childUser.id,
+      parentId: parent.id,
+      name: "Amine Cheddadi",
+      dateOfBirth: new Date("2015-03-12"),
+      grade: "CE2",
+      enrolledSubjects: [
+        subjects.math.id,
+        subjects.francais.id,
+        subjects.sciences.id,
+      ],
+    },
+  });
+
+  // Favorite tutors
+  await prisma.favoriteTutor.create({
+    data: { parentId: parent.id, tutorId: tutor.id },
+  });
+
+  return {
+    adminUser,
+    tutorUser,
+    tutor,
+    parentUser,
+    parent,
+    childUser,
+    child,
+  };
+}
+
+// ─── availability ────────────────────────────────────────────────────────────
+
+async function seedAvailability(users: Awaited<ReturnType<typeof seedUsers>>) {
+  console.log("📅 Availability slots...");
+  const { tutor } = users;
+
+  // Mon–Fri 14:00–18:00, Sat 09:00–13:00
+  const slots = [1, 2, 3, 4, 5].map((day) => ({
+    tutorId: tutor.id,
+    dayOfWeek: day,
+    startTime: "14:00",
+    endTime: "18:00",
+    isActive: true,
+  }));
+  slots.push({
+    tutorId: tutor.id,
+    dayOfWeek: 6,
+    startTime: "09:00",
+    endTime: "13:00",
+    isActive: true,
+  });
+
+  await prisma.availabilitySlot.createMany({ data: slots });
+}
+
+// ─── resources ───────────────────────────────────────────────────────────────
+
+async function seedResources(
+  users: Awaited<ReturnType<typeof seedUsers>>,
+  subjects: Awaited<ReturnType<typeof seedSubjects>>,
+) {
+  console.log("📄 Resources...");
+  const { adminUser, tutorUser } = users;
+
+  // Map all 17 upload files to meaningful resources
+  const resources = await Promise.all([
+    // ── PDFs ──────────────────────────────────────────────────────────────────
+
+    // 1 — tutor — Math CE2
+    prisma.resource.create({
       data: {
+        title: "Exercices de fractions — CE2",
+        description:
+          "Série d'exercices progressifs sur les fractions : lecture, comparaison, addition et soustraction. Corrigés inclus.",
+        subject: subjects.math.name,
+        type: "document",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1772926177693-ifidunmpbr.pdf",
+        fileSize: "1.2 MB",
+        grade: "CE2",
+        isPaid: false,
+        tags: ["fractions", "exercices", "CE2", "mathématiques"],
+        uploaderId: tutorUser.id,
+        views: 142,
+        downloads: 38,
+      },
+    }),
+
+    // 2 — tutor — Math CM1
+    prisma.resource.create({
+      data: {
+        title: "Problèmes de géométrie — CM1",
+        description:
+          "Fiches de problèmes sur les figures géométriques, périmètres et aires. Conforme au programme CM1.",
+        subject: subjects.math.name,
+        type: "document",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1772926207712-m7b32jiwsdg.pdf",
+        fileSize: "980 KB",
+        grade: "CM1",
+        isPaid: false,
+        tags: ["géométrie", "périmètre", "aire", "CM1"],
+        uploaderId: tutorUser.id,
+        views: 87,
+        downloads: 22,
+      },
+    }),
+
+    // 3 — tutor — Français CE2
+    prisma.resource.create({
+      data: {
+        title: "Dictées progressives — CE1/CE2",
+        description:
+          "20 dictées thématiques de niveau CE1–CE2, classées par difficulté. Vocabulaire du quotidien et des saisons.",
+        subject: subjects.francais.name,
+        type: "document",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1773005083664-endwqnsxmsd.pdf",
+        fileSize: "750 KB",
+        grade: "CE2",
+        isPaid: false,
+        tags: ["dictée", "orthographe", "CE1", "CE2"],
+        uploaderId: tutorUser.id,
+        views: 203,
+        downloads: 65,
+      },
+    }),
+
+    // 4 — tutor — Français CM1
+    prisma.resource.create({
+      data: {
+        title: "Conjugaison au présent et passé — CM1",
+        description:
+          "Tableaux de conjugaison et exercices d'application pour les temps du présent, imparfait et passé composé.",
+        subject: subjects.francais.name,
+        type: "document",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1773005138836-mgvjtld5mrk.pdf",
+        fileSize: "640 KB",
+        grade: "CM1",
+        isPaid: false,
+        tags: ["conjugaison", "présent", "passé composé", "CM1"],
+        uploaderId: tutorUser.id,
+        views: 178,
+        downloads: 54,
+      },
+    }),
+
+    // 5 — tutor — Sciences CM1
+    prisma.resource.create({
+      data: {
+        title: "Les êtres vivants — Classification et cycle de vie",
+        description:
+          "Cours complet sur la classification des êtres vivants, les chaînes alimentaires et les cycles de vie. Schémas annotés.",
+        subject: subjects.sciences.name,
+        type: "document",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1773317639441-w1mbkvyyr7.pdf",
+        fileSize: "1.8 MB",
+        grade: "CM1",
+        isPaid: false,
+        tags: ["êtres vivants", "classification", "cycle de vie", "CM1"],
+        uploaderId: tutorUser.id,
+        views: 95,
+        downloads: 29,
+      },
+    }),
+
+    // 6 — admin — Anglais 5ème (free)
+    prisma.resource.create({
+      data: {
+        title: "Vocabulaire Anglais — Niveau A2/B1",
+        description:
+          "Listes de vocabulaire thématiques pour les élèves de 5ème : famille, ville, voyages, environnement. Exercices de mémorisation.",
+        subject: subjects.anglais.name,
+        type: "document",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1773323249879-trmohx4fnc.pdf",
+        fileSize: "520 KB",
+        grade: "5ème",
+        isPaid: false,
+        tags: ["vocabulaire", "A2", "B1", "5ème", "anglais"],
+        uploaderId: adminUser.id,
+        views: 312,
+        downloads: 88,
+      },
+    }),
+
+    // ── Videos ────────────────────────────────────────────────────────────────
+
+    // 7 — tutor — Math CE2 video
+    prisma.resource.create({
+      data: {
+        title: "Comprendre les fractions — Cours vidéo",
+        description:
+          "Vidéo pédagogique de 18 minutes expliquant les fractions de façon visuelle avec des exemples concrets du quotidien.",
+        subject: subjects.math.name,
+        type: "video",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1773006321653-89vi6823cxw.mp4",
+        fileSize: "124 MB",
+        grade: "CE2",
+        isPaid: false,
+        tags: ["fractions", "vidéo", "CE2", "cours"],
+        uploaderId: tutorUser.id,
+        views: 341,
+        downloads: 12,
+      },
+    }),
+
+    // 8 — tutor — Sciences CM2 video
+    prisma.resource.create({
+      data: {
+        title: "Les états de la matière — Expériences",
+        description:
+          "Vidéo illustrant les 3 états de la matière à travers des expériences simples : eau, vapeur, glace. Avec explications moléculaires.",
+        subject: subjects.sciences.name,
+        type: "video",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1773317754247-o1u3prmfvxd.mp4",
+        fileSize: "98 MB",
+        grade: "CM2",
+        isPaid: false,
+        tags: ["matière", "états", "expérience", "CM2"],
+        uploaderId: tutorUser.id,
+        views: 189,
+        downloads: 8,
+      },
+    }),
+
+    // 9 — tutor — Français CM1 video
+    prisma.resource.create({
+      data: {
+        title: "Lecture à voix haute — Technique et fluidité",
+        description:
+          "Séance de lecture guidée avec exercices de prononciation, rythme et expressivité. Extraits de textes littéraires adaptés CM1.",
+        subject: subjects.francais.name,
+        type: "video",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1773323590477-m7unct5yoq.mp4",
+        fileSize: "87 MB",
+        grade: "CM1",
+        isPaid: false,
+        tags: ["lecture", "prononciation", "CM1", "littérature"],
+        uploaderId: tutorUser.id,
+        views: 156,
+        downloads: 5,
+      },
+    }),
+
+    // ── Interactive HTML (games) ───────────────────────────────────────────────
+
+    // 10 — admin — Math game CE2 (isGame)
+    prisma.resource.create({
+      data: {
+        title: "Jeu des multiplications — Tables de 1 à 10",
+        description:
+          "Jeu interactif pour mémoriser les tables de multiplication. Trois niveaux de difficulté, chronomètre et tableau de scores.",
+        subject: subjects.math.name,
+        type: "interactive",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1773262500477-wlqftffipha.html",
+        fileSize: "48 KB",
+        grade: "CE2",
+        isPaid: false,
+        isGame: true,
+        tags: ["multiplication", "tables", "jeu", "CE2", "interactif"],
+        uploaderId: adminUser.id,
+        views: 892,
+        downloads: 0,
+      },
+    }),
+
+    // 11 — admin — Français game CM1 (isGame)
+    prisma.resource.create({
+      data: {
+        title: "Jeu de conjugaison — Le présent de l'indicatif",
+        description:
+          "Exercice interactif de conjugaison au présent avec correction immédiate. Verbes du 1er, 2ème et 3ème groupe.",
+        subject: subjects.francais.name,
+        type: "interactive",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1773317836457-lw273grces.html",
+        fileSize: "52 KB",
+        grade: "CM1",
+        isPaid: false,
+        isGame: true,
+        tags: ["conjugaison", "présent", "jeu", "CM1", "interactif"],
+        uploaderId: adminUser.id,
+        views: 734,
+        downloads: 0,
+      },
+    }),
+
+    // 12 — admin — Sciences CM2 (isGame, paid)
+    prisma.resource.create({
+      data: {
+        title: "Quiz Scientifique — Le corps humain",
+        description:
+          "Quiz interactif premium sur l'anatomie humaine : organes, squelette, système digestif. 50 questions avec explications détaillées.",
+        subject: subjects.sciences.name,
+        type: "interactive",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1773870659878-keaqiqfnkr.html",
+        fileSize: "61 KB",
+        grade: "CM2",
+        isPaid: true,
+        price: 490,
+        isGame: true,
+        tags: ["corps humain", "anatomie", "quiz", "CM2", "premium"],
+        uploaderId: adminUser.id,
+        views: 423,
+        downloads: 0,
+      },
+    }),
+
+    // ── Images ────────────────────────────────────────────────────────────────
+
+    // 13 — admin — Sciences CM2 image
+    prisma.resource.create({
+      data: {
+        title: "Schéma de la cellule végétale — Annoté",
+        description:
+          "Illustration haute résolution de la cellule végétale avec légendes : chloroplaste, paroi, vacuole, noyau, membrane.",
+        subject: subjects.sciences.name,
+        type: "image",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1774291543330-qfxa4fy7eec.jpeg",
+        fileSize: "2.1 MB",
+        grade: "CM2",
+        isPaid: false,
+        tags: ["cellule", "végétale", "biologie", "schéma", "CM2"],
+        uploaderId: adminUser.id,
+        views: 267,
+        downloads: 74,
+      },
+    }),
+
+    // 14 — admin — Français CM1 image
+    prisma.resource.create({
+      data: {
+        title: "Carte mentale — Les classes grammaticales",
+        description:
+          "Affiche visuelle récapitulant les 9 classes grammaticales du français avec exemples et couleurs distinctives.",
+        subject: subjects.francais.name,
+        type: "image",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1774291678610-reqi188fk2g.jpeg",
+        fileSize: "1.7 MB",
+        grade: "CM1",
+        isPaid: false,
+        tags: ["grammaire", "classes grammaticales", "carte mentale", "CM1"],
+        uploaderId: adminUser.id,
+        views: 198,
+        downloads: 56,
+      },
+    }),
+
+    // 15 — admin — Math CE2 image
+    prisma.resource.create({
+      data: {
+        title: "Poster — Tables de multiplication colorées",
+        description:
+          "Affiche murale A3 avec les tables de 1 à 12, codées par couleur. Idéale pour affichage dans la chambre ou la salle d'étude.",
+        subject: subjects.math.name,
+        type: "image",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1774363481634-u2qfwrwxyz.jpeg",
+        fileSize: "3.2 MB",
+        grade: "CE2",
+        isPaid: false,
+        tags: ["multiplication", "poster", "affiche", "CE2"],
+        uploaderId: adminUser.id,
+        views: 445,
+        downloads: 130,
+      },
+    }),
+
+    // 16 — admin — Anglais 5ème image (paid)
+    prisma.resource.create({
+      data: {
+        title: "Alphabet Phonétique International — Anglais",
+        description:
+          "Tableau complet de l'API anglais avec exemples audio-visuels pour chaque phonème. Indispensable pour la prononciation niveau collège.",
+        subject: subjects.anglais.name,
+        type: "image",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1774363521512-6qpxknw500o.jpeg",
+        fileSize: "2.4 MB",
+        grade: "5ème",
+        isPaid: true,
+        price: 290,
+        tags: ["phonétique", "API", "prononciation", "5ème", "premium"],
+        uploaderId: adminUser.id,
+        views: 189,
+        downloads: 41,
+      },
+    }),
+
+    // 17 — admin — Maternelle / CP
+    prisma.resource.create({
+      data: {
+        title: "Frise des chiffres — Maternelle / CP",
+        description:
+          "Frise numérique illustrée de 0 à 20 avec objets du quotidien correspondants. Impression grand format recommandée.",
+        subject: subjects.math.name,
+        type: "image",
+        status: "PUBLISHED",
+        fileUrl: "uploads/1774366188138-m4c29gfga4.jpeg",
+        fileSize: "1.9 MB",
+        grade: "CP",
+        isPaid: false,
+        tags: ["chiffres", "comptage", "maternelle", "CP", "frise"],
+        uploaderId: adminUser.id,
+        views: 512,
+        downloads: 167,
+      },
+    }),
+  ]);
+
+  return resources;
+}
+
+// ─── lessons ─────────────────────────────────────────────────────────────────
+
+async function seedLessons(
+  users: Awaited<ReturnType<typeof seedUsers>>,
+  subjects: Awaited<ReturnType<typeof seedSubjects>>,
+  resources: Awaited<ReturnType<typeof seedResources>>,
+) {
+  console.log("📖 Lesson series & lessons...");
+  const { tutor } = users;
+  const [resPdf1, resPdf2, , resPdf4, , , resVideo1, , resVideo3] = resources;
+
+  // Series 1 — Math — Fractions CE2
+  const series1 = await prisma.lessonSeries.create({
+    data: {
+      tutorId: tutor.id,
+      subjectId: subjects.math.id,
+      title: "Fractions et Décimaux — CE2",
+      description:
+        "Série complète pour maîtriser les fractions et introduire les nombres décimaux en CE2.",
+    },
+  });
+  const [l1_1, l1_2, l1_3] = await Promise.all([
+    prisma.lesson.create({
+      data: {
+        tutorId: tutor.id,
+        subjectId: subjects.math.id,
+        seriesId: series1.id,
+        title: "Introduction aux fractions",
+        description:
+          "Découvrir les fractions simples avec des représentations concrètes.",
+        duration: "45 min",
+        orderInSeries: 1,
+      },
+    }),
+    prisma.lesson.create({
+      data: {
+        tutorId: tutor.id,
+        subjectId: subjects.math.id,
+        seriesId: series1.id,
+        title: "Additionner et soustraire des fractions",
+        description: "Opérations sur les fractions de même dénominateur.",
+        duration: "60 min",
+        orderInSeries: 2,
+      },
+    }),
+    prisma.lesson.create({
+      data: {
+        tutorId: tutor.id,
+        subjectId: subjects.math.id,
+        seriesId: series1.id,
+        title: "Problèmes avec des fractions",
+        description:
+          "Résolution de problèmes concrets impliquant les fractions.",
+        duration: "60 min",
+        orderInSeries: 3,
+      },
+    }),
+  ]);
+  await prisma.lessonMaterial.createMany({
+    data: [
+      {
+        lessonId: l1_1.id,
+        title: "Fiche d'exercices fractions",
+        resourceId: resPdf1.id,
+      },
+      {
+        lessonId: l1_2.id,
+        title: "Vidéo — Comprendre les fractions",
+        resourceId: resVideo1.id,
+      },
+      {
+        lessonId: l1_3.id,
+        title: "Problèmes de géométrie (complémentaire)",
+        resourceId: resPdf2.id,
+      },
+    ],
+  });
+
+  // Series 2 — Français — Grammaire CM1
+  const series2 = await prisma.lessonSeries.create({
+    data: {
+      tutorId: tutor.id,
+      subjectId: subjects.francais.id,
+      title: "Grammaire et Expression Écrite — CM1",
+      description:
+        "Programme complet de grammaire et rédaction pour les élèves de CM1.",
+    },
+  });
+  const [l2_1, l2_2, l2_3] = await Promise.all([
+    prisma.lesson.create({
+      data: {
+        tutorId: tutor.id,
+        subjectId: subjects.francais.id,
+        seriesId: series2.id,
+        title: "La phrase complexe",
+        description:
+          "Reconnaître et construire des phrases complexes avec subordination.",
+        duration: "45 min",
+        orderInSeries: 1,
+      },
+    }),
+    prisma.lesson.create({
+      data: {
+        tutorId: tutor.id,
+        subjectId: subjects.francais.id,
+        seriesId: series2.id,
+        title: "Les temps du passé",
+        description:
+          "Imparfait, passé composé et plus-que-parfait dans les textes narratifs.",
+        duration: "60 min",
+        orderInSeries: 2,
+      },
+    }),
+    prisma.lesson.create({
+      data: {
+        tutorId: tutor.id,
+        subjectId: subjects.francais.id,
+        seriesId: series2.id,
+        title: "Rédiger un texte narratif",
+        description:
+          "Techniques de rédaction : structure, connecteurs logiques, vocabulaire.",
+        duration: "60 min",
+        orderInSeries: 3,
+      },
+    }),
+  ]);
+  await prisma.lessonMaterial.createMany({
+    data: [
+      {
+        lessonId: l2_1.id,
+        title: "Dictées progressives",
+        resourceId: resPdf1.id,
+      },
+      {
+        lessonId: l2_2.id,
+        title: "Fiche conjugaison passé",
+        resourceId: resPdf4.id,
+      },
+      {
+        lessonId: l2_3.id,
+        title: "Vidéo lecture à voix haute",
+        resourceId: resVideo3.id,
+      },
+    ],
+  });
+
+  return {
+    series: [series1, series2],
+    lessons: [l1_1, l1_2, l1_3, l2_1, l2_2, l2_3],
+  };
+}
+
+// ─── lesson assignments ───────────────────────────────────────────────────────
+
+async function seedLessonAssignments(
+  users: Awaited<ReturnType<typeof seedUsers>>,
+  lessons: Awaited<ReturnType<typeof seedLessons>>["lessons"],
+) {
+  console.log("📝 Lesson assignments...");
+  const { child } = users;
+  const [l1_1, l1_2, l1_3, l2_1, l2_2, l2_3] = lessons;
+
+  await prisma.childLessonAssignment.createMany({
+    data: [
+      { childId: child.id, lessonId: l1_1.id },
+      { childId: child.id, lessonId: l1_2.id },
+      { childId: child.id, lessonId: l1_3.id },
+      { childId: child.id, lessonId: l2_1.id },
+      { childId: child.id, lessonId: l2_2.id },
+      { childId: child.id, lessonId: l2_3.id },
+    ],
+  });
+}
+
+// ─── sessions ────────────────────────────────────────────────────────────────
+
+async function seedSessions(
+  users: Awaited<ReturnType<typeof seedUsers>>,
+  subjects: Awaited<ReturnType<typeof seedSubjects>>,
+) {
+  console.log("🎓 Sessions...");
+  const { tutor, parent, child } = users;
+
+  const sessions = await Promise.all([
+    // 1 — COMPLETED: Math, 2 weeks ago
+    prisma.session.create({
+      data: {
+        tutorId: tutor.id,
+        childId: child.id,
+        parentId: parent.id,
+        subjectId: subjects.math.id,
+        mode: "online",
+        type: "individual",
+        startTime: ago(14, -14),
+        endTime: ago(14, -15),
+        status: SessionStatus.COMPLETED,
+        price: 25,
+        meetingLink: "https://meet.google.com/abc-defg-hij",
+        completedAt: ago(14, -15),
+      },
+    }),
+
+    // 2 — COMPLETED: Français, 10 days ago
+    prisma.session.create({
+      data: {
+        tutorId: tutor.id,
+        childId: child.id,
+        parentId: parent.id,
+        subjectId: subjects.francais.id,
+        mode: "online",
+        type: "individual",
+        startTime: ago(10, -10),
+        endTime: ago(10, -11),
+        status: SessionStatus.COMPLETED,
+        price: 25,
+        meetingLink: "https://meet.google.com/klm-nopq-rst",
+        completedAt: ago(10, -11),
+      },
+    }),
+
+    // 3 — COMPLETED: Sciences, 5 days ago
+    prisma.session.create({
+      data: {
+        tutorId: tutor.id,
+        childId: child.id,
+        parentId: parent.id,
+        subjectId: subjects.sciences.id,
+        mode: "online",
+        type: "individual",
+        startTime: ago(5, -15),
+        endTime: ago(5, -16),
+        status: SessionStatus.COMPLETED,
+        price: 25,
+        meetingLink: "https://meet.google.com/uvw-xyz1-234",
+        completedAt: ago(5, -16),
+      },
+    }),
+
+    // 4 — SCHEDULED: Math, in 2 days
+    prisma.session.create({
+      data: {
+        tutorId: tutor.id,
+        childId: child.id,
+        parentId: parent.id,
+        subjectId: subjects.math.id,
+        mode: "online",
+        type: "individual",
+        startTime: fromNow(2, 14),
+        endTime: fromNow(2, 15),
+        status: SessionStatus.SCHEDULED,
+        price: 25,
+        meetingLink: "https://meet.google.com/567-8901-234",
+      },
+    }),
+
+    // 5 — ACCEPTED: Français, in 5 days
+    prisma.session.create({
+      data: {
+        tutorId: tutor.id,
+        childId: child.id,
+        parentId: parent.id,
+        subjectId: subjects.francais.id,
+        mode: "presential",
+        type: "individual",
+        startTime: fromNow(5, 10),
+        endTime: fromNow(5, 11),
+        status: SessionStatus.ACCEPTED,
+        price: 30,
+      },
+    }),
+
+    // 6 — REQUESTED: Sciences, in 7 days
+    prisma.session.create({
+      data: {
+        tutorId: tutor.id,
+        childId: child.id,
+        parentId: parent.id,
+        subjectId: subjects.sciences.id,
+        mode: "online",
+        type: "individual",
+        startTime: fromNow(7, 14),
+        endTime: fromNow(7, 15),
+        status: SessionStatus.REQUESTED,
+        price: 25,
+      },
+    }),
+
+    // 7 — CANCELLED: Math, 8 days ago
+    prisma.session.create({
+      data: {
+        tutorId: tutor.id,
+        childId: child.id,
+        parentId: parent.id,
+        subjectId: subjects.math.id,
+        mode: "online",
+        type: "individual",
+        startTime: ago(8, -14),
+        endTime: ago(8, -15),
+        status: SessionStatus.CANCELLED,
+        price: 25,
+        cancelledAt: ago(9),
+      },
+    }),
+  ]);
+
+  return sessions;
+}
+
+// ─── revenue ─────────────────────────────────────────────────────────────────
+
+async function seedRevenue(
+  sessions: Awaited<ReturnType<typeof seedSessions>>,
+  users: Awaited<ReturnType<typeof seedUsers>>,
+) {
+  console.log("💰 Revenue...");
+  const [s1, s2, s3] = sessions;
+  const { tutor } = users;
+
+  await prisma.revenue.createMany({
+    data: [
+      {
+        tutorId: tutor.id,
+        sessionId: s1.id,
+        gross: 25,
+        commission: 5,
+        net: 20,
+        createdAt: s1.completedAt!,
+      },
+      {
+        tutorId: tutor.id,
+        sessionId: s2.id,
+        gross: 25,
+        commission: 5,
+        net: 20,
+        createdAt: s2.completedAt!,
+      },
+      {
+        tutorId: tutor.id,
+        sessionId: s3.id,
+        gross: 25,
+        commission: 5,
+        net: 20,
+        createdAt: s3.completedAt!,
+      },
+    ],
+  });
+}
+
+// ─── performance records ─────────────────────────────────────────────────────
+
+async function seedPerformanceRecords(
+  users: Awaited<ReturnType<typeof seedUsers>>,
+  subjects: Awaited<ReturnType<typeof seedSubjects>>,
+) {
+  console.log("📊 Performance records...");
+  const { child } = users;
+
+  await prisma.performanceRecord.createMany({
+    data: [
+      // Math
+      {
+        childId: child.id,
+        subjectId: subjects.math.id,
+        activityType: ActivityType.LESSON,
+        title: "Introduction aux fractions",
+        score: 85,
+        attended: true,
+        recordedAt: ago(14),
+      },
+      {
+        childId: child.id,
+        subjectId: subjects.math.id,
+        activityType: ActivityType.QUIZ,
+        title: "Quiz tables de multiplication",
+        score: 92,
+        attended: true,
+        recordedAt: ago(10),
+      },
+      {
+        childId: child.id,
+        subjectId: subjects.math.id,
+        activityType: ActivityType.EXERCISE,
+        title: "Exercices de géométrie",
+        score: 78,
+        attended: true,
+        recordedAt: ago(6),
+      },
+      {
+        childId: child.id,
+        subjectId: subjects.math.id,
+        activityType: ActivityType.EXERCISE,
+        title: "Problèmes fractions",
+        score: 90,
+        attended: true,
+        recordedAt: ago(2),
+      },
+      // Sciences
+      {
+        childId: child.id,
+        subjectId: subjects.sciences.id,
+        activityType: ActivityType.LESSON,
+        title: "Les états de la matière",
+        score: 88,
+        attended: true,
+        recordedAt: ago(5),
+      },
+      {
+        childId: child.id,
+        subjectId: subjects.sciences.id,
+        activityType: ActivityType.RESOURCE,
+        title: "Vidéo : Êtres vivants",
+        score: null,
+        attended: true,
+        recordedAt: ago(3),
+      },
+      // Français
+      {
+        childId: child.id,
+        subjectId: subjects.francais.id,
+        activityType: ActivityType.LESSON,
+        title: "La phrase complexe",
+        score: 74,
+        attended: true,
+        recordedAt: ago(12),
+      },
+      {
+        childId: child.id,
+        subjectId: subjects.francais.id,
+        activityType: ActivityType.QUIZ,
+        title: "Dictée de contrôle",
+        score: 81,
+        attended: true,
+        recordedAt: ago(7),
+      },
+      {
+        childId: child.id,
+        subjectId: subjects.francais.id,
+        activityType: ActivityType.RESOURCE,
+        title: "Jeu conjugaison interactif",
+        score: 85,
+        attended: true,
+        recordedAt: ago(1),
+      },
+    ],
+  });
+}
+
+// ─── resource entitlements ────────────────────────────────────────────────────
+
+async function seedEntitlements(
+  users: Awaited<ReturnType<typeof seedUsers>>,
+  resources: Awaited<ReturnType<typeof seedResources>>,
+) {
+  console.log("🔑 Orders & entitlements...");
+  const { parent } = users;
+  const sciencesQuiz = resources[11]; // resource #12 — paid, Sciences
+  const anglaisImg = resources[15]; // resource #16 — paid, Anglais
+
+  const order = await prisma.order.create({
+    data: {
+      parentId: parent.id,
+      type: "RESOURCE",
+      status: "PAID",
+      amount: sciencesQuiz.price! + anglaisImg.price!,
+      currency: "eur",
+      items: {
+        create: [
+          {
+            resourceId: sciencesQuiz.id,
+            description: sciencesQuiz.title,
+            unitAmount: sciencesQuiz.price!,
+            quantity: 1,
+          },
+          {
+            resourceId: anglaisImg.id,
+            description: anglaisImg.title,
+            unitAmount: anglaisImg.price!,
+            quantity: 1,
+          },
+        ],
+      },
+    },
+  });
+
+  await prisma.resourceEntitlement.createMany({
+    data: [
+      { parentId: parent.id, resourceId: sciencesQuiz.id, orderId: order.id },
+      { parentId: parent.id, resourceId: anglaisImg.id, orderId: order.id },
+    ],
+  });
+}
+
+// ─── AI chat sessions ─────────────────────────────────────────────────────────
+
+async function seedChatSessions(users: Awaited<ReturnType<typeof seedUsers>>) {
+  console.log("🤖 AI chat sessions...");
+  const { tutorUser, parentUser, childUser } = users;
+
+  // Parent chat session
+  const parentSession = await prisma.chatSession.create({
+    data: {
+      userId: parentUser.id,
+      role: "parent",
+      title: "Suivi scolaire — Amine",
+      status: "active",
+    },
+  });
+  await prisma.chatMessage.createMany({
+    data: [
+      {
+        sessionId: parentSession.id,
+        role: "user",
+        content:
+          "Comment puis-je aider Amine à mieux comprendre les fractions ?",
+        createdAt: ago(3),
+      },
+      {
+        sessionId: parentSession.id,
+        role: "assistant",
+        content:
+          "Bonjour ! Pour aider Amine à mieux comprendre les fractions, je vous recommande de commencer par des manipulations concrètes : couper une pizza ou une pomme en parts égales. Ensuite, les exercices progressifs dans la fiche que Karim lui a fournie seront parfaits. Voici quelques stratégies...",
+        tokens: 142,
+        createdAt: ago(3),
+      },
+      {
+        sessionId: parentSession.id,
+        role: "user",
+        content: "Et pour la conjugaison, il a du mal aussi.",
+        createdAt: ago(3),
+      },
+      {
+        sessionId: parentSession.id,
+        role: "assistant",
+        content:
+          "Pour la conjugaison, le jeu interactif dans la bibliothèque est excellent ! La répétition espacée est très efficace pour les temps du passé. Je suggère 10 minutes par jour plutôt qu'une longue session le week-end.",
+        tokens: 98,
+        createdAt: ago(3),
+      },
+    ],
+  });
+
+  // Tutor chat session
+  const tutorSession = await prisma.chatSession.create({
+    data: {
+      userId: tutorUser.id,
+      role: "tutor",
+      title: "Préparer une séquence sur les fractions",
+      status: "active",
+    },
+  });
+  await prisma.chatMessage.createMany({
+    data: [
+      {
+        sessionId: tutorSession.id,
+        role: "user",
+        content:
+          "Aide-moi à créer une progression pédagogique sur les fractions pour des élèves de CE2.",
+        createdAt: ago(5),
+      },
+      {
+        sessionId: tutorSession.id,
+        role: "assistant",
+        content:
+          "Voici une progression sur 4 séances pour des CE2 :\n\n**Séance 1** : Notion de partage équitable — manipulations concrètes\n**Séance 2** : Écriture et lecture des fractions\n**Séance 3** : Fractions sur une droite graduée\n**Séance 4** : Comparaison de fractions de même dénominateur\n\nVoulez-vous que je détaille l'une des séances ?",
+        tokens: 187,
+        createdAt: ago(5),
+      },
+      {
+        sessionId: tutorSession.id,
+        role: "user",
+        content: "Oui, détaille la séance 2 avec des activités concrètes.",
+        createdAt: ago(5),
+      },
+      {
+        sessionId: tutorSession.id,
+        role: "assistant",
+        content:
+          "**Séance 2 : Écriture et lecture des fractions (45 min)**\n\nObjectif : Savoir écrire et lire une fraction simple.\n\n🔴 Mise en situation (10 min) : Présenter des figures partagées (cercles, rectangles). Demander quelle partie est coloriée.\n\n🟡 Phase d'apprentissage (15 min) : Introduire le numérateur et le dénominateur avec des exemples visuels.\n\n🟢 Exercices guidés (15 min) : Relier des figures à leur fraction écrite.\n\n⚪ Bilan (5 min) : Correction collective et reformulation.",
+        tokens: 203,
+        createdAt: ago(5),
+      },
+    ],
+  });
+
+  // Child chat session
+  const childSession = await prisma.chatSession.create({
+    data: {
+      userId: childUser.id,
+      role: "child",
+      title: "Aide pour les fractions",
+      status: "active",
+    },
+  });
+  await prisma.chatMessage.createMany({
+    data: [
+      {
+        sessionId: childSession.id,
+        role: "user",
+        content: "Je comprends pas les fractions, c'est quoi 1/2 ?",
+        createdAt: ago(2),
+      },
+      {
+        sessionId: childSession.id,
+        role: "assistant",
+        content:
+          "Salut Amine ! 😊 Imagine une pizza coupée en 2 parts égales. Si tu prends 1 part, tu as pris 1/2 de la pizza ! Le chiffre en bas (2) c'est le nombre de parts au total, et le chiffre en haut (1) c'est combien tu en as pris. Tu comprends mieux ?",
+        tokens: 89,
+        createdAt: ago(2),
+      },
+      {
+        sessionId: childSession.id,
+        role: "user",
+        content: "Oui ! Et 3/4 c'est comme si j'ai 3 parts sur 4 ?",
+        createdAt: ago(2),
+      },
+      {
+        sessionId: childSession.id,
+        role: "assistant",
+        content:
+          "Exactement ! Bravo Amine 🎉 Tu as très bien compris ! 3/4 c'est 3 parts sur 4 parts au total. Si tu as une barre de chocolat coupée en 4, et que tu en manges 3, tu as mangé 3/4 de la barre. Tu veux qu'on fasse un petit exercice ensemble ?",
+        tokens: 95,
+        createdAt: ago(2),
+      },
+    ],
+  });
+}
+
+// ─── calendar events ──────────────────────────────────────────────────────────
+
+async function seedCalendarEvents(
+  users: Awaited<ReturnType<typeof seedUsers>>,
+  subjects: Awaited<ReturnType<typeof seedSubjects>>,
+  resources: Awaited<ReturnType<typeof seedResources>>,
+) {
+  console.log("📆 Calendar events (self-directed sessions)...");
+  const { child } = users;
+  const [resPdf1, , resPdf3, , , , resVideo1, , resVideo3] = resources;
+
+  // Self-directed Math revision
+  const ev1 = await prisma.calendarEvent.create({
+    data: {
+      childId: child.id,
+      title: "Révision — Fractions CE2",
+      description:
+        "Revoir les exercices de fractions et regarder la vidéo explicative avant le prochain cours avec Karim.",
+      startTime: fromNow(1, 15),
+      endTime: fromNow(1, 16),
+      type: CalendarEventType.SELF_DIRECTED,
+      subjectId: subjects.math.id,
+      color: "#3B82F6",
+    },
+  });
+  await prisma.calendarEventResource.createMany({
+    data: [
+      { calendarEventId: ev1.id, resourceId: resPdf1.id },
+      { calendarEventId: ev1.id, resourceId: resVideo1.id },
+    ],
+  });
+
+  // Self-directed Français
+  const ev2 = await prisma.calendarEvent.create({
+    data: {
+      childId: child.id,
+      title: "Lecture et compréhension de texte",
+      description:
+        "Pratiquer la lecture à voix haute avec la vidéo avant la prochaine séance.",
+      startTime: fromNow(2, 10),
+      endTime: fromNow(2, 11),
+      type: CalendarEventType.SELF_DIRECTED,
+      subjectId: subjects.francais.id,
+      color: "#EF4444",
+    },
+  });
+  await prisma.calendarEventResource.createMany({
+    data: [
+      { calendarEventId: ev2.id, resourceId: resPdf3.id },
+      { calendarEventId: ev2.id, resourceId: resVideo3.id },
+    ],
+  });
+
+  // Regular event
+  await prisma.calendarEvent.create({
+    data: {
+      childId: child.id,
+      title: "Cours de rattrapage — Sciences",
+      description: "Session de révision programmée par Karim.",
+      startTime: fromNow(4, 14),
+      endTime: fromNow(4, 15),
+      type: CalendarEventType.EVENT,
+      subjectId: subjects.sciences.id,
+      color: "#10B981",
+    },
+  });
+}
+
+// ─── conversations & messages ────────────────────────────────────────────────
+
+async function seedConversations(users: Awaited<ReturnType<typeof seedUsers>>) {
+  console.log("💬 Conversations & messages...");
+  const { parentUser, tutorUser } = users;
+
+  const conv = await prisma.conversation.create({ data: {} });
+  await prisma.conversationParticipant.createMany({
+    data: [
+      { conversationId: conv.id, userId: parentUser.id },
+      { conversationId: conv.id, userId: tutorUser.id },
+    ],
+  });
+  await prisma.message.createMany({
+    data: [
+      {
+        conversationId: conv.id,
+        senderId: parentUser.id,
+        content:
+          "Bonjour Karim, Amine a bien aimé sa dernière session ! Il a l'air de mieux comprendre les fractions.",
+        createdAt: ago(5),
+      },
+      {
+        conversationId: conv.id,
+        senderId: tutorUser.id,
+        content:
+          "Bonjour Yasmine ! Oui, Amine progresse vraiment bien. Il est très attentif. Pour la prochaine séance, je compte introduire la soustraction de fractions. Je lui ai déjà laissé des exercices préparatoires.",
+        createdAt: ago(5),
+      },
+      {
+        conversationId: conv.id,
+        senderId: parentUser.id,
+        content:
+          "Parfait, merci pour le suivi. On se retrouve dans 2 jours alors !",
+        createdAt: ago(4),
+      },
+    ],
+  });
+}
+
+// ─── reviews ─────────────────────────────────────────────────────────────────
+
+async function seedReviews(
+  users: Awaited<ReturnType<typeof seedUsers>>,
+  sessions: Awaited<ReturnType<typeof seedSessions>>,
+) {
+  console.log("⭐ Reviews...");
+  const { tutor, parent, child } = users;
+  const [s1, s2, s3] = sessions;
+
+  await prisma.review.createMany({
+    data: [
+      {
         tutorId: tutor.id,
         parentId: parent.id,
         childId: child.id,
-        subjectId: mathSubject.id,
-        mode: "online",
-        type: "individual",
-        recurring: false,
-        startTime,
-        endTime,
-        status: SessionStatus.SCHEDULED,
-        price: 25,
+        sessionId: s1.id,
+        rating: 5,
+        comment:
+          "Karim est un professeur exceptionnel ! Amine comprend enfin les fractions grâce à ses explications claires et ses exercices bien adaptés. On recommande vivement !",
+        createdAt: ago(13),
       },
-    });
-  }
+      {
+        tutorId: tutor.id,
+        parentId: parent.id,
+        childId: child.id,
+        sessionId: s2.id,
+        rating: 5,
+        comment:
+          "Très bonne séance de français. Karim adapte bien sa pédagogie selon la matière. Amine gagne en confiance.",
+        createdAt: ago(9),
+      },
+      {
+        tutorId: tutor.id,
+        parentId: parent.id,
+        childId: child.id,
+        sessionId: s3.id,
+        rating: 4,
+        comment:
+          "Bon cours de sciences, les expériences illustrées rendent les concepts très concrets. Quelques minutes supplémentaires de révision en fin de séance seraient appréciées.",
+        createdAt: ago(4),
+      },
+    ],
+  });
 
-  return { superAdmin, tutorUser, parentUser, studentUser };
+  await prisma.tutor.update({
+    where: { id: tutor.id },
+    data: { rating: 4.85, reviewsCount: 14 },
+  });
 }
 
-async function main() {
-  await seedSubjects();
-  await seedPlans();
-  const users = await seedUsers();
+// ─── payouts ──────────────────────────────────────────────────────────────────
 
-  console.log("Seed completed successfully.");
-  console.log("Seeded auth accounts:");
+async function seedPayouts(users: Awaited<ReturnType<typeof seedUsers>>) {
+  console.log("🏦 Payouts...");
+  const { tutor } = users;
+
+  await prisma.payout.createMany({
+    data: [
+      {
+        tutorId: tutor.id,
+        amount: 40,
+        method: "bank_transfer",
+        reference: "PAYOUT-2024-001",
+        periodStart: ago(21),
+        periodEnd: ago(7),
+        paidAt: ago(5),
+        status: "PAID",
+        createdAt: ago(6),
+      },
+      {
+        tutorId: tutor.id,
+        amount: 20,
+        method: "bank_transfer",
+        reference: "PAYOUT-2024-002",
+        periodStart: ago(7),
+        periodEnd: ago(0),
+        status: "RECORDED",
+        createdAt: ago(1),
+      },
+    ],
+  });
+}
+
+// ─── notifications ────────────────────────────────────────────────────────────
+
+async function seedNotifications(users: Awaited<ReturnType<typeof seedUsers>>) {
+  console.log("🔔 Notifications...");
+  const { parentUser, tutorUser, childUser } = users;
+
+  await prisma.notification.createMany({
+    data: [
+      // Parent
+      {
+        userId: parentUser.id,
+        type: NotificationType.SESSION_COMPLETED,
+        payload: {
+          message:
+            "La séance de Mathématiques d'Amine avec Karim Benali est terminée.",
+        },
+        read: true,
+        createdAt: ago(14),
+      },
+      {
+        userId: parentUser.id,
+        type: NotificationType.SESSION_COMPLETED,
+        payload: {
+          message:
+            "La séance de Français d'Amine avec Karim Benali est terminée.",
+        },
+        read: true,
+        createdAt: ago(10),
+      },
+      {
+        userId: parentUser.id,
+        type: NotificationType.SESSION_SCHEDULED,
+        payload: {
+          message: "La prochaine séance d'Amine est confirmée dans 2 jours.",
+        },
+        read: false,
+        createdAt: ago(1),
+      },
+      {
+        userId: parentUser.id,
+        type: NotificationType.NEW_MESSAGE,
+        payload: { message: "Nouveau message de Karim Benali." },
+        read: false,
+        createdAt: ago(4),
+      },
+      // Tutor
+      {
+        userId: tutorUser.id,
+        type: NotificationType.PAYMENT_RECEIVED,
+        payload: {
+          message: "Paiement reçu : 25€ pour la séance avec Amine Cheddadi.",
+        },
+        read: true,
+        createdAt: ago(14),
+      },
+      {
+        userId: tutorUser.id,
+        type: NotificationType.REVIEW_RECEIVED,
+        payload: {
+          message: "Yasmine Cheddadi vous a laissé un avis 5 étoiles !",
+        },
+        read: true,
+        createdAt: ago(13),
+      },
+      {
+        userId: tutorUser.id,
+        type: NotificationType.SESSION_REQUESTED,
+        payload: {
+          message: "Nouvelle demande de séance de Sciences d'Amine Cheddadi.",
+        },
+        read: false,
+        createdAt: ago(0),
+      },
+      {
+        userId: tutorUser.id,
+        type: NotificationType.TUTOR_APPROVED,
+        payload: {
+          message:
+            "Votre profil de tuteur a été approuvé par l'administration OumiSchool.",
+        },
+        read: true,
+        createdAt: ago(90),
+      },
+      // Child
+      {
+        userId: childUser.id,
+        type: NotificationType.SESSION_SCHEDULED,
+        payload: {
+          message:
+            "Ton prochain cours de Mathématiques avec Karim est dans 2 jours !",
+        },
+        read: false,
+        createdAt: ago(1),
+      },
+    ],
+  });
+}
+
+// ─── refresh child aggregates ─────────────────────────────────────────────────
+
+async function refreshAggregates(childId: string) {
+  const records = await prisma.performanceRecord.findMany({
+    where: { childId },
+  });
+  if (records.length === 0) return;
+
+  const scored = records.filter((r) => r.score !== null);
+  const avgScore =
+    scored.length > 0
+      ? Math.round(
+          scored.reduce((sum, r) => sum + (r.score ?? 0), 0) / scored.length,
+        )
+      : 0;
+  const attendanceRate = Math.round(
+    (records.filter((r) => r.attended).length / records.length) * 100,
+  );
+  const enrolledSubjects = [...new Set(records.map((r) => r.subjectId))];
+
+  await prisma.child.update({
+    where: { id: childId },
+    data: { avgScore, attendanceRate, enrolledSubjects },
+  });
+}
+
+// ─── main ─────────────────────────────────────────────────────────────────────
+
+async function main() {
+  console.log("🌱 OumiSchool — Seed\n" + "─".repeat(40));
+
+  await clearAll();
+  await seedPlatformSetting();
+  const subjects = await seedSubjects();
+  const plans = await seedPlans();
+  const users = await seedUsers(subjects, plans);
+  await seedAvailability(users);
+  const resources = await seedResources(users, subjects);
+  const { lessons } = await seedLessons(users, subjects, resources);
+  await seedLessonAssignments(users, lessons);
+  const sessions = await seedSessions(users, subjects);
+  await seedRevenue(sessions, users);
+  await seedPerformanceRecords(users, subjects);
+  await seedEntitlements(users, resources);
+  await seedChatSessions(users);
+  await seedCalendarEvents(users, subjects, resources);
+  await seedConversations(users);
+  await seedReviews(users, sessions);
+  await seedPayouts(users);
+  await seedNotifications(users);
+
+  console.log("📈 Refreshing child aggregates...");
+  await refreshAggregates(users.child.id);
+
+  console.log("\n" + "─".repeat(40));
+  console.log("✅ Seed complete!\n");
   console.table([
     {
-      role: "SUPER_ADMIN",
-      email: CREDENTIALS.superAdmin.email,
-      password: CREDENTIALS.superAdmin.password,
+      role: "ADMIN",
+      email: CREDENTIALS.admin.email,
+      password: CREDENTIALS.admin.password,
     },
     {
       role: "TUTOR",
@@ -353,19 +1717,10 @@ async function main() {
       password: CREDENTIALS.student.password,
     },
   ]);
-  console.log("User IDs:", {
-    superAdminId: users.superAdmin.id,
-    tutorUserId: users.tutorUser.id,
-    parentUserId: users.parentUser.id,
-    childUserId: users.studentUser.id,
-  });
 }
 
 main()
-  .catch((error) => {
-    console.error("Seed failed:", error);
-    process.exit(1);
+  .catch((e) => {
+    console.error("❌ Seed failed:", e);
   })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+  .finally(() => prisma.$disconnect());
