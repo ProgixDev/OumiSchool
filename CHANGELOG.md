@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-04-04
+
+### Added
+
+- **Server Status Indicator on Login Screen:** The sign-in page now pings `GET /health` on mount and displays a live status pill below the footer
+  - Green pill with pulsing dot and "Serveur en ligne" when reachable
+  - Red pill and "Serveur hors ligne" on failure or timeout (5 s)
+  - Neutral grey pill and "Connexion…" while checking
+  - Fades in after the rest of the screen with a reanimated pulse on the online dot
+
+## [0.3.0] - 2026-04-01
+
 ### Added
 
 - **Self-Directed Sessions (C11):** Parents can now create autonomous study sessions for their children, independent of tutor bookings

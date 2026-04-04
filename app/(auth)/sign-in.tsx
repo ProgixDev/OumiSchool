@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   View,
   Text,
@@ -9,7 +9,15 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Mail, Lock, ArrowRight } from "lucide-react-native";
-import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
+import Animated, {
+  FadeInDown,
+  FadeInUp,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+  withSequence,
+} from "react-native-reanimated";
 
 import { FONTS } from "@/config/fonts";
 import { ASSETS } from "@/config/assets";
@@ -27,6 +35,10 @@ import { setToken, setRefreshToken } from "@/hooks/api/client";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
 
+type ServerStatus = "checking" | "online" | "offline";
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000";
+
 export default function SignInScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
@@ -36,6 +48,41 @@ export default function SignInScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [serverStatus, setServerStatus] = useState<ServerStatus>("checking");
+
+  // Pulse animation for the online dot
+  const pulse = useSharedValue(1);
+  const pulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulse.value }],
+    opacity: pulse.value,
+  }));
+
+  useEffect(() => {
+    if (serverStatus === "online") {
+      pulse.value = withRepeat(
+        withSequence(
+          withTiming(0.4, { duration: 800 }),
+          withTiming(1, { duration: 800 }),
+        ),
+        -1,
+        false,
+      );
+    } else {
+      pulse.value = 1;
+    }
+  }, [serverStatus]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+    fetch(`${API_URL}/health`, { signal: controller.signal })
+      .then((res) => setServerStatus(res.ok ? "online" : "offline"))
+      .catch(() => setServerStatus("offline"))
+      .finally(() => clearTimeout(timeoutId));
+
+    return () => controller.abort();
+  }, []);
 
   const handleSignIn = async () => {
     if (!email || !password) return;
@@ -226,6 +273,43 @@ export default function SignInScreen() {
             <Text style={styles.signUpText}>Créer un compte</Text>
           </TouchableOpacity>
         </Animated.View>
+
+        {/* Server Status */}
+        <Animated.View
+          entering={FadeInDown.delay(800).duration(500)}
+          style={[
+            styles.statusPill,
+            serverStatus === "online" && styles.statusPillOnline,
+            serverStatus === "offline" && styles.statusPillOffline,
+            serverStatus === "checking" && styles.statusPillChecking,
+          ]}
+        >
+          <View style={styles.statusDotWrapper}>
+            {serverStatus === "online" && (
+              <Animated.View style={[styles.statusDotPulse, pulseStyle]} />
+            )}
+            <View
+              style={[
+                styles.statusDot,
+                serverStatus === "online" && styles.statusDotOnline,
+                serverStatus === "offline" && styles.statusDotOffline,
+                serverStatus === "checking" && styles.statusDotChecking,
+              ]}
+            />
+          </View>
+          <Text
+            style={[
+              styles.statusText,
+              serverStatus === "online" && styles.statusTextOnline,
+              serverStatus === "offline" && styles.statusTextOffline,
+              serverStatus === "checking" && styles.statusTextChecking,
+            ]}
+          >
+            {serverStatus === "online" && "Serveur en ligne"}
+            {serverStatus === "offline" && "Serveur hors ligne"}
+            {serverStatus === "checking" && "Connexion…"}
+          </Text>
+        </Animated.View>
       </ScrollView>
     </View>
   );
@@ -344,6 +428,73 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 14,
       fontWeight: "700",
       color: colors.accent,
+    },
+
+    // Server status pill
+    statusPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "center",
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 20,
+      borderWidth: 1,
+      marginBottom: 8,
+      gap: 7,
+    },
+    statusPillOnline: {
+      backgroundColor: "#F0FDF4",
+      borderColor: "#BBF7D0",
+    },
+    statusPillOffline: {
+      backgroundColor: "#FEF2F2",
+      borderColor: "#FECACA",
+    },
+    statusPillChecking: {
+      backgroundColor: colors.surfaceTertiary,
+      borderColor: colors.border,
+    },
+    statusDotWrapper: {
+      width: 10,
+      height: 10,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    statusDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      position: "absolute",
+    },
+    statusDotOnline: {
+      backgroundColor: "#22C55E",
+    },
+    statusDotOffline: {
+      backgroundColor: "#EF4444",
+    },
+    statusDotChecking: {
+      backgroundColor: colors.textMuted,
+    },
+    statusDotPulse: {
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      backgroundColor: "#22C55E",
+      position: "absolute",
+      opacity: 0.3,
+    },
+    statusText: {
+      fontSize: 12,
+      fontWeight: "600",
+    },
+    statusTextOnline: {
+      color: "#16A34A",
+    },
+    statusTextOffline: {
+      color: "#DC2626",
+    },
+    statusTextChecking: {
+      color: colors.textMuted,
     },
 
     // Dev button
