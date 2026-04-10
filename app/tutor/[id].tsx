@@ -9,7 +9,10 @@ import {
   Modal,
   ActivityIndicator,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   Star,
@@ -183,6 +186,7 @@ const daysOfWeek = [
 
 export default function TutorProfileScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const params = useLocalSearchParams<{ id?: string | string[] }>();
@@ -353,7 +357,7 @@ export default function TutorProfileScreen() {
     selectedDates.length > 0;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
@@ -372,7 +376,10 @@ export default function TutorProfileScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: 112 + insets.bottom },
+        ]}
       >
         {/* Profile Card */}
         <View style={styles.profileCard}>
@@ -597,7 +604,7 @@ export default function TutorProfileScreen() {
       </ScrollView>
 
       {/* Bottom Bar */}
-      <View style={styles.bottomBar}>
+      <View style={[styles.bottomBar, { paddingBottom: 12 + insets.bottom }]}>
         <View style={styles.priceContainer}>
           <Text style={styles.priceLabel}>À partir de</Text>
           <Text style={styles.priceValue}>{tutor.hourlyRate}€</Text>
@@ -623,7 +630,9 @@ export default function TutorProfileScreen() {
       {/* Booking Modal */}
       <Modal visible={bookingModalVisible} transparent animationType="slide">
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View
+            style={[styles.modalContent, { paddingBottom: 30 + insets.bottom }]}
+          >
             <View style={styles.modalHandle} />
 
             <View style={styles.modalHeader}>

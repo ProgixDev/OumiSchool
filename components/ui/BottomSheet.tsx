@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -9,7 +9,9 @@ import {
   Platform,
   KeyboardAvoidingView,
   ScrollView,
+  Keyboard,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { SlideInUp } from "react-native-reanimated";
 import { X } from "lucide-react-native";
 
@@ -28,6 +30,8 @@ export interface BottomSheetProps {
   footer?: React.ReactNode;
   /** Max height as percentage string, e.g. "92%" */
   maxHeight?: string;
+  /** Whether to show header close (X) button */
+  showCloseButton?: boolean;
 }
 
 export function BottomSheet({
@@ -38,9 +42,27 @@ export function BottomSheet({
   children,
   footer,
   maxHeight = "92%",
+  showCloseButton = true,
 }: BottomSheetProps) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const [androidKeyboardOffset, setAndroidKeyboardOffset] = useState(0);
+
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const showSub = Keyboard.addListener("keyboardDidShow", (event) => {
+      const keyboardHeight = event.endCoordinates?.height ?? 0;
+      setAndroidKeyboardOffset(Math.max(0, keyboardHeight - insets.bottom));
+    });
+    const hideSub = Keyboard.addListener("keyboardDidHide", () => {
+      setAndroidKeyboardOffset(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [insets.bottom]);
 
   return (
     <Modal
@@ -49,28 +71,41 @@ export function BottomSheet({
       animationType="none"
       onRequestClose={onClose}
       statusBarTranslucent
+      navigationBarTranslucent
     >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        enabled={Platform.OS === "ios"}
       >
         <View style={styles.overlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
           <Animated.View
             entering={SlideInUp.duration(250)}
-            style={[styles.sheet, { maxHeight: maxHeight as any }]}
+            style={[
+              styles.sheet,
+              {
+                maxHeight: maxHeight as any,
+                marginBottom:
+                  Platform.OS === "android" ? androidKeyboardOffset : 0,
+              },
+            ]}
           >
             <View style={styles.handle} />
 
-            <View style={styles.header}>
+            <View
+              style={[styles.header, !showCloseButton && styles.headerNoClose]}
+            >
               <View>
                 <Text style={styles.headerTitle}>{title}</Text>
                 {subtitle && <Text style={styles.headerSub}>{subtitle}</Text>}
               </View>
-              <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-                <X size={18} color={colors.textMuted} />
-              </TouchableOpacity>
+              {showCloseButton && (
+                <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+                  <X size={18} color={colors.textMuted} />
+                </TouchableOpacity>
+              )}
             </View>
 
             <ScrollView
@@ -81,7 +116,13 @@ export function BottomSheet({
               {children}
             </ScrollView>
 
-            {footer && <View style={styles.footer}>{footer}</View>}
+            {footer && (
+              <View
+                style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}
+              >
+                {footer}
+              </View>
+            )}
           </Animated.View>
         </View>
       </KeyboardAvoidingView>
@@ -101,7 +142,6 @@ const createStyles = (colors: ThemeColors) =>
       borderTopLeftRadius: 28,
       borderTopRightRadius: 28,
       paddingHorizontal: 24,
-      paddingBottom: Platform.OS === "ios" ? 40 : 28,
       paddingTop: 12,
     },
     handle: {
@@ -117,6 +157,9 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: "space-between",
       alignItems: "flex-start",
       marginBottom: 20,
+    },
+    headerNoClose: {
+      justifyContent: "flex-start",
     },
     headerTitle: {
       fontFamily: FONTS.fredoka,

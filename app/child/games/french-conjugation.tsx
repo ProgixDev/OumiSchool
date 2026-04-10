@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput } from "react-native";
 import { useRouter } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft, Star, Trophy, CheckCircle } from "lucide-react-native";
 import Animated, { FadeInDown, ZoomIn, ZoomOut } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
@@ -118,14 +119,14 @@ export default function FrenchConjugationGame() {
 
   if (!currentVerb) {
     return (
-      <View style={styles.container}>
+      <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
         <Text>Chargement...</Text>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <LinearGradient colors={["#EC4899", "#DB2777"]} style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.backButton}>
           <ArrowLeft size={28} color="white" />
@@ -222,7 +223,7 @@ export default function FrenchConjugationGame() {
           </Animated.View>
         )}
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 

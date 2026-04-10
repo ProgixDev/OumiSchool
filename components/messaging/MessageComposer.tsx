@@ -1,14 +1,13 @@
 import React, { useState, useMemo } from "react";
-import {
-  View,
-  TextInput,
-  StyleSheet,
-  TouchableOpacity,
-  Platform,
-  KeyboardAvoidingView,
-} from "react-native";
+import { View, TextInput, StyleSheet, TouchableOpacity } from "react-native";
 import { Send, Paperclip, Image as ImageIcon } from "lucide-react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, {
+  FadeIn,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
@@ -27,10 +26,12 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   placeholder = "Écrire un message...",
 }) => {
   const { colors } = useTheme();
+  const reduceMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [message, setMessage] = useState("");
   const [isFocused, setIsFocused] = useState(false);
+  const sendPressScale = useSharedValue(1);
 
   const handleSend = () => {
     if (message.trim()) {
@@ -40,69 +41,83 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   };
 
   const canSend = message.trim().length > 0;
+  const sendButtonAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: reduceMotion ? 1 : sendPressScale.value }],
+    opacity: withTiming(canSend ? 1 : 0.9, {
+      duration: reduceMotion ? 0 : 120,
+    }),
+  }));
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+    <Animated.View
+      entering={reduceMotion ? undefined : FadeIn.duration(180)}
+      style={styles.container}
     >
-      <Animated.View entering={FadeIn.duration(300)} style={styles.container}>
-        <View style={styles.inputWrapper}>
-          <View
-            style={[
-              styles.inputContainer,
-              isFocused && styles.inputContainerFocused,
-            ]}
-          >
-            {/* Boutons à gauche */}
-            <View style={styles.leftActions}>
-              {onImagePick && (
-                <TouchableOpacity
-                  style={styles.iconButton}
-                  onPress={onImagePick}
-                  activeOpacity={0.7}
-                >
-                  <ImageIcon size={18} color={colors.textMuted} />
-                </TouchableOpacity>
-              )}
+      <View style={styles.inputWrapper}>
+        <View
+          style={[
+            styles.inputContainer,
+            isFocused && styles.inputContainerFocused,
+          ]}
+        >
+          {/* Boutons à gauche */}
+          <View style={styles.leftActions}>
+            {onImagePick && (
+              <TouchableOpacity
+                style={styles.iconButton}
+                onPress={onImagePick}
+                activeOpacity={0.7}
+              >
+                <ImageIcon size={18} color={colors.textMuted} />
+              </TouchableOpacity>
+            )}
 
-              {onAttachment && (
-                <TouchableOpacity
-                  style={styles.iconButton}
-                  onPress={onAttachment}
-                  activeOpacity={0.7}
-                >
-                  <Paperclip size={18} color={colors.textMuted} />
-                </TouchableOpacity>
-              )}
-            </View>
-
-            {/* Champ de texte */}
-            <TextInput
-              style={styles.input}
-              value={message}
-              onChangeText={setMessage}
-              placeholder={placeholder}
-              placeholderTextColor={colors.textMuted}
-              multiline
-              maxLength={1000}
-              onFocus={() => setIsFocused(true)}
-              onBlur={() => setIsFocused(false)}
-            />
+            {onAttachment && (
+              <TouchableOpacity
+                style={styles.iconButton}
+                onPress={onAttachment}
+                activeOpacity={0.7}
+              >
+                <Paperclip size={18} color={colors.textMuted} />
+              </TouchableOpacity>
+            )}
           </View>
 
-          {/* Bouton d'envoi */}
+          {/* Champ de texte */}
+          <TextInput
+            style={styles.input}
+            value={message}
+            onChangeText={setMessage}
+            placeholder={placeholder}
+            placeholderTextColor={colors.textMuted}
+            multiline
+            maxLength={1000}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+          />
+        </View>
+
+        {/* Bouton d'envoi */}
+        <Animated.View style={sendButtonAnimatedStyle}>
           <TouchableOpacity
             style={[styles.sendButton, canSend && styles.sendButtonActive]}
             onPress={handleSend}
+            onPressIn={() => {
+              if (reduceMotion || !canSend) return;
+              sendPressScale.value = withTiming(0.94, { duration: 70 });
+            }}
+            onPressOut={() => {
+              if (reduceMotion) return;
+              sendPressScale.value = withTiming(1, { duration: 120 });
+            }}
             disabled={!canSend}
-            activeOpacity={0.7}
+            activeOpacity={0.9}
           >
-            <Send size={18} color={canSend ? "white" : colors.divider} />
+            <Send size={18} color={canSend ? "white" : colors.textSecondary} />
           </TouchableOpacity>
-        </View>
-      </Animated.View>
-    </KeyboardAvoidingView>
+        </Animated.View>
+      </View>
+    </Animated.View>
   );
 };
 
@@ -160,7 +175,9 @@ const createStyles = (colors: ThemeColors) =>
       width: 38,
       height: 38,
       borderRadius: 19,
-      backgroundColor: colors.surfaceTertiary,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
       justifyContent: "center",
       alignItems: "center",
       marginBottom: 1,

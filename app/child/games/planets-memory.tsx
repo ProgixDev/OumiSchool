@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { View, Text, StyleSheet, Pressable, Dimensions } from "react-native";
 import { useRouter } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft, Star, Trophy } from "lucide-react-native";
 import Animated, { ZoomIn, FlipInEasyY } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
@@ -159,7 +160,7 @@ export default function PlanetsMemoryGame() {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <LinearGradient colors={["#10B981", "#059669"]} style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.backButton}>
           <ArrowLeft size={28} color="white" />
@@ -260,7 +261,7 @@ export default function PlanetsMemoryGame() {
           </View>
         </Animated.View>
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 

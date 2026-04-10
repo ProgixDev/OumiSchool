@@ -18,6 +18,10 @@ import { FONTS } from "@/config/fonts";
 import { MessageBubble } from "@/components/messaging/MessageBubble";
 import { MessageComposer } from "@/components/messaging/MessageComposer";
 import {
+  MessageThreadLoading,
+  MessagingEmptyState,
+} from "@/components/messaging";
+import {
   isValidConversationId,
   useConversation,
   useMarkConversationRead,
@@ -58,10 +62,11 @@ export default function MessageThreadScreen() {
     : undefined;
   const isFocused = useIsFocused();
   const { joinConversation, leaveConversation } = useMessagingSocket();
-  const { data: conversation } = useConversation(conversationId ?? "", {
-    enabled: isFocused,
-  });
-  const { data: messagesData = [] } = useMessages(
+  const { data: conversation, isLoading: isConversationLoading } =
+    useConversation(conversationId ?? "", {
+      enabled: isFocused,
+    });
+  const { data: messagesData = [], isLoading: isMessagesLoading } = useMessages(
     conversationId ?? "",
     {
       limit: "100",
@@ -88,6 +93,8 @@ export default function MessageThreadScreen() {
         messagesData.some(
           (message) => message.senderId !== currentUserId && !message.readAt,
         )));
+  const isThreadLoading = isConversationLoading || isMessagesLoading;
+  const isEmptyThread = messages.length === 0;
 
   useEffect(() => {
     if (!conversationId) return;
@@ -185,36 +192,55 @@ export default function MessageThreadScreen() {
       {/* Messages */}
       <KeyboardAvoidingView
         style={styles.content}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 12}
       >
-        <FlatList
-          ref={flatListRef}
-          data={messages}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <MessageBubble
-              id={item.id}
-              content={item.content}
-              timestamp={item.timestamp}
-              isOwn={item.isOwn}
-              senderName={item.isOwn ? undefined : participantDisplay.name}
-              senderAvatar={
-                item.isOwn
-                  ? undefined
-                  : (participantDisplay.avatar ?? undefined)
+        {isThreadLoading ? (
+          <MessageThreadLoading />
+        ) : (
+          <>
+            <FlatList
+              ref={flatListRef}
+              data={messages}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <MessageBubble
+                  id={item.id}
+                  content={item.content}
+                  timestamp={item.timestamp}
+                  isOwn={item.isOwn}
+                  senderName={item.isOwn ? undefined : participantDisplay.name}
+                  senderAvatar={
+                    item.isOwn
+                      ? undefined
+                      : (participantDisplay.avatar ?? undefined)
+                  }
+                  isRead={item.isRead}
+                />
+              )}
+              contentContainerStyle={[
+                styles.messagesList,
+                isEmptyThread && styles.messagesListEmpty,
+              ]}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={
+                Platform.OS === "ios" ? "interactive" : "on-drag"
               }
-              isRead={item.isRead}
+              ListEmptyComponent={
+                <MessagingEmptyState
+                  title="Aucun message"
+                  description="Envoyez le premier message pour commencer la conversation."
+                />
+              }
+              onContentSizeChange={() =>
+                flatListRef.current?.scrollToEnd({ animated: true })
+              }
             />
-          )}
-          contentContainerStyle={styles.messagesList}
-          showsVerticalScrollIndicator={false}
-          onContentSizeChange={() =>
-            flatListRef.current?.scrollToEnd({ animated: true })
-          }
-        />
 
-        <MessageComposer onSend={handleSendMessage} />
+            <MessageComposer onSend={handleSendMessage} />
+          </>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -293,5 +319,9 @@ const createStyles = (colors: ThemeColors) =>
     messagesList: {
       paddingVertical: 8,
       paddingHorizontal: 4,
+    },
+    messagesListEmpty: {
+      flexGrow: 1,
+      justifyContent: "center",
     },
   });

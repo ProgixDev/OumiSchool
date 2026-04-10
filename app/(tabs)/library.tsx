@@ -21,6 +21,7 @@ import {
   CheckCircle2,
   BookOpen,
   ChevronDown,
+  ChevronRight,
   X,
   LayoutGrid,
   FolderHeart,
@@ -69,6 +70,7 @@ interface Resource {
   id: string;
   title: string;
   subject: string;
+  grade?: string | null;
   type: "PDF" | "Video" | "Exercice" | "Interactive";
   downloads: string;
   color: string;
@@ -88,7 +90,12 @@ export default function LibraryScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const qc = useQueryClient();
-  const { data: apiResources = [], isLoading } = useResources();
+  const {
+    data: apiResources = [],
+    isLoading,
+    isRefetching,
+    refetch,
+  } = useResources();
   const trackDownloadMutation = useTrackResourceDownload();
   const addToLibraryMutation = useAddToLibrary();
   const { payForResource } = usePayment();
@@ -133,6 +140,13 @@ export default function LibraryScreen() {
     [],
   );
 
+  const extractErrorMessage = useCallback((error: unknown): string => {
+    if (error instanceof Error && error.message.trim().length > 0) {
+      return error.message;
+    }
+    return "Une erreur est survenue. Veuillez réessayer.";
+  }, []);
+
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const [activeTab, setActiveTab] = useState<"browse" | "owned">("browse");
 
@@ -169,6 +183,7 @@ export default function LibraryScreen() {
           id: resource.id,
           title: resource.title,
           subject: resource.subject,
+          grade: resource.grade,
           type:
             resource.type === "interactive"
               ? ("Interactive" as const)
@@ -188,7 +203,7 @@ export default function LibraryScreen() {
           url: resourcesApi.getSecureDownloadUrl(resource.id),
           isPaid: resource.isPaid ?? false,
           price: resource.price ?? null,
-          hasEntitlement: resource.hasEntitlement ?? !resource.isPaid,
+          hasEntitlement: resource.hasEntitlement === true,
           uploader: resource.uploader,
           isSystemResource: !resource.uploader,
           serverType: resource.type,
@@ -239,86 +254,82 @@ export default function LibraryScreen() {
     }
   }, []);
 
-  const checkPlanAccess = useCallback(
-    (resource: Resource): boolean => {
-      const plan = currentSubscription?.plan;
-      if (!plan || currentSubscription.status !== "ACTIVE") {
-        promptUpgrade();
-        return false;
-      }
-      if (!resource.isPaid && !plan.includesFreeResources) {
-        promptUpgrade();
-        return false;
-      }
-      if (
-        resource.isPaid &&
-        !plan.includesPaidResources &&
-        !resource.hasEntitlement
-      ) {
-        promptUpgrade();
-        return false;
-      }
-      return true;
-    },
-    [currentSubscription, promptUpgrade],
-  );
-
-  const handleDownload = useCallback(
-    async (resource: Resource) => {
-      if (!checkPlanAccess(resource)) return;
-
-      if (resource.isPaid && !resource.hasEntitlement) {
-        const priceLabel = resource.price
-          ? `${(resource.price / 100).toFixed(2)} €`
-          : "Payant";
-        showFeedback(
-          "purchase",
-          "Ressource payante",
-          `Cette ressource coûte ${priceLabel}. Souhaitez-vous l'acheter?`,
-          {
-            priceLabel,
-            onConfirm: async () => {
-              setFeedbackModal((prev) => ({ ...prev, visible: false }));
-              const { success } = await payForResource(resource.id);
-              if (success) {
-                await qc.invalidateQueries({ queryKey: resourceKeys.lists() });
-                showFeedback(
-                  "success",
-                  "Achat réussi !",
-                  "La ressource est maintenant accessible.",
-                  { onConfirm: () => setIsViewerVisible(false) },
-                );
-              } else {
-                showFeedback(
-                  "error",
-                  "Échec du paiement",
-                  "Le paiement n'a pas pu être traité. Veuillez réessayer.",
-                );
-              }
-            },
-          },
-        );
-        return;
-      }
-
-      trackDownloadMutation.mutate(resource.id);
-      openInAppViewer(resource);
-    },
-    [
-      payForResource,
-      trackDownloadMutation,
-      openInAppViewer,
-      checkPlanAccess,
-      showFeedback,
-      qc,
-    ],
-  );
-
-  const handleLaunchInteractive = useCallback(
+  const getResourceState = useCallback(
     (resource: Resource) => {
-      openInAppViewer(resource);
+      const isEntitled = resource.hasEntitlement;
+      const plan = currentSubscription?.plan;
+      const planActive = currentSubscription?.status === "ACTIVE";
+
+      if (isEntitled) {
+        return {
+          canOpen: true,
+          needsAddToLibrary: false,
+          needsPurchase: false,
+          blockedByPlan: false,
+          lockLabel: null as string | null,
+        };
+      }
+
+      if (!resource.isPaid) {
+        const canAddToLibrary =
+          !!plan && planActive && plan.includesFreeResources;
+        return {
+          canOpen: false,
+          needsAddToLibrary: true,
+          needsPurchase: false,
+          blockedByPlan: !canAddToLibrary,
+          lockLabel: canAddToLibrary ? "Ajout requis" : "Abonnement requis",
+        };
+      }
+
+      const canPurchase = !!plan && planActive && plan.includesPaidResources;
+      return {
+        canOpen: false,
+        needsAddToLibrary: false,
+        needsPurchase: true,
+        blockedByPlan: !canPurchase,
+        lockLabel: canPurchase ? "Achat requis" : "Abonnement requis",
+      };
     },
-    [openInAppViewer],
+    [currentSubscription],
+  );
+
+  const handlePurchase = useCallback(
+    async (resource: Resource) => {
+      const priceLabel = resource.price
+        ? `${(resource.price / 100).toFixed(2)} €`
+        : "Payant";
+      showFeedback(
+        "purchase",
+        "Ressource payante",
+        `Cette ressource coûte ${priceLabel}. Souhaitez-vous l'acheter?`,
+        {
+          priceLabel,
+          onConfirm: async () => {
+            setFeedbackModal((prev) => ({ ...prev, visible: false }));
+            const { success, error } = await payForResource(resource.id);
+            if (success) {
+              await qc.invalidateQueries({ queryKey: resourceKeys.lists() });
+              showFeedback(
+                "success",
+                "Achat réussi !",
+                "La ressource est maintenant accessible.",
+                { onConfirm: () => setIsViewerVisible(false) },
+              );
+            } else {
+              showFeedback(
+                "error",
+                "Échec du paiement",
+                error && error !== "PROCESSING"
+                  ? error
+                  : "Le paiement n'a pas pu être traité. Vérifiez votre abonnement et réessayez.",
+              );
+            }
+          },
+        },
+      );
+    },
+    [payForResource, showFeedback, qc],
   );
 
   const filteredResources = useMemo(() => {
@@ -494,31 +505,25 @@ export default function LibraryScreen() {
   const renderResourceCard = ({ item }: { item: Resource }) => {
     const tutorName = item.uploader?.name || item.uploader?.email || null;
     const isSystem = item.isSystemResource;
-    const plan = currentSubscription?.plan;
-    const planActive = currentSubscription?.status === "ACTIVE";
-    const blockedByPlan =
-      !planActive ||
-      (!item.isPaid && plan && !plan.includesFreeResources) ||
-      (item.isPaid &&
-        !item.hasEntitlement &&
-        plan &&
-        !plan.includesPaidResources);
+    const resourceState = getResourceState(item);
+    const stateLabel = item.hasEntitlement
+      ? "Disponible"
+      : resourceState.blockedByPlan
+        ? "Abonnement requis"
+        : resourceState.needsPurchase
+          ? "Achat requis"
+          : "Ajout requis";
+    const actionLabel = item.hasEntitlement
+      ? "Voir les détails"
+      : resourceState.blockedByPlan
+        ? "Voir les offres"
+        : resourceState.needsPurchase
+          ? "Acheter la ressource"
+          : "Ajouter à la bibliothèque";
 
     return (
       <HapticPressable
         onPress={() => {
-          if (blockedByPlan) {
-            promptUpgrade();
-            return;
-          }
-          if (item.isPaid && !item.hasEntitlement) {
-            handleDownload(item);
-            return;
-          }
-          if (item.type === "Interactive") {
-            handleLaunchInteractive(item);
-            return;
-          }
           setSelectedResource(item);
           setIsViewerVisible(true);
         }}
@@ -566,6 +571,37 @@ export default function LibraryScreen() {
           <Text style={styles.cardSubject} numberOfLines={1}>
             {item.subject}
           </Text>
+          {!!item.grade && (
+            <>
+              <Text style={styles.cardDot}>•</Text>
+              <Text style={styles.cardLevel} numberOfLines={1}>
+                {item.grade}
+              </Text>
+            </>
+          )}
+        </View>
+
+        <Text style={styles.cardSummary} numberOfLines={2}>
+          {item.summary[0] ?? "Ressource pédagogique disponible"}
+        </Text>
+
+        <View style={styles.cardStateRow}>
+          <View
+            style={[
+              styles.cardStateBadge,
+              item.hasEntitlement
+                ? styles.cardStateBadgeOwned
+                : resourceState.blockedByPlan
+                  ? styles.cardStateBadgeBlocked
+                  : styles.cardStateBadgePending,
+            ]}
+          >
+            <Text style={styles.cardStateBadgeText}>{stateLabel}</Text>
+          </View>
+          <View style={styles.cardActionHint}>
+            <Text style={styles.cardActionHintText}>{actionLabel}</Text>
+            <ChevronRight size={14} color={colors.primary} />
+          </View>
         </View>
 
         <View style={styles.cardFooter}>
@@ -600,15 +636,14 @@ export default function LibraryScreen() {
           </View>
         </View>
 
-        {((!item.hasEntitlement && item.isPaid) || blockedByPlan) && (
+        {!item.hasEntitlement && (
           <View style={styles.lockedOverlay}>
             <Lock size={20} color="white" />
             <Text style={styles.lockedText}>
-              {blockedByPlan
-                ? "Abonnement requis"
-                : item.price
+              {resourceState.lockLabel ??
+                (item.price
                   ? `${(item.price / 100).toFixed(2)} €`
-                  : "Payant"}
+                  : "Accès limité")}
             </Text>
           </View>
         )}
@@ -633,65 +668,105 @@ export default function LibraryScreen() {
     );
   };
 
-  const renderViewerModal = () => (
-    <Modal visible={isViewerVisible} animationType="slide">
-      <SafeAreaView style={styles.viewer}>
-        <View style={styles.viewerHeader}>
-          <TouchableOpacity
-            onPress={() => setIsViewerVisible(false)}
-            style={styles.viewerBackBtn}
-          >
-            <ArrowLeft size={24} color={colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.viewerHeaderTitle} numberOfLines={1}>
-            {selectedResource?.title}
-          </Text>
-          <TouchableOpacity
-            onPress={() =>
-              Share.share({
-                message: `Regarde ce cours : ${selectedResource?.title}`,
-              })
-            }
-            style={styles.viewerShareBtn}
-          >
-            <Share2 size={22} color={colors.textPrimary} />
-          </TouchableOpacity>
-        </View>
+  const renderViewerModal = () => {
+    const selectedState = selectedResource
+      ? getResourceState(selectedResource)
+      : null;
 
-        <ScrollView contentContainerStyle={styles.viewerScroll}>
-          <View style={styles.paperPage}>
-            <View style={styles.viewerBadges}>
-              {selectedResource?.type && (
-                <View
-                  style={[
-                    styles.viewerTypeBadge,
-                    { backgroundColor: selectedResource.color + "20" },
-                  ]}
-                >
-                  <Text
+    return (
+      <Modal visible={isViewerVisible} animationType="slide">
+        <SafeAreaView style={styles.viewer}>
+          <View style={styles.viewerHeader}>
+            <TouchableOpacity
+              onPress={() => setIsViewerVisible(false)}
+              style={styles.viewerBackBtn}
+            >
+              <ArrowLeft size={24} color={colors.textPrimary} />
+            </TouchableOpacity>
+            <View style={styles.viewerHeaderCenter}>
+              <Text style={styles.viewerHeaderTitle} numberOfLines={1}>
+                Détails de la ressource
+              </Text>
+              <Text style={styles.viewerHeaderSubtitle} numberOfLines={1}>
+                {selectedResource?.subject ?? "Bibliothèque"}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() =>
+                Share.share({
+                  message: `Regarde ce cours : ${selectedResource?.title}`,
+                })
+              }
+              style={styles.viewerShareBtn}
+            >
+              <Share2 size={22} color={colors.textPrimary} />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.viewerScroll}>
+            <View style={styles.detailsHero}>
+              <View style={styles.viewerBadges}>
+                {selectedResource?.type && (
+                  <View
                     style={[
-                      styles.viewerTypeBadgeText,
-                      { color: selectedResource.color },
+                      styles.viewerTypeBadge,
+                      { backgroundColor: selectedResource.color + "20" },
                     ]}
                   >
-                    {selectedResource.type}
+                    <Text
+                      style={[
+                        styles.viewerTypeBadgeText,
+                        { color: selectedResource.color },
+                      ]}
+                    >
+                      {selectedResource.type}
+                    </Text>
+                  </View>
+                )}
+                <View style={styles.viewerPricePill}>
+                  <Text style={styles.viewerPricePillText}>
+                    {selectedResource?.isPaid
+                      ? selectedResource?.price
+                        ? `${(selectedResource.price / 100).toFixed(2)} €`
+                        : "Payant"
+                      : "Gratuit"}
                   </Text>
                 </View>
-              )}
-              {selectedResource?.isSystemResource && (
-                <View style={styles.viewerSystemBadge}>
-                  <Shield size={12} color={colors.success} />
-                  <Text style={styles.viewerSystemBadgeText}>
-                    Ressource système
-                  </Text>
-                </View>
-              )}
+                {!!selectedResource?.grade && (
+                  <View style={styles.viewerGradePill}>
+                    <Text style={styles.viewerGradePillText}>
+                      {selectedResource.grade}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              <Text style={styles.pageTitle}>{selectedResource?.title}</Text>
+              <Text style={styles.viewerDescription}>
+                {selectedResource?.content}
+              </Text>
             </View>
 
-            <Text style={styles.pageSubject}>{selectedResource?.subject}</Text>
-            <Text style={styles.pageTitle}>{selectedResource?.title}</Text>
+            <View style={styles.viewerInfoGrid}>
+              <View style={styles.viewerInfoPill}>
+                <Text style={styles.viewerInfoLabel}>Accès</Text>
+                <Text style={styles.viewerInfoValue}>
+                  {selectedResource?.hasEntitlement
+                    ? "Déjà dans votre bibliothèque"
+                    : selectedResource?.isPaid
+                      ? "Achat requis"
+                      : "Ajout requis"}
+                </Text>
+              </View>
+              <View style={styles.viewerInfoPill}>
+                <Text style={styles.viewerInfoLabel}>Téléchargements</Text>
+                <Text style={styles.viewerInfoValue}>
+                  {selectedResource?.downloads ?? "0"}
+                </Text>
+              </View>
+            </View>
 
-            <View style={styles.viewerTutorRow}>
+            <View style={styles.viewerSourceCard}>
               {selectedResource?.uploader?.name ||
               selectedResource?.uploader?.email ? (
                 <>
@@ -706,8 +781,8 @@ export default function LibraryScreen() {
                   <View style={styles.viewerTutorInfo}>
                     <Text style={styles.viewerTutorLabel}>
                       {selectedResource?.isSystemResource
-                        ? "Ajouté par"
-                        : "Par"}
+                        ? "Publié par"
+                        : "Créé par"}
                     </Text>
                     <Text style={styles.viewerTutorName}>
                       {selectedResource?.uploader?.name ||
@@ -718,132 +793,142 @@ export default function LibraryScreen() {
               ) : (
                 <View style={styles.viewerSystemRow}>
                   <View style={styles.viewerSystemIcon}>
-                    <Shield size={20} color={colors.success} />
+                    <Shield size={18} color={colors.success} />
                   </View>
                   <View>
                     <Text style={styles.viewerSystemLabel}>
                       Ressource officielle
                     </Text>
                     <Text style={styles.viewerSystemSublabel}>
-                      Ajout&eacute;e par l&apos;administrateur
+                      Publiée par l&apos;administration
                     </Text>
                   </View>
                 </View>
               )}
             </View>
 
-            <View style={styles.viewerStats}>
-              <View style={styles.viewerStatItem}>
-                <Download size={14} color={colors.textSecondary} />
-                <Text style={styles.viewerStatText}>
-                  {selectedResource?.downloads} t&eacute;l&eacute;chargements
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.separator} />
-
-            <Text style={styles.realWriting}>{selectedResource?.content}</Text>
-
             {selectedResource?.summary &&
               selectedResource.summary.length > 0 && (
-                <>
-                  <Text style={styles.subHeading}>Points cls retenir :</Text>
+                <View style={styles.viewerPointsCard}>
+                  <Text style={styles.subHeading}>Points clés</Text>
                   {selectedResource.summary.map((point, index) => (
                     <View key={index} style={styles.pointRow}>
                       <CheckCircle2 size={16} color={colors.success} />
                       <Text style={styles.pointText}>{point}</Text>
                     </View>
                   ))}
-                </>
+                </View>
               )}
 
-            <View style={styles.footerNote}>
-              <Text style={styles.noteText}>Support pédagogique certifié</Text>
-            </View>
-          </View>
-        </ScrollView>
+            {!!selectedState && (
+              <View style={styles.viewerStateNotice}>
+                <Info size={16} color={colors.primary} />
+                <Text style={styles.viewerStateNoticeText}>
+                  {selectedState.canOpen
+                    ? "Cette ressource est prête à être ouverte."
+                    : selectedState.needsAddToLibrary
+                      ? selectedState.blockedByPlan
+                        ? "Votre abonnement actuel ne permet pas l'ajout de ressources gratuites."
+                        : "Ajoutez cette ressource à votre bibliothèque pour l'utiliser."
+                      : selectedState.blockedByPlan
+                        ? "Votre abonnement actuel ne permet pas l'achat de ressources payantes."
+                        : "Achetez cette ressource pour l'ajouter à votre bibliothèque."}
+                </Text>
+              </View>
+            )}
+          </ScrollView>
 
-        <View style={styles.viewerActions}>
-          {selectedResource?.type === "Interactive" ? (
-            <TouchableOpacity
-              style={[styles.mainDownloadBtn, { backgroundColor: "#00838F" }]}
-              onPress={() => {
-                if (!selectedResource) return;
-                setIsViewerVisible(false);
-                openInAppViewer(selectedResource);
-              }}
-            >
-              <Globe size={20} color="white" />
-              <Text style={styles.mainDownloadText}>▶ Lancer</Text>
-            </TouchableOpacity>
-          ) : selectedResource?.isPaid && !selectedResource.hasEntitlement ? (
-            <TouchableOpacity
-              style={styles.buyButton}
-              onPress={() =>
-                selectedResource && handleDownload(selectedResource)
-              }
-            >
-              <CreditCard size={20} color="white" />
-              <Text style={styles.buyButtonText}>
-                Acheter pour{" "}
-                {selectedResource?.price
-                  ? `${(selectedResource.price / 100).toFixed(2)} €`
-                  : "voir le prix"}
-              </Text>
-            </TouchableOpacity>
-          ) : !selectedResource?.isPaid &&
-            !selectedResource?.hasEntitlement &&
-            activeTab === "browse" ? (
-            <TouchableOpacity
-              style={styles.addToLibraryBtn}
-              onPress={async () => {
-                if (!selectedResource) return;
-                if (!checkPlanAccess(selectedResource)) return;
-                try {
-                  await addToLibraryMutation.mutateAsync(selectedResource.id);
-                  Haptics.notificationAsync(
-                    Haptics.NotificationFeedbackType.Success,
-                  );
+          <View style={styles.viewerActions}>
+            {selectedResource && selectedState?.canOpen ? (
+              <TouchableOpacity
+                style={[
+                  styles.mainDownloadBtn,
+                  selectedResource.type === "Interactive" && {
+                    backgroundColor: "#00838F",
+                  },
+                ]}
+                onPress={() => {
+                  if (!selectedResource) return;
                   setIsViewerVisible(false);
-                } catch {
-                  showFeedback(
-                    "error",
-                    "Erreur",
-                    "Impossible d'ajouter cette ressource à votre bibliothèque.",
-                  );
-                }
-              }}
-              disabled={addToLibraryMutation.isPending}
-            >
-              {selectedResource?.hasEntitlement ? (
-                <BookmarkCheck size={20} color="white" />
-              ) : (
-                <BookmarkPlus size={20} color="white" />
-              )}
-              <Text style={styles.addToLibraryText}>
-                {addToLibraryMutation.isPending
-                  ? "Ajout en cours..."
-                  : "Ajouter à ma bibliothèque"}
-              </Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              style={styles.mainDownloadBtn}
-              onPress={() => {
-                if (!selectedResource) return;
-                setIsViewerVisible(false);
-                openInAppViewer(selectedResource);
-              }}
-            >
-              <Download size={20} color="white" />
-              <Text style={styles.mainDownloadText}>Ouvrir le fichier</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </SafeAreaView>
-    </Modal>
-  );
+                  openInAppViewer(selectedResource);
+                  trackDownloadMutation.mutate(selectedResource.id);
+                }}
+              >
+                {selectedResource.type === "Interactive" ? (
+                  <>
+                    <Globe size={20} color="white" />
+                    <Text style={styles.mainDownloadText}>▶ Lancer</Text>
+                  </>
+                ) : (
+                  <>
+                    <Download size={20} color="white" />
+                    <Text style={styles.mainDownloadText}>
+                      Ouvrir le fichier
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            ) : selectedResource &&
+              selectedState?.needsPurchase &&
+              !selectedState.blockedByPlan ? (
+              <TouchableOpacity
+                style={styles.buyButton}
+                onPress={() => handlePurchase(selectedResource)}
+              >
+                <CreditCard size={20} color="white" />
+                <Text style={styles.buyButtonText}>
+                  Acheter pour{" "}
+                  {selectedResource?.price
+                    ? `${(selectedResource.price / 100).toFixed(2)} €`
+                    : "voir le prix"}
+                </Text>
+              </TouchableOpacity>
+            ) : selectedResource &&
+              selectedState?.needsAddToLibrary &&
+              !selectedState.blockedByPlan ? (
+              <TouchableOpacity
+                style={styles.addToLibraryBtn}
+                onPress={async () => {
+                  if (!selectedResource) return;
+                  try {
+                    await addToLibraryMutation.mutateAsync(selectedResource.id);
+                    Haptics.notificationAsync(
+                      Haptics.NotificationFeedbackType.Success,
+                    );
+                    setIsViewerVisible(false);
+                  } catch (error) {
+                    showFeedback("error", "Erreur", extractErrorMessage(error));
+                  }
+                }}
+                disabled={addToLibraryMutation.isPending}
+              >
+                {selectedResource?.hasEntitlement ? (
+                  <BookmarkCheck size={20} color="white" />
+                ) : (
+                  <BookmarkPlus size={20} color="white" />
+                )}
+                <Text style={styles.addToLibraryText}>
+                  {addToLibraryMutation.isPending
+                    ? "Ajout en cours..."
+                    : "Ajouter à ma bibliothèque"}
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[styles.mainDownloadBtn, styles.upgradeActionBtn]}
+                onPress={() => {
+                  promptUpgrade();
+                }}
+              >
+                <Info size={20} color="white" />
+                <Text style={styles.mainDownloadText}>Voir les offres</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </SafeAreaView>
+      </Modal>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -999,6 +1084,10 @@ export default function LibraryScreen() {
           contentContainerStyle={styles.listContainer}
           showsVerticalScrollIndicator={false}
           renderItem={renderResourceCard}
+          refreshing={isRefetching && !isLoading}
+          onRefresh={() => {
+            refetch();
+          }}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <BookOpen size={48} color={colors.textSecondary} />
@@ -1520,7 +1609,7 @@ const createStyles = (colors: ThemeColors) =>
     cardMeta: {
       flexDirection: "row",
       alignItems: "center",
-      marginBottom: THEME.spacing.md,
+      marginBottom: THEME.spacing.sm,
     },
     cardSubject: {
       fontSize: 13,
@@ -1534,6 +1623,56 @@ const createStyles = (colors: ThemeColors) =>
     cardLevel: {
       fontSize: 12,
       color: colors.textSecondary,
+    },
+    cardSummary: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 18,
+      marginBottom: THEME.spacing.md,
+    },
+    cardStateRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: THEME.spacing.md,
+      gap: 10,
+    },
+    cardStateBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+      borderWidth: 1,
+    },
+    cardStateBadgeOwned: {
+      backgroundColor: "#DCFCE7",
+      borderColor: "#86EFAC",
+    },
+    cardStateBadgeBlocked: {
+      backgroundColor: "#FEE2E2",
+      borderColor: "#FCA5A5",
+    },
+    cardStateBadgePending: {
+      backgroundColor: colors.surfaceSecondary,
+      borderColor: colors.border,
+    },
+    cardStateBadgeText: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    cardActionHint: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: colors.accentLight,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+    },
+    cardActionHintText: {
+      fontSize: 11,
+      color: colors.primary,
+      fontWeight: "700",
     },
     cardFooter: {
       flexDirection: "row",
@@ -1700,27 +1839,42 @@ const createStyles = (colors: ThemeColors) =>
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
     },
+    viewerHeaderCenter: {
+      flex: 1,
+      marginHorizontal: 8,
+    },
     viewerBackBtn: { padding: 4 },
     viewerHeaderTitle: {
-      flex: 1,
-      textAlign: "center",
       fontWeight: "700",
-      fontSize: 16,
-      marginHorizontal: 15,
+      fontSize: 15,
+      color: colors.textPrimary,
+      textAlign: "left",
+    },
+    viewerHeaderSubtitle: {
+      marginTop: 2,
+      fontSize: 12,
+      color: colors.textSecondary,
+      textAlign: "left",
     },
     viewerShareBtn: { padding: 4 },
-    viewerScroll: { padding: THEME.spacing.lg },
-    paperPage: {
+    viewerScroll: {
+      padding: THEME.spacing.lg,
+      paddingBottom: THEME.spacing.xxl,
+      gap: THEME.spacing.md,
+    },
+    detailsHero: {
       backgroundColor: colors.surface,
-      borderRadius: THEME.radius.sm,
-      padding: THEME.spacing.xxl,
-      minHeight: 600,
-      boxShadow: THEME.shadows.elevated,
+      borderRadius: THEME.radius.xl,
+      padding: THEME.spacing.xl,
+      borderWidth: 1,
+      borderColor: colors.border,
+      boxShadow: THEME.shadows.card,
     },
     viewerBadges: {
       flexDirection: "row",
       gap: 8,
-      marginBottom: 16,
+      marginBottom: 14,
+      flexWrap: "wrap",
     },
     viewerTypeBadge: {
       paddingHorizontal: 12,
@@ -1730,6 +1884,30 @@ const createStyles = (colors: ThemeColors) =>
     viewerTypeBadgeText: {
       fontWeight: "700",
       fontSize: 12,
+    },
+    viewerPricePill: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    viewerPricePillText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    viewerGradePill: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: "#E0E7FF",
+    },
+    viewerGradePillText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: "#3730A3",
     },
     viewerSystemBadge: {
       flexDirection: "row",
@@ -1752,11 +1930,26 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: 4,
     },
     pageTitle: {
-      fontSize: 24,
+      fontSize: 22,
       fontWeight: "700",
       color: colors.textPrimary,
-      marginBottom: 16,
-      lineHeight: 30,
+      marginBottom: 10,
+      lineHeight: 28,
+    },
+    viewerDescription: {
+      fontSize: 15,
+      lineHeight: 23,
+      color: colors.textSecondary,
+    },
+    viewerSourceCard: {
+      backgroundColor: colors.surface,
+      borderRadius: THEME.radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: THEME.spacing.lg,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
     },
     viewerTutorRow: {
       flexDirection: "row",
@@ -1798,8 +1991,8 @@ const createStyles = (colors: ThemeColors) =>
     viewerStats: {
       flexDirection: "row",
       gap: 20,
-      marginBottom: 16,
-      paddingBottom: 16,
+      marginBottom: 12,
+      paddingBottom: 12,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
     },
@@ -1812,11 +2005,54 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 12,
       color: colors.textSecondary,
     },
-    separator: {
-      height: 3,
-      width: 40,
-      backgroundColor: colors.primary,
-      marginBottom: 20,
+    viewerInfoGrid: {
+      flexDirection: "row",
+      gap: 8,
+      marginBottom: 4,
+    },
+    viewerInfoPill: {
+      flex: 1,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 12,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    viewerInfoLabel: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      marginBottom: 3,
+      fontWeight: "600",
+    },
+    viewerInfoValue: {
+      fontSize: 13,
+      color: colors.textPrimary,
+      fontWeight: "700",
+    },
+    viewerPointsCard: {
+      backgroundColor: colors.surface,
+      borderRadius: THEME.radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: THEME.spacing.lg,
+    },
+    viewerStateNotice: {
+      backgroundColor: colors.surface,
+      borderRadius: THEME.radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: THEME.spacing.md,
+      flexDirection: "row",
+      gap: 10,
+      alignItems: "flex-start",
+    },
+    viewerStateNoticeText: {
+      flex: 1,
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.textSecondary,
+      fontWeight: "500",
     },
     realWriting: {
       fontSize: 16,
@@ -1859,6 +2095,9 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: "center",
       alignItems: "center",
       gap: 10,
+    },
+    upgradeActionBtn: {
+      backgroundColor: "#2563EB",
     },
     mainDownloadText: {
       color: colors.textOnPrimary,

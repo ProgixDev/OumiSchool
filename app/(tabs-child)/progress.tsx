@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { ACTIVITY_TYPE_LABELS } from "@/constants/performance";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Trophy,
   Star,
@@ -107,7 +108,7 @@ export default function ChildProgressScreen() {
   const overallProgress = Math.round(performanceData?.avgScore ?? 0);
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -238,7 +239,7 @@ export default function ChildProgressScreen() {
           ))}
         </View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 

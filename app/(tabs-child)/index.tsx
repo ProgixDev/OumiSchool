@@ -17,6 +17,7 @@ import {
   BookOpen,
 } from "lucide-react-native";
 import { useRouter } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { useAppSelector } from "@/store/hooks";
@@ -191,7 +192,7 @@ export default function ChildDashboard() {
   const nextLesson = allLessons.find((l) => l.startDate >= new Date());
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       {/* HEADER */}
       <View style={styles.header}>
         <View>
@@ -582,7 +583,7 @@ export default function ChildDashboard() {
           </Pressable>
         </View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 

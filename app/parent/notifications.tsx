@@ -7,6 +7,8 @@ import {
   TouchableOpacity,
   StatusBar,
   ActivityIndicator,
+  Modal,
+  Pressable,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -17,10 +19,11 @@ import {
   Award,
   MessageSquare,
   Bell,
+  BellOff,
   Check,
   X,
 } from "lucide-react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
 
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
@@ -105,6 +108,16 @@ export default function NotificationsScreen() {
   const markOneRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
   const dismissMutation = useDismissNotification();
+  const [pendingReadIds, setPendingReadIds] = useState<Set<string>>(new Set());
+  const [pendingDismissIds, setPendingDismissIds] = useState<Set<string>>(
+    new Set(),
+  );
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
   const [feedback, setFeedback] = useState<{
     visible: boolean;
     type: "error" | "success" | "info" | "warning";
@@ -172,15 +185,29 @@ export default function NotificationsScreen() {
     const current = notifications.find(
       (notification) => notification.id === id,
     );
-    if (!current || current.read) return;
-    await markOneRead.mutateAsync(id).catch((err) => {
-      console.warn("Failed to mark notification as read:", err);
-      showFeedback(
-        "error",
-        "Erreur",
-        "Impossible de marquer la notification comme lue",
-      );
+    if (!current || current.read || pendingReadIds.has(id)) return;
+    setPendingReadIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
     });
+    await markOneRead
+      .mutateAsync(id)
+      .catch((err) => {
+        console.warn("Failed to mark notification as read:", err);
+        showFeedback(
+          "error",
+          "Erreur",
+          "Impossible de marquer la notification comme lue",
+        );
+      })
+      .finally(() => {
+        setPendingReadIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+      });
   };
 
   const handleMarkAllAsRead = async () => {
@@ -195,15 +222,30 @@ export default function NotificationsScreen() {
     });
   };
 
-  const handleDismiss = (id: string) => {
-    dismissMutation.mutateAsync(id).catch((err) => {
-      console.warn("Failed to dismiss notification:", err);
-      showFeedback(
-        "error",
-        "Erreur",
-        "Impossible de supprimer la notification",
-      );
+  const handleDismiss = async (id: string) => {
+    if (pendingDismissIds.has(id)) return;
+    setPendingDismissIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
     });
+    await dismissMutation
+      .mutateAsync(id)
+      .catch((err) => {
+        console.warn("Failed to dismiss notification:", err);
+        showFeedback(
+          "error",
+          "Erreur",
+          "Impossible de supprimer la notification",
+        );
+      })
+      .finally(() => {
+        setPendingDismissIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+      });
   };
 
   // Group notifications by date
@@ -263,7 +305,30 @@ export default function NotificationsScreen() {
                 </View>
               )}
             </View>
-            <View style={styles.placeholder} />
+            {unreadCount > 0 ? (
+              <TouchableOpacity
+                style={styles.headerMarkAllButton}
+                onPress={() =>
+                  setConfirmAction({
+                    title: "Tout marquer comme lu",
+                    message:
+                      "Voulez-vous marquer toutes les notifications comme lues ?",
+                    confirmLabel: "Oui, marquer tout",
+                    onConfirm: handleMarkAllAsRead,
+                  })
+                }
+                disabled={markAllRead.isPending}
+              >
+                {markAllRead.isPending ? (
+                  <ActivityIndicator size="small" color="#10B981" />
+                ) : (
+                  <Check size={14} color="#10B981" />
+                )}
+                <Text style={styles.headerMarkAllText}>Tout lire</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.placeholder} />
+            )}
           </Animated.View>
 
           {/* Notifications List */}
@@ -272,110 +337,197 @@ export default function NotificationsScreen() {
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            {Object.entries(groupedNotifications).map(
-              ([date, notifs], groupIndex) => (
-                <Animated.View
-                  key={date}
-                  entering={FadeInDown.delay(200 + groupIndex * 100)
-                    .duration(500)
-                    .springify()}
-                  style={styles.dateGroup}
-                >
-                  {/* Date Header */}
-                  <View style={styles.dateHeader}>
-                    <Text style={styles.dateText}>
-                      {date === "TODAY"
-                        ? "AUJOURD'HUI"
-                        : date === "Yesterday"
-                          ? "Hier"
-                          : date}
-                    </Text>
-                    {date === "TODAY" && (
-                      <TouchableOpacity onPress={handleMarkAllAsRead}>
-                        <Text style={styles.markAsReadText}>
-                          Tout marquer comme lu
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
+            {notifications.length === 0 ? (
+              <Animated.View
+                entering={FadeInDown.duration(320)}
+                style={styles.emptyState}
+              >
+                <View style={styles.emptyStateIconWrap}>
+                  <BellOff size={30} color={colors.textMuted} />
+                </View>
+                <Text style={styles.emptyStateTitle}>Aucune notification</Text>
+                <Text style={styles.emptyStateText}>
+                  Vous êtes à jour. Les nouvelles notifications apparaîtront
+                  ici.
+                </Text>
+              </Animated.View>
+            ) : (
+              Object.entries(groupedNotifications).map(
+                ([date, notifs], groupIndex) => (
+                  <Animated.View
+                    key={date}
+                    entering={FadeInDown.delay(140 + groupIndex * 80)
+                      .duration(400)
+                      .springify()}
+                    style={styles.dateGroup}
+                  >
+                    <View style={styles.dateHeader}>
+                      <Text style={styles.dateText}>
+                        {date === "TODAY"
+                          ? "AUJOURD'HUI"
+                          : date === "Yesterday"
+                            ? "Hier"
+                            : date}
+                      </Text>
+                    </View>
 
-                  {/* Notifications Card */}
-                  <View style={styles.notificationsCard}>
-                    {notifs.map((notification, index) => (
-                      <View
-                        key={notification.id}
-                        style={[
-                          styles.notificationItem,
-                          index !== notifs.length - 1 &&
-                            styles.notificationItemBorder,
-                        ]}
-                      >
-                        <View
-                          style={[
-                            styles.notificationIcon,
-                            {
-                              backgroundColor: getNotificationColor(
-                                notification.type,
-                              ),
-                            },
-                          ]}
-                        >
-                          {getNotificationIcon(notification.type)}
-                        </View>
-
-                        <View style={styles.notificationContent}>
-                          <View style={styles.notificationTop}>
-                            <Text style={styles.notificationTitle}>
-                              {notification.title}
-                            </Text>
-                            {!notification.read && (
-                              <View style={styles.unreadDot} />
+                    <View style={styles.notificationsCard}>
+                      {notifs.map((notification, index) => {
+                        const isPendingRead = pendingReadIds.has(
+                          notification.id,
+                        );
+                        const isPendingDismiss = pendingDismissIds.has(
+                          notification.id,
+                        );
+                        return (
+                          <Animated.View
+                            key={notification.id}
+                            entering={FadeInDown.delay(index * 45).duration(
+                              220,
                             )}
-                          </View>
-                          <Text style={styles.notificationMessage}>
-                            {notification.message}
-                          </Text>
-                          <Text style={styles.notificationTime}>
-                            {notification.time}
-                          </Text>
-                        </View>
-
-                        <View style={styles.notificationActions}>
-                          {!notification.read && (
-                            <TouchableOpacity
-                              onPress={() => handleMarkAsRead(notification.id)}
-                              style={styles.actionButton}
-                              hitSlop={{
-                                top: 10,
-                                bottom: 10,
-                                left: 10,
-                                right: 10,
-                              }}
-                            >
-                              <Check size={18} color="#4ADE80" />
-                            </TouchableOpacity>
-                          )}
-                          <TouchableOpacity
-                            onPress={() => handleDismiss(notification.id)}
-                            style={styles.actionButton}
-                            hitSlop={{
-                              top: 10,
-                              bottom: 10,
-                              left: 10,
-                              right: 10,
-                            }}
+                            exiting={FadeOut.duration(120)}
+                            style={[
+                              styles.notificationItem,
+                              index !== notifs.length - 1 &&
+                                styles.notificationItemBorder,
+                            ]}
                           >
-                            <X size={18} color="#8E8E93" />
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                </Animated.View>
-              ),
+                            <View
+                              style={[
+                                styles.notificationIcon,
+                                {
+                                  backgroundColor: getNotificationColor(
+                                    notification.type,
+                                  ),
+                                },
+                              ]}
+                            >
+                              {getNotificationIcon(notification.type)}
+                            </View>
+
+                            <View style={styles.notificationContent}>
+                              <View style={styles.notificationTop}>
+                                <Text style={styles.notificationTitle}>
+                                  {notification.title}
+                                </Text>
+                                {!notification.read && (
+                                  <View style={styles.unreadDot} />
+                                )}
+                              </View>
+                              <Text style={styles.notificationMessage}>
+                                {notification.message}
+                              </Text>
+                              <Text style={styles.notificationTime}>
+                                {notification.time}
+                              </Text>
+                            </View>
+
+                            <View style={styles.notificationActions}>
+                              {!notification.read && (
+                                <TouchableOpacity
+                                  onPress={() =>
+                                    void handleMarkAsRead(notification.id)
+                                  }
+                                  style={[
+                                    styles.actionButton,
+                                    isPendingRead &&
+                                      styles.actionButtonDisabled,
+                                  ]}
+                                  disabled={isPendingRead || isPendingDismiss}
+                                  hitSlop={{
+                                    top: 10,
+                                    bottom: 10,
+                                    left: 10,
+                                    right: 10,
+                                  }}
+                                >
+                                  {isPendingRead ? (
+                                    <ActivityIndicator
+                                      size="small"
+                                      color="#4ADE80"
+                                    />
+                                  ) : (
+                                    <Check size={18} color="#4ADE80" />
+                                  )}
+                                </TouchableOpacity>
+                              )}
+                              <TouchableOpacity
+                                onPress={() =>
+                                  void handleDismiss(notification.id)
+                                }
+                                style={[
+                                  styles.actionButton,
+                                  isPendingDismiss &&
+                                    styles.actionButtonDisabled,
+                                ]}
+                                disabled={isPendingDismiss}
+                                hitSlop={{
+                                  top: 10,
+                                  bottom: 10,
+                                  left: 10,
+                                  right: 10,
+                                }}
+                              >
+                                {isPendingDismiss ? (
+                                  <ActivityIndicator
+                                    size="small"
+                                    color={colors.textSecondary}
+                                  />
+                                ) : (
+                                  <X size={18} color="#8E8E93" />
+                                )}
+                              </TouchableOpacity>
+                            </View>
+                          </Animated.View>
+                        );
+                      })}
+                    </View>
+                  </Animated.View>
+                ),
+              )
             )}
           </ScrollView>
         </>
+      )}
+
+      {confirmAction && (
+        <Modal visible transparent animationType="fade">
+          <Pressable
+            style={styles.confirmOverlay}
+            onPress={() => setConfirmAction(null)}
+          >
+            <Pressable
+              style={styles.confirmCard}
+              onPress={(e) => e.stopPropagation()}
+            >
+              <View style={styles.confirmIconCircle}>
+                <Check size={22} color="#10B981" />
+              </View>
+              <Text style={styles.confirmTitle}>{confirmAction.title}</Text>
+              <Text style={styles.confirmMessage}>{confirmAction.message}</Text>
+              <View style={styles.confirmActions}>
+                <TouchableOpacity
+                  style={styles.confirmCancelBtn}
+                  onPress={() => setConfirmAction(null)}
+                >
+                  <Text style={styles.confirmCancelText}>Annuler</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.confirmPrimaryBtn}
+                  onPress={async () => {
+                    const action = confirmAction.onConfirm;
+                    setConfirmAction(null);
+                    await action();
+                  }}
+                >
+                  <Text style={styles.confirmPrimaryText}>
+                    {confirmAction.confirmLabel}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </Pressable>
+          </Pressable>
+        </Modal>
       )}
 
       {feedback && (
@@ -476,6 +628,24 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     placeholder: {
       width: 44,
+    },
+    headerMarkAllButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 4,
+      backgroundColor: colors.card,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 8,
+      paddingVertical: 6,
+    },
+    headerMarkAllText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 11,
+      color: colors.textPrimary,
+      fontWeight: "700",
     },
     // Hero Card
     heroCard: {
@@ -656,6 +826,9 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       justifyContent: "center",
       alignItems: "center",
     },
+    actionButtonDisabled: {
+      opacity: 0.7,
+    },
     notificationMessage: {
       fontFamily: FONTS.secondary,
       fontSize: 13,
@@ -667,5 +840,107 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       fontFamily: FONTS.secondary,
       fontSize: 11,
       color: colors.textMuted,
+    },
+    emptyState: {
+      marginTop: 40,
+      marginHorizontal: 20,
+      paddingVertical: 36,
+      paddingHorizontal: 22,
+      borderRadius: 20,
+      alignItems: "center",
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    emptyStateIconWrap: {
+      width: 62,
+      height: 62,
+      borderRadius: 31,
+      backgroundColor: colors.surfaceTertiary,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 12,
+    },
+    emptyStateTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+      marginBottom: 6,
+    },
+    emptyStateText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
+    confirmOverlay: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 24,
+    },
+    confirmCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      padding: 24,
+      width: "100%",
+      alignItems: "center",
+    },
+    confirmIconCircle: {
+      width: 50,
+      height: 50,
+      borderRadius: 25,
+      backgroundColor: "#DCFCE7",
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 14,
+    },
+    confirmTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
+      marginBottom: 8,
+      textAlign: "center",
+    },
+    confirmMessage: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+      lineHeight: 20,
+      marginBottom: 22,
+    },
+    confirmActions: {
+      width: "100%",
+      flexDirection: "row",
+      gap: 10,
+    },
+    confirmCancelBtn: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: 14,
+      backgroundColor: colors.surfaceTertiary,
+      alignItems: "center",
+    },
+    confirmCancelText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.textSecondary,
+    },
+    confirmPrimaryBtn: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: 14,
+      backgroundColor: "#10B981",
+      alignItems: "center",
+    },
+    confirmPrimaryText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 14,
+      fontWeight: "700",
+      color: "#fff",
     },
   });

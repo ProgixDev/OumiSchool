@@ -9,10 +9,14 @@ import {
   Modal,
   Platform,
   Image,
+  ActivityIndicator,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useRouter, useLocalSearchParams } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import {
   ChevronLeft,
   Calendar,
@@ -137,13 +141,14 @@ function getModeLabel(mode: string | undefined): string | null {
 }
 
 type ModalConfig = {
-  type: "confirm-delete" | "error" | "success";
+  type: "confirm-delete" | "confirm-unassign" | "error" | "success";
   title: string;
   message: string;
 };
 
 export default function ChildDetailsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const dispatch = useAppDispatch();
   const params = useLocalSearchParams();
@@ -230,6 +235,14 @@ export default function ChildDetailsScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isAssigningLessons, setIsAssigningLessons] = useState(false);
+  const [pendingUnassignLessonId, setPendingUnassignLessonId] = useState<
+    string | null
+  >(null);
+  const [unassignTarget, setUnassignTarget] = useState<{
+    lessonId: string;
+    lessonTitle: string;
+  } | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [modalConfig, setModalConfig] = useState<ModalConfig>({
     type: "confirm-delete",
@@ -251,16 +264,17 @@ export default function ChildDetailsScreen() {
   }, [child?.name, showModal]);
 
   const handleDeleteConfirm = useCallback(async () => {
-    setModalVisible(false);
     try {
       setIsDeleting(true);
       await deleteChildMutation.mutateAsync(childId);
+      setModalVisible(false);
       router.back();
     } catch (err) {
       const message =
         err instanceof Error
           ? err.message
           : "Impossible de supprimer ce profil.";
+      setModalVisible(false);
       showModal({
         type: "error",
         title: "Suppression impossible",
@@ -271,35 +285,97 @@ export default function ChildDetailsScreen() {
     }
   }, [childId, deleteChildMutation, router, showModal]);
 
+  const handleUnassignPress = useCallback(
+    (lessonId: string, lessonTitle: string) => {
+      setUnassignTarget({ lessonId, lessonTitle });
+      showModal({
+        type: "confirm-unassign",
+        title: "Retirer cette leçon ?",
+        message: `La leçon "${lessonTitle}" sera retirée du profil de ${child?.name}.`,
+      });
+    },
+    [child?.name, showModal],
+  );
+
+  const handleUnassignConfirm = useCallback(async () => {
+    if (!unassignTarget) return;
+    try {
+      setPendingUnassignLessonId(unassignTarget.lessonId);
+      await removeLessonMutation.mutateAsync({
+        childId,
+        lessonId: unassignTarget.lessonId,
+      });
+      setModalVisible(false);
+      setUnassignTarget(null);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Impossible de retirer cette leçon.";
+      setModalVisible(false);
+      setUnassignTarget(null);
+      showModal({
+        type: "error",
+        title: "Retrait impossible",
+        message,
+      });
+    } finally {
+      setPendingUnassignLessonId(null);
+    }
+  }, [childId, removeLessonMutation, showModal, unassignTarget]);
+
   const hasCredentials = !!child?.userId;
+  const isConfirmActionPending = isDeleting || pendingUnassignLessonId !== null;
+  const emailTrimmedForValidation = editedEmail.trim().toLowerCase();
+  const currentEmailNormalized = (child?.user?.email ?? "")
+    .trim()
+    .toLowerCase();
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  const emailIssue = !emailTrimmedForValidation
+    ? "L'adresse email est requise."
+    : !emailRegex.test(emailTrimmedForValidation)
+      ? "Adresse email invalide."
+      : null;
+
+  const passwordIssue =
+    !hasCredentials && !editedPassword
+      ? "Le mot de passe est requis."
+      : editedPassword && editedPassword.length < 8
+        ? "Le mot de passe doit contenir au moins 8 caractères."
+        : null;
+
+  const confirmPasswordIssue =
+    !hasCredentials && !confirmPassword
+      ? "Veuillez confirmer le mot de passe."
+      : editedPassword && !confirmPassword
+        ? "Veuillez confirmer le mot de passe."
+        : confirmPassword && !editedPassword
+          ? "Saisissez d'abord le nouveau mot de passe."
+          : (editedPassword || confirmPassword) &&
+              editedPassword !== confirmPassword
+            ? "Les mots de passe ne correspondent pas."
+            : null;
+
+  const noCredentialChanges =
+    hasCredentials &&
+    emailTrimmedForValidation === currentEmailNormalized &&
+    !editedPassword &&
+    !confirmPassword;
+
+  const isCredentialSubmitDisabled =
+    isCreatingCredentials ||
+    !!emailIssue ||
+    !!passwordIssue ||
+    !!confirmPasswordIssue ||
+    noCredentialChanges;
 
   const handleCreateCredentials = useCallback(async () => {
     const emailTrimmed = editedEmail.trim().toLowerCase();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailTrimmed) {
-      setCredentialError("L'adresse email est requise.");
-      return;
-    }
-    if (!emailRegex.test(emailTrimmed)) {
-      setCredentialError("Adresse email invalide.");
-      return;
-    }
-
-    // For creating: both password fields required
-    // For editing: password fields optional, but if provided must be valid
-    if (!hasCredentials && (!editedPassword || !confirmPassword)) {
-      setCredentialError("Le mot de passe est requis.");
-      return;
-    }
-    if (editedPassword && editedPassword.length < 8) {
-      setCredentialError(
-        "Le mot de passe doit contenir au moins 8 caractères.",
-      );
-      return;
-    }
-    if (editedPassword && editedPassword !== confirmPassword) {
-      setCredentialError("Les mots de passe ne correspondent pas.");
+    const firstInlineIssue =
+      emailIssue || passwordIssue || confirmPasswordIssue;
+    if (firstInlineIssue) {
+      setCredentialError(firstInlineIssue);
       return;
     }
 
@@ -355,6 +431,9 @@ export default function ChildDetailsScreen() {
     hasCredentials,
     updateChildMutation,
     showModal,
+    emailIssue,
+    passwordIssue,
+    confirmPasswordIssue,
   ]);
 
   const handleCredentialCancel = useCallback(() => {
@@ -369,10 +448,13 @@ export default function ChildDetailsScreen() {
   if (!child) {
     if (isChildLoading) {
       return (
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={styles.container} edges={["top"]}>
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: 24 + insets.bottom },
+            ]}
           >
             {/* Skeleton header */}
             <View style={styles.topNav}>
@@ -489,7 +571,7 @@ export default function ChildDetailsScreen() {
       );
     }
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={["top"]}>
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>Enfant non trouvé</Text>
           <TouchableOpacity
@@ -600,12 +682,14 @@ export default function ChildDetailsScreen() {
       }
     }
   };
-
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: 24 + insets.bottom },
+        ]}
       >
         {/* Top nav: back + more menu */}
         <View style={styles.topNav}>
@@ -763,7 +847,7 @@ export default function ChildDetailsScreen() {
                 color={hasCredentials ? "#10B981" : childColor}
               />
             </View>
-            <View style={{ flex: 1 }}>
+            <View>
               <Text style={styles.scheduleTitle}>
                 {hasCredentials ? "Compte actif" : "Connexion enfant"}
               </Text>
@@ -805,9 +889,21 @@ export default function ChildDetailsScreen() {
 
         {/* Leçons assignées */}
         <View style={styles.section}>
-          <View style={styles.sectionTitleContainer}>
-            <BookOpen size={18} color={childColor} />
-            <Text style={styles.sectionTitle}>Leçons assignées</Text>
+          <View style={styles.lessonSectionHeader}>
+            <View style={styles.sectionTitleContainer}>
+              <BookOpen size={18} color={childColor} />
+              <Text style={styles.sectionTitle}>Leçons assignées</Text>
+            </View>
+            <View
+              style={[
+                styles.lessonCountBadge,
+                { borderColor: childColor + "35" },
+              ]}
+            >
+              <Text style={[styles.lessonCountText, { color: childColor }]}>
+                {assignedLessons.length}
+              </Text>
+            </View>
           </View>
           {assignedLessons.length === 0 ? (
             <View style={styles.emptyActivity}>
@@ -817,38 +913,70 @@ export default function ChildDetailsScreen() {
             </View>
           ) : (
             assignedLessons.map((assignment) => (
-              <View key={assignment.id} style={styles.sessionCard}>
-                <View style={styles.sessionHeader}>
-                  <View style={styles.sessionInfo}>
-                    <Text style={styles.sessionTutor}>
+              <View key={assignment.id} style={styles.lessonCard}>
+                <View style={styles.lessonCardTopRow}>
+                  <View
+                    style={[
+                      styles.lessonCardIcon,
+                      { backgroundColor: childColor + "15" },
+                    ]}
+                  >
+                    <BookOpen size={16} color={childColor} />
+                  </View>
+                  <View style={styles.lessonCardMainContent}>
+                    <Text style={styles.lessonCardTitle}>
                       {assignment.lesson.title}
                     </Text>
+                    {assignment.lesson.series?.title ? (
+                      <Text style={styles.lessonSeriesText}>
+                        Série: {assignment.lesson.series.title}
+                      </Text>
+                    ) : null}
                     {assignment.lesson.description && (
-                      <Text style={styles.sessionSubject}>
+                      <Text style={styles.lessonCardDescription}>
                         {assignment.lesson.description}
                       </Text>
                     )}
-                    <Text style={styles.sessionDate}>
-                      {new Date(assignment.assignedAt).toLocaleDateString(
-                        "fr-FR",
-                        {
-                          day: "numeric",
-                          month: "long",
-                          year: "numeric",
-                        },
-                      )}
-                    </Text>
+                    <View style={styles.lessonMetaRow}>
+                      {assignment.lesson.duration ? (
+                        <View style={styles.lessonMetaBadge}>
+                          <Clock size={12} color={colors.textSecondary} />
+                          <Text style={styles.lessonMetaBadgeText}>
+                            {assignment.lesson.duration}
+                          </Text>
+                        </View>
+                      ) : null}
+                      <View style={styles.lessonMetaBadge}>
+                        <Calendar size={12} color={colors.textSecondary} />
+                        <Text style={styles.lessonMetaBadgeText}>
+                          Assignée le{" "}
+                          {new Date(assignment.assignedAt).toLocaleDateString(
+                            "fr-FR",
+                            {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            },
+                          )}
+                        </Text>
+                      </View>
+                    </View>
                   </View>
                   <TouchableOpacity
                     onPress={() =>
-                      removeLessonMutation.mutate({
-                        childId,
-                        lessonId: assignment.lessonId,
-                      })
+                      handleUnassignPress(
+                        assignment.lessonId,
+                        assignment.lesson.title,
+                      )
                     }
-                    style={styles.removeButton}
+                    style={styles.lessonRemoveButton}
+                    disabled={pendingUnassignLessonId === assignment.lessonId}
                   >
-                    <Trash2 size={16} color="#EF4444" />
+                    {pendingUnassignLessonId === assignment.lessonId ? (
+                      <ActivityIndicator size="small" color="#EF4444" />
+                    ) : (
+                      <Trash2 size={16} color="#EF4444" />
+                    )}
                   </TouchableOpacity>
                 </View>
               </View>
@@ -856,7 +984,12 @@ export default function ChildDetailsScreen() {
           )}
           <TouchableOpacity
             onPress={() => setAssignModalVisible(true)}
-            style={[styles.scheduleCard, { borderColor: childColor + "30" }]}
+            style={[
+              styles.lessonAssignButton,
+              { borderColor: childColor + "30" },
+              isAssigningLessons && styles.lessonAssignButtonDisabled,
+            ]}
+            disabled={isAssigningLessons}
           >
             <View style={styles.scheduleCardContent}>
               <View
@@ -867,9 +1000,18 @@ export default function ChildDetailsScreen() {
               >
                 <BookOpen size={20} color={childColor} />
               </View>
-              <Text style={styles.scheduleTitle}>Assigner une leçon</Text>
+              <View>
+                <Text style={styles.scheduleTitle}>Assigner une leçon</Text>
+                <Text style={styles.scheduleSubtitle}>
+                  Ajouter du contenu pédagogique
+                </Text>
+              </View>
             </View>
-            <ChevronRight size={18} color={colors.textMuted} />
+            {isAssigningLessons ? (
+              <ActivityIndicator size="small" color={childColor} />
+            ) : (
+              <ChevronRight size={18} color={colors.textMuted} />
+            )}
           </TouchableOpacity>
         </View>
 
@@ -1014,13 +1156,27 @@ export default function ChildDetailsScreen() {
           )}
         </View>
       </ScrollView>
-
       <AssignLessonModal
         visible={assignModalVisible}
         onClose={() => setAssignModalVisible(false)}
-        onAssign={(lessonIds) => {
-          assignLessonMutation.mutate({ childId, lessonIds });
-          setAssignModalVisible(false);
+        onAssign={async (lessonIds) => {
+          try {
+            setIsAssigningLessons(true);
+            await assignLessonMutation.mutateAsync({ childId, lessonIds });
+            setAssignModalVisible(false);
+          } catch (err) {
+            const message =
+              err instanceof Error
+                ? err.message
+                : "Impossible d'assigner la leçon.";
+            showModal({
+              type: "error",
+              title: "Assignation impossible",
+              message,
+            });
+          } finally {
+            setIsAssigningLessons(false);
+          }
         }}
         assignedLessonIds={assignedLessonIds}
       />
@@ -1029,6 +1185,7 @@ export default function ChildDetailsScreen() {
       <BottomSheet
         visible={editSheetVisible}
         onClose={() => {
+          if (isSaving) return;
           handleCancel();
           setEditSheetVisible(false);
         }}
@@ -1039,6 +1196,7 @@ export default function ChildDetailsScreen() {
             <TouchableOpacity
               style={styles.editSheetCancelBtn}
               onPress={() => {
+                if (isSaving) return;
                 handleCancel();
                 setEditSheetVisible(false);
               }}
@@ -1060,8 +1218,14 @@ export default function ChildDetailsScreen() {
                 !editedGrade
               }
             >
-              <Save size={16} color="white" />
-              <Text style={styles.editSheetSaveText}>Enregistrer</Text>
+              {isSaving ? (
+                <ActivityIndicator size="small" color="white" />
+              ) : (
+                <Save size={16} color="white" />
+              )}
+              <Text style={styles.editSheetSaveText}>
+                {isSaving ? "Enregistrement..." : "Enregistrer"}
+              </Text>
             </TouchableOpacity>
           </View>
         }
@@ -1148,9 +1312,13 @@ export default function ChildDetailsScreen() {
       {/* Credential BottomSheet */}
       <BottomSheet
         visible={credentialSheetVisible}
-        onClose={handleCredentialCancel}
+        onClose={() => {
+          if (isCreatingCredentials) return;
+          handleCredentialCancel();
+        }}
         title={hasCredentials ? "Modifier le compte" : "Créer un compte"}
         subtitle={`Identifiants de connexion pour ${child.name}`}
+        showCloseButton={false}
         footer={
           <View style={styles.editSheetFooter}>
             <TouchableOpacity
@@ -1164,19 +1332,33 @@ export default function ChildDetailsScreen() {
               style={[
                 styles.editSheetSaveBtn,
                 { backgroundColor: childColor },
-                isCreatingCredentials && { opacity: 0.6 },
+                isCredentialSubmitDisabled && styles.editSheetSaveBtnDisabled,
               ]}
               onPress={handleCreateCredentials}
-              disabled={
-                isCreatingCredentials ||
-                !editedEmail.trim() ||
-                (!hasCredentials && (!editedPassword || !confirmPassword)) ||
-                (!!editedPassword && editedPassword !== confirmPassword)
-              }
+              disabled={isCredentialSubmitDisabled}
             >
-              <KeyRound size={16} color="white" />
-              <Text style={styles.editSheetSaveText}>
-                {hasCredentials ? "Enregistrer" : "Créer"}
+              {isCreatingCredentials ? (
+                <ActivityIndicator size="small" color="white" />
+              ) : (
+                <KeyRound
+                  size={16}
+                  color={
+                    isCredentialSubmitDisabled ? colors.textMuted : "white"
+                  }
+                />
+              )}
+              <Text
+                style={[
+                  styles.editSheetSaveText,
+                  isCredentialSubmitDisabled &&
+                    styles.editSheetSaveTextDisabled,
+                ]}
+              >
+                {isCreatingCredentials
+                  ? "Enregistrement..."
+                  : hasCredentials
+                    ? "Enregistrer"
+                    : "Créer"}
               </Text>
             </TouchableOpacity>
           </View>
@@ -1190,7 +1372,11 @@ export default function ChildDetailsScreen() {
               <Text style={styles.inputLabelText}>Email</Text>
             </View>
             <TextInput
-              style={[styles.input, { borderColor: childColor + "50" }]}
+              style={[
+                styles.input,
+                { borderColor: childColor + "50" },
+                emailIssue && styles.inputError,
+              ]}
               value={editedEmail}
               onChangeText={(text) => {
                 setEditedEmail(text);
@@ -1202,6 +1388,9 @@ export default function ChildDetailsScreen() {
               autoCapitalize="none"
               autoCorrect={false}
             />
+            {emailIssue && (
+              <Text style={styles.inlineFieldError}>{emailIssue}</Text>
+            )}
           </View>
 
           {/* Mot de passe */}
@@ -1219,6 +1408,7 @@ export default function ChildDetailsScreen() {
                 style={[
                   credStyles.passwordInput,
                   { borderColor: childColor + "50" },
+                  passwordIssue && styles.inputError,
                 ]}
                 value={editedPassword}
                 onChangeText={(text) => {
@@ -1241,6 +1431,9 @@ export default function ChildDetailsScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            {passwordIssue && (
+              <Text style={styles.inlineFieldError}>{passwordIssue}</Text>
+            )}
           </View>
 
           {/* Confirmer mot de passe */}
@@ -1252,7 +1445,11 @@ export default function ChildDetailsScreen() {
               </Text>
             </View>
             <TextInput
-              style={[styles.input, { borderColor: childColor + "50" }]}
+              style={[
+                styles.input,
+                { borderColor: childColor + "50" },
+                confirmPasswordIssue && styles.inputError,
+              ]}
               value={confirmPassword}
               onChangeText={(text) => {
                 setConfirmPassword(text);
@@ -1263,6 +1460,11 @@ export default function ChildDetailsScreen() {
               secureTextEntry={!showPassword}
               autoCapitalize="none"
             />
+            {confirmPasswordIssue && (
+              <Text style={styles.inlineFieldError}>
+                {confirmPasswordIssue}
+              </Text>
+            )}
           </View>
 
           {credentialError && (
@@ -1279,7 +1481,12 @@ export default function ChildDetailsScreen() {
           {Platform.OS === "ios" ? (
             <Modal visible transparent animationType="slide">
               <View style={styles.modalOverlay}>
-                <View style={styles.modalContent}>
+                <View
+                  style={[
+                    styles.modalContent,
+                    { paddingBottom: 30 + insets.bottom },
+                  ]}
+                >
                   <View style={styles.modalHeader}>
                     <TouchableOpacity onPress={() => setShowDatePicker(false)}>
                       <Text style={[styles.modalButton, { color: childColor }]}>
@@ -1321,7 +1528,10 @@ export default function ChildDetailsScreen() {
         visible={modalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setModalVisible(false)}
+        onRequestClose={() => {
+          if (isConfirmActionPending) return;
+          setModalVisible(false);
+        }}
       >
         <View style={styles.actionModalOverlay}>
           <View style={styles.actionModalContent}>
@@ -1338,11 +1548,14 @@ export default function ChildDetailsScreen() {
               {modalConfig.type === "confirm-delete" && (
                 <AlertTriangle size={28} color="#D97706" />
               )}
+              {modalConfig.type === "confirm-unassign" && (
+                <Trash2 size={28} color="#EF4444" />
+              )}
               {modalConfig.type === "error" && (
-                <XCircle size={28} color={THEME.colors.error} />
+                <XCircle size={28} color="#EF4444" />
               )}
               {modalConfig.type === "success" && (
-                <CheckCircle size={28} color={THEME.colors.success} />
+                <CheckCircle size={28} color="#10B981" />
               )}
             </View>
 
@@ -1350,11 +1563,13 @@ export default function ChildDetailsScreen() {
             <Text style={styles.actionModalMessage}>{modalConfig.message}</Text>
 
             <View style={styles.actionModalButtons}>
-              {modalConfig.type === "confirm-delete" && (
+              {(modalConfig.type === "confirm-delete" ||
+                modalConfig.type === "confirm-unassign") && (
                 <>
                   <TouchableOpacity
                     style={styles.actionModalBtnSecondary}
                     onPress={() => setModalVisible(false)}
+                    disabled={isConfirmActionPending}
                   >
                     <Text style={styles.actionModalBtnSecondaryText}>
                       Annuler
@@ -1362,11 +1577,26 @@ export default function ChildDetailsScreen() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.actionModalBtnDanger}
-                    onPress={handleDeleteConfirm}
+                    onPress={
+                      modalConfig.type === "confirm-delete"
+                        ? handleDeleteConfirm
+                        : handleUnassignConfirm
+                    }
+                    disabled={isConfirmActionPending}
                   >
-                    <Trash2 size={15} color="white" />
+                    {isConfirmActionPending ? (
+                      <ActivityIndicator size="small" color="white" />
+                    ) : (
+                      <Trash2 size={15} color="white" />
+                    )}
                     <Text style={styles.actionModalBtnDangerText}>
-                      Supprimer
+                      {modalConfig.type === "confirm-delete"
+                        ? isDeleting
+                          ? "Suppression..."
+                          : "Supprimer"
+                        : pendingUnassignLessonId
+                          ? "Retrait..."
+                          : "Retirer"}
                     </Text>
                   </TouchableOpacity>
                 </>
@@ -1396,7 +1626,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     scrollContent: {
       padding: 20,
-      paddingBottom: 100,
+      paddingBottom: 0,
     },
     topNav: {
       flexDirection: "row",
@@ -1552,6 +1782,27 @@ const createStyles = (colors: ThemeColors) =>
     section: {
       marginBottom: 24,
     },
+    lessonSectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 12,
+    },
+    lessonCountBadge: {
+      minWidth: 28,
+      height: 28,
+      paddingHorizontal: 8,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+    },
+    lessonCountText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 13,
+      fontWeight: "700",
+    },
     sectionHeader: {
       flexDirection: "row",
       justifyContent: "space-between",
@@ -1614,6 +1865,78 @@ const createStyles = (colors: ThemeColors) =>
       borderWidth: 1,
       borderColor: colors.surfaceTertiary,
     },
+    lessonCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      gap: 10,
+    },
+    lessonCardTopRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 10,
+    },
+    lessonCardIcon: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 2,
+    },
+    lessonCardMainContent: {
+      flex: 1,
+    },
+    lessonCardTitle: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      marginBottom: 4,
+    },
+    lessonSeriesText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginBottom: 4,
+      fontFamily: FONTS.secondary,
+    },
+    lessonCardDescription: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 18,
+      marginBottom: 8,
+    },
+    lessonMetaRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    lessonMetaBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      backgroundColor: colors.surface,
+    },
+    lessonMetaBadgeText: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      fontFamily: FONTS.secondary,
+    },
+    lessonRemoveButton: {
+      padding: 8,
+      borderRadius: 10,
+      backgroundColor: "#FEE2E2",
+      borderWidth: 1,
+      borderColor: "#FECACA",
+    },
     sessionHeader: {
       flexDirection: "row",
       justifyContent: "space-between",
@@ -1671,15 +1994,24 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
       fontStyle: "italic",
     },
-    removeButton: {
-      padding: 8,
-      borderRadius: 8,
-      backgroundColor: "#FEE2E2",
-    },
     scheduleCardContent: {
       flexDirection: "row" as const,
       alignItems: "center" as const,
       gap: 12,
+    },
+    lessonAssignButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 20,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      marginBottom: 24,
+    },
+    lessonAssignButtonDisabled: {
+      opacity: 0.7,
     },
 
     // Edit form (in BottomSheet)
@@ -1708,6 +2040,15 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textPrimary,
       borderWidth: 1,
       borderColor: colors.surfaceTertiary,
+    },
+    inputError: {
+      borderColor: colors.error ?? "#EF4444",
+    },
+    inlineFieldError: {
+      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      color: colors.error ?? "#EF4444",
+      lineHeight: 16,
     },
     dateButton: {
       flexDirection: "row",
@@ -1782,10 +2123,18 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: 13,
       borderRadius: THEME.radius.full,
     },
+    editSheetSaveBtnDisabled: {
+      backgroundColor: colors.surfaceTertiary,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
     editSheetSaveText: {
       fontSize: 15,
       fontWeight: "700",
       color: "white",
+    },
+    editSheetSaveTextDisabled: {
+      color: colors.textMuted,
     },
 
     // Date picker modal
@@ -1827,7 +2176,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: 24,
     },
     actionModalContent: {
-      backgroundColor: THEME.colors.white,
+      backgroundColor: colors.surface,
       borderRadius: THEME.radius.xxl,
       padding: 28,
       width: "100%",
@@ -1845,7 +2194,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: "center",
       alignItems: "center",
       marginBottom: 16,
-      backgroundColor: THEME.colors.secondaryLight,
+      backgroundColor: colors.surfaceSecondary,
     },
     actionModalIconWarn: {
       backgroundColor: "#FEF3C7",
@@ -1859,13 +2208,13 @@ const createStyles = (colors: ThemeColors) =>
     actionModalTitle: {
       fontFamily: FONTS.fredoka,
       fontSize: 20,
-      color: THEME.colors.text,
+      color: colors.textPrimary,
       textAlign: "center",
       marginBottom: 8,
     },
     actionModalMessage: {
       fontSize: 14,
-      color: THEME.colors.subtext,
+      color: colors.textSecondary,
       textAlign: "center",
       lineHeight: 20,
       marginBottom: 24,
@@ -1877,15 +2226,15 @@ const createStyles = (colors: ThemeColors) =>
     actionModalBtnSecondary: {
       paddingVertical: 13,
       borderRadius: THEME.radius.full,
-      backgroundColor: THEME.colors.secondaryLight,
+      backgroundColor: colors.surfaceSecondary,
       alignItems: "center",
       borderWidth: 1,
-      borderColor: THEME.colors.border,
+      borderColor: colors.border,
     },
     actionModalBtnSecondaryText: {
       fontSize: 15,
       fontWeight: "600",
-      color: THEME.colors.subtext,
+      color: colors.textSecondary,
     },
     actionModalBtnDanger: {
       flexDirection: "row",

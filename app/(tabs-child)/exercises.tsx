@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Sparkles,
   Play,
@@ -141,7 +142,7 @@ export default function ChildExercisesScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       {/* HEADER - STYLE DASHBOARD */}
       <View style={styles.header}>
         <View>
@@ -368,7 +369,7 @@ export default function ChildExercisesScreen() {
           onClose={() => setActiveViewer(null)}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 

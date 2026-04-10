@@ -7,6 +7,7 @@ import {
   Animated as RNAnimated,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft, Star, Trophy } from "lucide-react-native";
 import Animated, { FadeInDown, ZoomIn, ZoomOut } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
@@ -105,7 +106,7 @@ export default function MathAdditionGame() {
   const progress = ((currentQuestion + 1) / totalQuestions) * 100;
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <LinearGradient colors={["#3B82F6", "#2563EB"]} style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.backButton}>
           <ArrowLeft size={28} color="white" />
@@ -196,7 +197,7 @@ export default function MathAdditionGame() {
           </Animated.View>
         )}
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 

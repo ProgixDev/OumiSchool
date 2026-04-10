@@ -20,6 +20,7 @@ import {
   X,
   CreditCard,
   Calendar,
+  Clock3,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
@@ -180,6 +181,10 @@ export default function TutorsTab() {
     tutors.length > 0
       ? tutors.reduce((sum, tutor) => sum + tutor.rating, 0) / tutors.length
       : 0;
+  const pendingTotalAmount = pendingPaymentSessions.reduce(
+    (sum, session) => sum + (session.price ?? 0),
+    0,
+  );
 
   return (
     <SafeAreaView style={styles.container}>
@@ -246,21 +251,46 @@ export default function TutorsTab() {
             {pendingPaymentSessions.length > 0 && (
               <View style={styles.pendingSection}>
                 <View style={styles.pendingSectionHeader}>
-                  <CreditCard size={16} color="#8B5CF6" />
-                  <Text style={styles.pendingSectionTitle}>
-                    Paiement en attente
-                  </Text>
+                  <View style={styles.pendingSectionHeaderMain}>
+                    <View style={styles.pendingSectionTitleRow}>
+                      <CreditCard size={16} color="#8B5CF6" />
+                      <Text style={styles.pendingSectionTitle}>
+                        Paiements en attente
+                      </Text>
+                    </View>
+                    <Text style={styles.pendingSectionSubtitle}>
+                      {pendingTotalAmount.toFixed(0)}€ a regler
+                    </Text>
+                  </View>
                   <View style={styles.pendingBadge}>
                     <Text style={styles.pendingBadgeText}>
                       {pendingPaymentSessions.length}
                     </Text>
                   </View>
                 </View>
+                <Text style={styles.pendingHint}>
+                  Les sessions acceptees doivent etre reglees avant le cours.
+                </Text>
                 {pendingPaymentSessions.map((session: Session) => {
                   const start = new Date(session.startTime);
+                  const end = new Date(session.endTime);
+                  const durationMinutes = Math.max(
+                    0,
+                    Math.round((end.getTime() - start.getTime()) / 60000),
+                  );
+                  const hours = Math.floor(durationMinutes / 60);
+                  const minutes = durationMinutes % 60;
+                  const durationLabel =
+                    hours > 0
+                      ? `${hours}h${minutes > 0 ? `${minutes.toString().padStart(2, "0")}` : ""}`
+                      : `${minutes} min`;
                   const tutorName = session.tutor?.user
                     ? `${session.tutor.user.firstName ?? ""} ${session.tutor.user.lastName ?? ""}`.trim()
                     : "Tuteur";
+                  const childLabel = session.child?.name ?? "Eleve";
+                  const subjectLabel = session.subject?.name ?? "Matiere";
+                  const sessionModeLabel =
+                    session.mode === "online" ? "En ligne" : "Presentiel";
                   const dateLabel = start.toLocaleDateString("fr-FR", {
                     weekday: "short",
                     day: "numeric",
@@ -274,33 +304,60 @@ export default function TutorsTab() {
                     <TouchableOpacity
                       key={session.id}
                       style={styles.pendingCard}
-                      activeOpacity={0.7}
+                      activeOpacity={0.8}
                       onPress={() => router.push(`/sessions/${session.id}`)}
                     >
-                      <View style={styles.pendingCardLeft}>
-                        <View style={styles.pendingAvatar}>
-                          <Text style={styles.pendingAvatarText}>
-                            {tutorName.charAt(0)}
-                          </Text>
-                        </View>
-                        <View style={styles.pendingInfo}>
-                          <Text
-                            style={styles.pendingTutorName}
-                            numberOfLines={1}
-                          >
-                            {tutorName}
-                          </Text>
-                          <View style={styles.pendingMeta}>
-                            <Calendar size={12} color={colors.textMuted} />
-                            <Text style={styles.pendingMetaText}>
-                              {dateLabel} à {timeLabel}
+                      <View style={styles.pendingCardHeader}>
+                        <View style={styles.pendingCardLeft}>
+                          <View style={styles.pendingAvatar}>
+                            <Text style={styles.pendingAvatarText}>
+                              {tutorName.charAt(0)}
+                            </Text>
+                          </View>
+                          <View style={styles.pendingInfo}>
+                            <Text
+                              style={styles.pendingTutorName}
+                              numberOfLines={1}
+                            >
+                              {tutorName}
+                            </Text>
+                            <Text style={styles.pendingSubjectText}>
+                              {subjectLabel} - {childLabel}
                             </Text>
                           </View>
                         </View>
+                        <View style={styles.pendingAmountBadge}>
+                          <Text style={styles.pendingAmountText}>
+                            {session.price.toFixed(0)}€
+                          </Text>
+                        </View>
                       </View>
-                      <View style={styles.pendingPayBtn}>
-                        <Text style={styles.pendingPayBtnText}>Payer</Text>
-                        <ChevronRight size={14} color="#fff" />
+
+                      <View style={styles.pendingMetaRow}>
+                        <View style={styles.pendingMetaItem}>
+                          <Calendar size={12} color={colors.textMuted} />
+                          <Text style={styles.pendingMetaText}>
+                            {dateLabel} a {timeLabel}
+                          </Text>
+                        </View>
+                        <View style={styles.pendingMetaItem}>
+                          <Clock3 size={12} color={colors.textMuted} />
+                          <Text style={styles.pendingMetaText}>
+                            {durationLabel}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.pendingBottomRow}>
+                        <View style={styles.pendingModeChip}>
+                          <Text style={styles.pendingModeChipText}>
+                            {sessionModeLabel}
+                          </Text>
+                        </View>
+                        <View style={styles.pendingPayBtn}>
+                          <Text style={styles.pendingPayBtnText}>Regler</Text>
+                          <ChevronRight size={14} color="#fff" />
+                        </View>
                       </View>
                     </TouchableOpacity>
                   );
@@ -497,6 +554,8 @@ export default function TutorsTab() {
                   </Text>
                   {filteredTutors.map((tutor) => {
                     const primarySubject = getPrimarySubject(tutor);
+                    const tutorInitial =
+                      tutor.name.trim().charAt(0).toUpperCase() || "T";
                     return (
                       <HapticPressable
                         key={tutor.id}
@@ -525,11 +584,14 @@ export default function TutorsTab() {
                                 { color: primarySubject.color },
                               ]}
                             >
-                              {tutor.name.charAt(0)}
+                              {tutorInitial}
                             </Text>
                           </View>
                           <View style={styles.tutorInfo}>
                             <Text style={styles.tutorName}>{tutor.name}</Text>
+                            <Text style={styles.tutorSubline}>
+                              Specialite principale: {primarySubject.name}
+                            </Text>
                             <View style={styles.tutorRating}>
                               <Star size={12} color="#F59E0B" fill="#F59E0B" />
                               <Text style={styles.ratingText}>
@@ -540,11 +602,10 @@ export default function TutorsTab() {
                               </Text>
                             </View>
                           </View>
-                          <ChevronRight size={18} color={colors.divider} />
                         </View>
 
                         <View style={styles.tutorSubjects}>
-                          {tutor.subjects.map((subject) => (
+                          {tutor.subjects.slice(0, 3).map((subject) => (
                             <View
                               key={subject.id}
                               style={[
@@ -562,10 +623,21 @@ export default function TutorsTab() {
                               </Text>
                             </View>
                           ))}
+                          {tutor.subjects.length > 3 && (
+                            <View style={styles.subjectBadgeMore}>
+                              <Text style={styles.subjectBadgeMoreText}>
+                                +{tutor.subjects.length - 3}
+                              </Text>
+                            </View>
+                          )}
                         </View>
 
                         <Text style={styles.tutorBio} numberOfLines={2}>
                           {tutor.bio}
+                        </Text>
+
+                        <Text style={styles.tutorExperienceInline}>
+                          Experience: {tutor.experience}
                         </Text>
 
                         <View style={styles.tutorFooter}>
@@ -583,11 +655,28 @@ export default function TutorsTab() {
                                   Présentiel
                                 </Text>
                                 <Text style={styles.priceValue}>
-                                  {tutor.inPersonRate}€/h
+                                  {tutor.inPersonRate ?? tutor.hourlyRate}€/h
                                 </Text>
                               </View>
                             </>
                           )}
+                          {!tutor.inPersonAvailable && (
+                            <>
+                              <View style={styles.priceDivider} />
+                              <View style={styles.priceContainer}>
+                                <Text style={styles.priceLabel}>Format</Text>
+                                <Text style={styles.priceValueMuted}>
+                                  En ligne uniquement
+                                </Text>
+                              </View>
+                            </>
+                          )}
+                        </View>
+                        <View style={styles.tutorCtaRow}>
+                          <Text style={styles.tutorCtaText}>
+                            Voir le profil
+                          </Text>
+                          <ChevronRight size={16} color={colors.primary} />
                         </View>
                       </HapticPressable>
                     );
@@ -687,6 +776,8 @@ export default function TutorsTab() {
                           ? "Recommandé selon son profil et ses besoins"
                           : "Recommandé parmi les meilleurs tuteurs";
                       const avatarSubject = getPrimarySubject(tutor);
+                      const tutorInitial =
+                        tutor.name.trim().charAt(0).toUpperCase() || "T";
 
                       return (
                         <View key={index} style={styles.recommendationCard}>
@@ -744,12 +835,15 @@ export default function TutorsTab() {
                                     { color: avatarSubject.color },
                                   ]}
                                 >
-                                  {tutor.name.charAt(0)}
+                                  {tutorInitial}
                                 </Text>
                               </View>
                               <View style={styles.tutorInfo}>
                                 <Text style={styles.tutorName}>
                                   {tutor.name}
+                                </Text>
+                                <Text style={styles.tutorSubline}>
+                                  Specialite: {avatarSubject.name}
                                 </Text>
                                 <View style={styles.tutorRating}>
                                   <Star
@@ -760,6 +854,9 @@ export default function TutorsTab() {
                                   <Text style={styles.ratingText}>
                                     {tutor.rating}
                                   </Text>
+                                  <Text style={styles.reviewsText}>
+                                    ({tutor.reviewsCount})
+                                  </Text>
                                 </View>
                               </View>
                             </View>
@@ -769,12 +866,30 @@ export default function TutorsTab() {
                             </Text>
 
                             <View style={styles.tutorFooter}>
-                              <Text style={styles.priceValue}>
-                                {tutor.hourlyRate}€/h
+                              <View style={styles.priceContainer}>
+                                <Text style={styles.priceLabel}>En ligne</Text>
+                                <Text style={styles.priceValue}>
+                                  {tutor.hourlyRate}€/h
+                                </Text>
+                              </View>
+                              <View style={styles.priceDivider} />
+                              <View style={styles.priceContainer}>
+                                <Text style={styles.priceLabel}>
+                                  Experience
+                                </Text>
+                                <Text
+                                  style={styles.priceValueMuted}
+                                  numberOfLines={1}
+                                >
+                                  {tutor.experience}
+                                </Text>
+                              </View>
+                            </View>
+                            <View style={styles.tutorCtaRow}>
+                              <Text style={styles.tutorCtaText}>
+                                Ouvrir la fiche
                               </Text>
-                              <Text style={styles.experienceText}>
-                                {tutor.experience}
-                              </Text>
+                              <ChevronRight size={16} color={colors.primary} />
                             </View>
                           </HapticPressable>
                         </View>
@@ -1016,12 +1131,13 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: THEME.spacing.md,
     },
     tutorCard: {
-      backgroundColor: colors.surfaceSecondary,
+      backgroundColor: colors.surface,
       borderRadius: THEME.radius.xl,
       padding: THEME.spacing.lg,
       marginBottom: THEME.spacing.md,
       borderWidth: 1,
       borderColor: colors.border,
+      boxShadow: THEME.shadows.card,
     },
     tutorHeader: {
       flexDirection: "row",
@@ -1046,14 +1162,20 @@ const createStyles = (colors: ThemeColors) =>
     },
     tutorName: {
       fontFamily: FONTS.fredoka,
-      fontSize: 16,
+      fontSize: 18,
       color: colors.textPrimary,
-      marginBottom: 4,
+      marginBottom: 2,
+    },
+    tutorSubline: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginBottom: 3,
     },
     tutorRating: {
       flexDirection: "row",
       alignItems: "center",
       gap: 4,
+      marginTop: 2,
     },
     ratingText: {
       fontSize: 13,
@@ -1074,16 +1196,36 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: 10,
       paddingVertical: 4,
       borderRadius: THEME.radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
     subjectBadgeText: {
       fontSize: 11,
       fontWeight: "600",
     },
+    subjectBadgeMore: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: THEME.radius.sm,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    subjectBadgeMoreText: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
     tutorBio: {
       fontSize: 13,
       color: colors.textSecondary,
-      marginBottom: THEME.spacing.md,
+      marginBottom: 8,
       lineHeight: 18,
+    },
+    tutorExperienceInline: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginBottom: THEME.spacing.md,
     },
     tutorFooter: {
       flexDirection: "row",
@@ -1109,15 +1251,27 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: "700",
       color: colors.success,
     },
+    priceValueMuted: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
     priceDivider: {
       width: 1,
       height: 30,
       backgroundColor: colors.border,
     },
-    experienceText: {
+    tutorCtaRow: {
+      marginTop: 10,
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      alignItems: "center",
+      gap: 4,
+    },
+    tutorCtaText: {
+      color: colors.primary,
       fontSize: 13,
-      color: colors.textSecondary,
-      fontWeight: "500",
+      fontWeight: "700",
     },
 
     // Child Filter
@@ -1267,26 +1421,44 @@ const createStyles = (colors: ThemeColors) =>
     // Pending Payment Sessions
     pendingSection: {
       marginHorizontal: 24,
-      marginBottom: 16,
+      marginBottom: 20,
     },
     pendingSectionHeader: {
       flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+      marginBottom: 6,
+    },
+    pendingSectionHeaderMain: {
+      flex: 1,
+      marginRight: 8,
+    },
+    pendingSectionTitleRow: {
+      flexDirection: "row",
       alignItems: "center",
       gap: 8,
-      marginBottom: 12,
     },
     pendingSectionTitle: {
       fontFamily: FONTS.secondary,
       fontSize: 15,
       fontWeight: "600",
       color: colors.textPrimary,
-      flex: 1,
+    },
+    pendingSectionSubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 3,
+    },
+    pendingHint: {
+      fontSize: 12,
+      color: colors.textMuted,
+      marginBottom: 10,
     },
     pendingBadge: {
       backgroundColor: "#8B5CF6",
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
     },
     pendingBadgeText: {
       fontFamily: FONTS.secondary,
@@ -1295,15 +1467,19 @@ const createStyles = (colors: ThemeColors) =>
       color: "#fff",
     },
     pendingCard: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      backgroundColor: colors.surfaceSecondary,
+      backgroundColor: colors.surface,
       borderRadius: 16,
-      padding: 12,
-      marginBottom: 8,
+      padding: 14,
+      marginBottom: 10,
       borderWidth: 1,
-      borderColor: "#8B5CF630",
+      borderColor: "#8B5CF638",
+      boxShadow: THEME.shadows.card,
+    },
+    pendingCardHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 10,
     },
     pendingCardLeft: {
       flexDirection: "row",
@@ -1334,24 +1510,70 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textPrimary,
       marginBottom: 2,
     },
-    pendingMeta: {
+    pendingSubjectText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    pendingAmountBadge: {
+      marginLeft: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: colors.success + "18",
+      borderWidth: 1,
+      borderColor: colors.success + "30",
+    },
+    pendingAmountText: {
+      color: colors.success,
+      fontSize: 13,
+      fontWeight: "700",
+    },
+    pendingMetaRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 10,
+      gap: 12,
+    },
+    pendingMetaItem: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 4,
+      gap: 5,
+      flex: 1,
     },
     pendingMetaText: {
       fontFamily: FONTS.secondary,
       fontSize: 12,
       color: colors.textMuted,
     },
+    pendingBottomRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    pendingModeChip: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: colors.primary + "14",
+      borderWidth: 1,
+      borderColor: colors.primary + "30",
+    },
+    pendingModeChipText: {
+      fontSize: 11,
+      color: colors.primary,
+      fontWeight: "700",
+      textTransform: "uppercase",
+    },
     pendingPayBtn: {
       flexDirection: "row",
       alignItems: "center",
       gap: 4,
       backgroundColor: "#8B5CF6",
-      paddingHorizontal: 14,
+      paddingHorizontal: 16,
       paddingVertical: 8,
-      borderRadius: 10,
+      borderRadius: 999,
     },
     pendingPayBtnText: {
       fontFamily: FONTS.secondary,

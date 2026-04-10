@@ -7,7 +7,10 @@ import {
   TouchableOpacity,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import {
   ChevronLeft,
   ChevronRight,
@@ -17,9 +20,9 @@ import {
   Sparkles,
   Lock,
   CalendarDays,
+  Calendar,
   TrendingUp,
   Target,
-  Plus,
   User,
 } from "lucide-react-native";
 
@@ -102,6 +105,7 @@ function getFirstDayOfMonth(year: number, month: number): number {
 
 export default function WeeklyPlanScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const children = useAppSelector((state) => state.children.children);
@@ -212,6 +216,17 @@ export default function WeeklyPlanScreen() {
     } else setCalendarMonth((m) => m + 1);
   };
 
+  const shiftWeek = (days: number) => {
+    const date = new Date(selectedDate);
+    date.setDate(date.getDate() + days);
+    setSelectedDate(formatDateStr(date));
+    setCalendarMonth(date.getMonth());
+    setCalendarYear(date.getFullYear());
+  };
+
+  const prevWeek = () => shiftWeek(-7);
+  const nextWeek = () => shiftWeek(7);
+
   // Tâches du jour sélectionné
   const dayPlan = planData.filter((p) => p.date === selectedDate);
 
@@ -273,7 +288,7 @@ export default function WeeklyPlanScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       {/* ── HEADER ── */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
@@ -283,46 +298,27 @@ export default function WeeklyPlanScreen() {
           <CalendarDays size={16} color={colors.accent} />
           <Text style={styles.headerTitle}>Planning</Text>
         </View>
-        {/* Toggle vue */}
-        <View style={styles.viewToggle}>
-          <TouchableOpacity
-            style={[
-              styles.viewToggleBtn,
-              viewMode === "month" && styles.viewToggleBtnActive,
-            ]}
-            onPress={() => setViewMode("month")}
-          >
-            <Text
-              style={[
-                styles.viewToggleTxt,
-                viewMode === "month" && styles.viewToggleTxtActive,
-              ]}
-            >
-              Mois
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.viewToggleBtn,
-              viewMode === "week" && styles.viewToggleBtnActive,
-            ]}
-            onPress={() => setViewMode("week")}
-          >
-            <Text
-              style={[
-                styles.viewToggleTxt,
-                viewMode === "week" && styles.viewToggleTxtActive,
-              ]}
-            >
-              Sem.
-            </Text>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity
+          style={[
+            styles.viewModeButton,
+            { backgroundColor: colors.accentLight },
+          ]}
+          onPress={() => setViewMode(viewMode === "week" ? "month" : "week")}
+        >
+          {viewMode === "week" ? (
+            <CalendarDays size={18} color={colors.accent} />
+          ) : (
+            <Calendar size={18} color={colors.accent} />
+          )}
+        </TouchableOpacity>
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingBottom: insets.bottom + 16 },
+        ]}
       >
         {/* ── SÉLECTEUR ENFANT ── */}
         {children.length > 0 && (
@@ -402,44 +398,67 @@ export default function WeeklyPlanScreen() {
         <View style={styles.calendarCard}>
           {/* Navigation mois */}
           <View style={styles.calNav}>
-            <TouchableOpacity style={styles.calNavBtn} onPress={prevMonth}>
+            <TouchableOpacity
+              style={styles.calNavBtn}
+              onPress={viewMode === "week" ? prevWeek : prevMonth}
+            >
               <ChevronLeft size={18} color="#475569" />
             </TouchableOpacity>
             <View style={styles.calNavCenter}>
-              <Text style={styles.calMonth}>{MONTHS[calendarMonth]}</Text>
-              <Text style={styles.calYear}>{calendarYear}</Text>
+              {viewMode === "week" ? (
+                <>
+                  <Text style={styles.calMonth}>
+                    Semaine {new Date(weekDates[0]).getDate()} -{" "}
+                    {new Date(weekDates[6]).getDate()}
+                  </Text>
+                  <Text style={styles.calYear}>
+                    {MONTHS[new Date(weekDates[6]).getMonth()]}{" "}
+                    {new Date(weekDates[6]).getFullYear()}
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.calMonth}>{MONTHS[calendarMonth]}</Text>
+                  <Text style={styles.calYear}>{calendarYear}</Text>
+                </>
+              )}
             </View>
-            <TouchableOpacity style={styles.calNavBtn} onPress={nextMonth}>
+            <TouchableOpacity
+              style={styles.calNavBtn}
+              onPress={viewMode === "week" ? nextWeek : nextMonth}
+            >
               <ChevronRight size={18} color="#475569" />
             </TouchableOpacity>
           </View>
 
           {/* Mois courts pour navigation rapide */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.monthStrip}
-          >
-            {MONTHS_SHORT.map((m, idx) => (
-              <TouchableOpacity
-                key={m}
-                style={[
-                  styles.monthChip,
-                  calendarMonth === idx && styles.monthChipActive,
-                ]}
-                onPress={() => setCalendarMonth(idx)}
-              >
-                <Text
+          {viewMode === "month" && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.monthStrip}
+            >
+              {MONTHS_SHORT.map((m, idx) => (
+                <TouchableOpacity
+                  key={m}
                   style={[
-                    styles.monthChipTxt,
-                    calendarMonth === idx && styles.monthChipTxtActive,
+                    styles.monthChip,
+                    calendarMonth === idx && styles.monthChipActive,
                   ]}
+                  onPress={() => setCalendarMonth(idx)}
                 >
-                  {m}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+                  <Text
+                    style={[
+                      styles.monthChipTxt,
+                      calendarMonth === idx && styles.monthChipTxtActive,
+                    ]}
+                  >
+                    {m}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
 
           {viewMode === "month" ? (
             <>
@@ -814,21 +833,7 @@ export default function WeeklyPlanScreen() {
             </View>
           </View>
         </View>
-
-        <View style={{ height: 100 }} />
       </ScrollView>
-
-      {/* FAB — Nouvelle session autonome */}
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={() => {
-          setEditEvent(undefined);
-          setShowCreateSheet(true);
-        }}
-        activeOpacity={0.85}
-      >
-        <Plus size={22} color="#fff" />
-      </TouchableOpacity>
 
       <CreateSelfDirectedSessionSheet
         visible={showCreateSheet}
@@ -846,7 +851,7 @@ export default function WeeklyPlanScreen() {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    scroll: { paddingBottom: 40 },
+    scroll: { paddingTop: 12 },
 
     // Header
     header: {
@@ -877,21 +882,13 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: FONTS.fredoka,
     },
 
-    // View toggle
-    viewToggle: {
-      flexDirection: "row",
-      backgroundColor: colors.surfaceTertiary,
-      borderRadius: 10,
-      padding: 2,
+    viewModeButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      justifyContent: "center",
+      alignItems: "center",
     },
-    viewToggleBtn: {
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      borderRadius: 8,
-    },
-    viewToggleBtnActive: { backgroundColor: colors.accent },
-    viewToggleTxt: { fontSize: 12, fontWeight: "600", color: colors.textMuted },
-    viewToggleTxtActive: { color: "#FFFFFF" },
 
     // Child selector
     childSelector: { paddingHorizontal: 20, paddingVertical: 14, gap: 10 },
@@ -1075,7 +1072,7 @@ const createStyles = (colors: ThemeColors) =>
     },
 
     // Sessions
-    sessionsSection: { paddingHorizontal: 20, marginBottom: 28 },
+    sessionsSection: { paddingHorizontal: 20, marginBottom: 18 },
     sectionLabel: {
       fontSize: 11,
       fontWeight: "800",
@@ -1178,23 +1175,6 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: "center",
     },
     checkBtnDone: { backgroundColor: "#10B981", borderColor: "#10B981" },
-    fab: {
-      position: "absolute",
-      bottom: 24,
-      right: 24,
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      backgroundColor: colors.accent,
-      justifyContent: "center",
-      alignItems: "center",
-      shadowColor: colors.accent,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.4,
-      shadowRadius: 8,
-      elevation: 6,
-    },
-
     // Summary mensuel
     summarySection: { paddingHorizontal: 20, marginBottom: 10 },
     monthProgressCard: {

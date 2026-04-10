@@ -123,13 +123,15 @@ function buildDisplayPlans(serverPlans: SubscriptionPlan[]): PricingPlan[] {
     }
 
     if (plan.includesFreeResources) {
-      planFeatures.push("Ressources gratuites");
+      planFeatures.push("Ajout de ressources gratuites à la bibliothèque");
     }
     if (plan.includesPaidResources) {
-      planFeatures.push("Ressources payantes incluses");
+      planFeatures.push("Achat de ressources payantes autorisé");
     }
     if (plan.maxResourceDownloads > 0) {
-      planFeatures.push(`${plan.maxResourceDownloads} téléchargements/mois`);
+      planFeatures.push(
+        `${plan.maxResourceDownloads} ajouts de ressources gratuites/mois`,
+      );
     }
     if (plan.hasPrioritySupport) {
       planFeatures.push("Support prioritaire");

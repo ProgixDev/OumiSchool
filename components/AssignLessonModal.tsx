@@ -10,6 +10,7 @@ import {
   TextInput,
   ActivityIndicator,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeInDown, FadeIn } from "react-native-reanimated";
 import {
   X,
@@ -18,7 +19,7 @@ import {
   Circle,
   BookOpen,
   Clock,
-  Filter,
+  GraduationCap,
 } from "lucide-react-native";
 
 import { useTheme } from "@/hooks/use-theme";
@@ -41,6 +42,7 @@ export default function AssignLessonModal({
   assignedLessonIds,
 }: AssignLessonModalProps) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { data: apiLessons = [], isLoading } = useAllLessons();
   const subjectMap = useSubjectMap();
@@ -79,6 +81,11 @@ export default function AssignLessonModal({
     });
   }, [lessons, searchQuery, selectedSubject]);
 
+  const assignedCount = useMemo(
+    () => lessons.filter((lesson) => lesson.isAssigned).length,
+    [lessons],
+  );
+
   const toggleLesson = (lessonId: string, isAssigned: boolean) => {
     if (isAssigned) return;
 
@@ -104,6 +111,7 @@ export default function AssignLessonModal({
       transparent
       animationType="slide"
       onRequestClose={onClose}
+      statusBarTranslucent
     >
       <View style={styles.modalContainer}>
         <Pressable style={styles.backdrop} onPress={onClose} />
@@ -114,7 +122,14 @@ export default function AssignLessonModal({
         >
           {/* Header */}
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Assigner des leçons</Text>
+            <View style={styles.headerTextWrap}>
+              <Text style={styles.modalTitle}>Assigner des leçons</Text>
+              <Text style={styles.modalSubtitle}>
+                {selectedLessons.length > 0
+                  ? `${selectedLessons.length} sélectionnée${selectedLessons.length > 1 ? "s" : ""}`
+                  : `${assignedCount} déjà assignée${assignedCount > 1 ? "s" : ""}`}
+              </Text>
+            </View>
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
               <X size={20} color={colors.textSecondary} />
             </TouchableOpacity>
@@ -122,7 +137,13 @@ export default function AssignLessonModal({
 
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              {
+                paddingBottom:
+                  (selectedLessons.length > 0 ? 84 : 20) + insets.bottom,
+              },
+            ]}
           >
             {/* Barre de recherche */}
             <View style={styles.searchContainer}>
@@ -134,7 +155,7 @@ export default function AssignLessonModal({
                 onChangeText={setSearchQuery}
                 placeholderTextColor={colors.textMuted}
               />
-              <Filter size={16} color={colors.textMuted} />
+              <Text style={styles.searchMeta}>{filteredLessons.length}</Text>
             </View>
 
             {/* Filtres */}
@@ -186,6 +207,9 @@ export default function AssignLessonModal({
                   {filteredLessons.map((lesson) => {
                     const isSelected = selectedLessons.includes(lesson.id);
                     const isDisabled = lesson.isAssigned;
+                    const subjectName =
+                      subjectMap.get(lesson.subjectId)?.name ??
+                      lesson.subjectId;
 
                     return (
                       <TouchableOpacity
@@ -198,28 +222,45 @@ export default function AssignLessonModal({
                         onPress={() => toggleLesson(lesson.id, isDisabled)}
                         disabled={isDisabled}
                       >
-                        <View style={styles.lessonCheckbox}>
-                          {isSelected ? (
-                            <CheckCircle2 size={20} color={colors.accent} />
-                          ) : (
-                            <Circle
-                              size={20}
-                              color={
-                                isDisabled ? colors.border : colors.divider
-                              }
-                            />
-                          )}
-                        </View>
-
                         <View style={styles.lessonContent}>
-                          <Text
-                            style={[
-                              styles.lessonTitle,
-                              isDisabled && styles.lessonTitleDisabled,
-                            ]}
-                          >
-                            {lesson.title}
-                          </Text>
+                          <View style={styles.lessonTopRow}>
+                            <View style={styles.lessonTitleWrap}>
+                              <Text
+                                style={[
+                                  styles.lessonTitle,
+                                  isDisabled && styles.lessonTitleDisabled,
+                                ]}
+                              >
+                                {lesson.title}
+                              </Text>
+                              <View style={styles.subjectBadge}>
+                                <GraduationCap
+                                  size={11}
+                                  color={
+                                    isDisabled
+                                      ? colors.textMuted
+                                      : colors.textSecondary
+                                  }
+                                />
+                                <Text style={styles.subjectBadgeText}>
+                                  {subjectName}
+                                </Text>
+                              </View>
+                            </View>
+                            <View style={styles.lessonCheckbox}>
+                              {isSelected ? (
+                                <CheckCircle2 size={20} color={colors.accent} />
+                              ) : (
+                                <Circle
+                                  size={20}
+                                  color={
+                                    isDisabled ? colors.border : colors.divider
+                                  }
+                                />
+                              )}
+                            </View>
+                          </View>
+
                           {lesson.description ? (
                             <Text
                               style={[
@@ -241,16 +282,35 @@ export default function AssignLessonModal({
                           ) : null}
                         </View>
 
-                        {isDisabled && (
-                          <View style={styles.assignedBadge}>
-                            <Text style={styles.assignedBadgeText}>
-                              Assignée
-                            </Text>
-                          </View>
-                        )}
+                        <Text
+                          style={[
+                            styles.lessonStateText,
+                            isDisabled
+                              ? styles.lessonStateTextAssigned
+                              : isSelected
+                                ? styles.lessonStateTextSelected
+                                : styles.lessonStateTextIdle,
+                          ]}
+                        >
+                          {isDisabled
+                            ? "Déjà assignée"
+                            : isSelected
+                              ? "Prête à assigner"
+                              : "Touchez pour sélectionner"}
+                        </Text>
                       </TouchableOpacity>
                     );
                   })}
+                  {filteredLessons.length === 0 && (
+                    <View style={styles.emptyResults}>
+                      <Text style={styles.emptyResultsTitle}>
+                        Aucun résultat
+                      </Text>
+                      <Text style={styles.emptyResultsText}>
+                        Essayez un autre mot-clé ou changez la matière.
+                      </Text>
+                    </View>
+                  )}
                 </>
               )}
             </View>
@@ -260,7 +320,10 @@ export default function AssignLessonModal({
           {selectedLessons.length > 0 && (
             <Animated.View
               entering={FadeInDown.duration(300)}
-              style={styles.actionBar}
+              style={[
+                styles.actionBar,
+                { paddingBottom: Math.max(8, insets.bottom) },
+              ]}
             >
               <TouchableOpacity
                 style={styles.assignButton}
@@ -309,6 +372,16 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 20,
       color: colors.textPrimary,
     },
+    headerTextWrap: {
+      flex: 1,
+      gap: 2,
+      paddingRight: 10,
+    },
+    modalSubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontFamily: FONTS.secondary,
+    },
     closeButton: {
       width: 36,
       height: 36,
@@ -321,7 +394,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     scrollContent: {
       padding: 20,
-      paddingBottom: 100,
     },
 
     // Search
@@ -341,6 +413,19 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       fontSize: 14,
       color: colors.textPrimary,
+    },
+    searchMeta: {
+      minWidth: 24,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 10,
+      textAlign: "center",
+      fontSize: 12,
+      color: colors.textSecondary,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      overflow: "hidden",
     },
 
     // Filters
@@ -380,33 +465,44 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: 12,
     },
     lessonCard: {
-      flexDirection: "row",
-      backgroundColor: colors.surface,
+      backgroundColor: colors.surfaceSecondary,
       borderRadius: 16,
       padding: 14,
       marginBottom: 10,
       borderWidth: 1,
       borderColor: colors.surfaceTertiary,
+      gap: 8,
     },
     lessonCardDisabled: {
-      backgroundColor: colors.surfaceSecondary,
+      backgroundColor: colors.surface,
       opacity: 0.7,
     },
     lessonCardSelected: {
       borderColor: colors.accent,
+      backgroundColor: colors.accent + "08",
     },
     lessonCheckbox: {
-      marginRight: 12,
       justifyContent: "center",
+      alignItems: "center",
     },
     lessonContent: {
       flex: 1,
+    },
+    lessonTopRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 10,
+      marginBottom: 8,
+    },
+    lessonTitleWrap: {
+      flex: 1,
+      gap: 6,
     },
     lessonTitle: {
       fontSize: 15,
       fontWeight: "600",
       color: colors.textPrimary,
-      marginBottom: 4,
     },
     lessonTitleDisabled: {
       color: colors.textMuted,
@@ -424,24 +520,61 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
+      marginBottom: 4,
     },
     durationText: {
       fontSize: 11,
       color: colors.textSecondary,
     },
-    assignedBadge: {
-      position: "absolute",
-      top: 8,
-      right: 8,
-      backgroundColor: colors.surfaceTertiary,
+    subjectBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      gap: 5,
+      backgroundColor: colors.surface,
       paddingHorizontal: 6,
-      paddingVertical: 2,
-      borderRadius: 4,
+      paddingVertical: 3,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
     },
-    assignedBadgeText: {
-      fontSize: 9,
+    subjectBadgeText: {
+      fontSize: 11,
       color: colors.textSecondary,
-      fontWeight: "600",
+      fontFamily: FONTS.secondary,
+    },
+    lessonStateText: {
+      color: colors.textSecondary,
+      fontFamily: FONTS.secondary,
+      fontSize: 11,
+    },
+    lessonStateTextIdle: {
+      color: colors.textMuted,
+    },
+    lessonStateTextSelected: {
+      color: colors.accent,
+    },
+    lessonStateTextAssigned: {
+      color: colors.textSecondary,
+    },
+    emptyResults: {
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+      backgroundColor: colors.surfaceSecondary,
+      padding: 16,
+      alignItems: "center",
+      gap: 4,
+    },
+    emptyResultsTitle: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    emptyResultsText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      textAlign: "center",
     },
 
     // Action Bar

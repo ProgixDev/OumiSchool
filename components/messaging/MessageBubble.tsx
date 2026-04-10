@@ -1,7 +1,11 @@
 import React, { useMemo } from "react";
 import { View, Text, StyleSheet, Image } from "react-native";
 import { Check, CheckCheck } from "lucide-react-native";
-import Animated, { FadeInRight, FadeInLeft } from "react-native-reanimated";
+import Animated, {
+  FadeInRight,
+  FadeInLeft,
+  useReducedMotion,
+} from "react-native-reanimated";
 
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
@@ -30,8 +34,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   isRead,
   attachment,
 }) => {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const reduceMotion = useReducedMotion();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const formatTime = (date: Date) => {
     const hours = date.getHours().toString().padStart(2, "0");
@@ -41,7 +46,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
   return (
     <Animated.View
-      entering={isOwn ? FadeInRight.duration(300) : FadeInLeft.duration(300)}
+      entering={
+        reduceMotion
+          ? undefined
+          : isOwn
+            ? FadeInRight.duration(180)
+            : FadeInLeft.duration(180)
+      }
       style={[
         styles.container,
         isOwn ? styles.containerOwn : styles.containerOther,
@@ -78,7 +89,12 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           )}
 
           <View style={styles.footer}>
-            <Text style={[styles.timestamp, isOwn && styles.timestampOwn]}>
+            <Text
+              style={[
+                styles.timestamp,
+                isOwn ? styles.timestampOwn : styles.timestampOther,
+              ]}
+            >
               {formatTime(timestamp)}
             </Text>
             {isOwn && (
@@ -97,7 +113,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
   StyleSheet.create({
     container: {
       flexDirection: "row",
@@ -141,14 +157,17 @@ const createStyles = (colors: ThemeColors) =>
       borderBottomRightRadius: 4,
     },
     bubbleOther: {
-      backgroundColor: colors.surfaceSecondary,
+      backgroundColor: isDark
+        ? colors.surfaceTertiary
+        : colors.surfaceSecondary,
       borderBottomLeftRadius: 4,
       borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
+      borderColor: isDark ? colors.border : colors.surfaceTertiary,
     },
     text: {
       fontSize: 14,
       lineHeight: 20,
+      color: colors.textPrimary,
     },
     textOwn: {
       color: "white",
@@ -163,6 +182,9 @@ const createStyles = (colors: ThemeColors) =>
     timestamp: {
       fontSize: 10,
       color: colors.textMuted,
+    },
+    timestampOther: {
+      color: colors.textSecondary,
     },
     timestampOwn: {
       color: "rgba(255,255,255,0.7)",

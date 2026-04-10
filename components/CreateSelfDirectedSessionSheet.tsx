@@ -5,8 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   TextInput,
-  ScrollView,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { PlatformDatePicker } from "@/components/ui/PlatformDatePicker";
@@ -15,14 +13,18 @@ import {
   Calendar,
   Clock,
   ChevronDown,
+  User,
   Trash2,
 } from "lucide-react-native";
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import ResourcePickerSheet from "@/components/ResourcePickerSheet";
+import InlineDropdown from "@/components/ui/InlineDropdown";
+import { FeedbackModal } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
 import { FONTS } from "@/config/fonts";
+import { useChild } from "@/hooks/api/parent";
 import { useSubjects } from "@/hooks/api/subjects";
+import { useResources } from "@/hooks/api/resources";
 import {
   useCreateCalendarEvent,
   useUpdateCalendarEvent,
@@ -56,6 +58,26 @@ function formatDate(date: Date): string {
   });
 }
 
+function normalizeSubjectValue(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+function normalizeLevelValue(value: string | null | undefined): string {
+  if (!value) return "";
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+const MAX_SESSION_DURATION_MINUTES = 180;
+
+function formatDuration(minutes: number): string {
+  const safeMinutes = Math.max(0, minutes);
+  const hours = Math.floor(safeMinutes / 60);
+  const remaining = safeMinutes % 60;
+  if (hours === 0) return `${remaining} min`;
+  if (remaining === 0) return `${hours} h`;
+  return `${hours} h ${remaining} min`;
+}
+
 export default function CreateSelfDirectedSessionSheet({
   visible,
   onClose,
@@ -68,6 +90,7 @@ export default function CreateSelfDirectedSessionSheet({
 
   const children: Child[] = useAppSelector((s) => s.children.children);
   const { data: subjects = [] } = useSubjects();
+  const { data: resources = [] } = useResources({ status: "PUBLISHED" });
 
   const createMutation = useCreateCalendarEvent();
   const updateMutation = useUpdateCalendarEvent();
@@ -113,7 +136,20 @@ export default function CreateSelfDirectedSessionSheet({
   const [resourceIds, setResourceIds] = useState<string[]>(
     editEvent?.resources?.map((r) => r.id) ?? [],
   );
-  const [showResourcePicker, setShowResourcePicker] = useState(false);
+  const [feedbackModal, setFeedbackModal] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+  }>({
+    visible: false,
+    title: "",
+    message: "",
+  });
+  const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const resolvedChildId =
+    selectedChildId || childId || editEvent?.childId || "";
+  const { data: apiChild } = useChild(resolvedChildId);
 
   // Pickers visibility (Android needs explicit show)
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -146,6 +182,7 @@ export default function CreateSelfDirectedSessionSheet({
       setEndTime(end);
       setDescription(editEvent?.description ?? "");
       setResourceIds(editEvent?.resources?.map((r) => r.id) ?? []);
+      setFormError(null);
     }
   }, [visible, editEvent?.id, childId, children]);
 
@@ -153,10 +190,147 @@ export default function CreateSelfDirectedSessionSheet({
     () => subjects.find((s) => s.id === selectedSubjectId),
     [subjects, selectedSubjectId],
   );
+  const selectedChild = useMemo(
+    () => children.find((child) => child.id === selectedChildId),
+    [children, selectedChildId],
+  );
+  const selectedChildName = selectedChild?.name ?? apiChild?.name;
+  const selectedChildColor = selectedChild?.color ?? colors.accent;
+  const selectedChildGrade = selectedChild?.grade ?? apiChild?.grade ?? "";
+  const selectedChildGradeNormalized = useMemo(
+    () => normalizeLevelValue(selectedChildGrade),
+    [selectedChildGrade],
+  );
 
   const autoTitle = selectedSubject
     ? `${selectedSubject.name} - Autonome`
     : "Session autonome";
+
+  const childOptions = useMemo(() => {
+    const options = children.map((child) => ({
+      id: child.id,
+      label: child.name,
+      color: child.color,
+    }));
+
+    if (
+      resolvedChildId &&
+      selectedChildName &&
+      !options.some((option) => option.id === resolvedChildId)
+    ) {
+      options.unshift({
+        id: resolvedChildId,
+        label: selectedChildName,
+        color: selectedChildColor,
+      });
+    }
+
+    return options;
+  }, [children, resolvedChildId, selectedChildName, selectedChildColor]);
+
+  const subjectOptions = useMemo(
+    () =>
+      subjects.map((subject) => ({
+        id: subject.id,
+        label: subject.name,
+        color: subject.color,
+      })),
+    [subjects],
+  );
+
+  const selectedSubjectNameNormalized = useMemo(
+    () =>
+      selectedSubject?.name ? normalizeSubjectValue(selectedSubject.name) : "",
+    [selectedSubject],
+  );
+
+  const subjectNameToId = useMemo(
+    () =>
+      new Map(
+        subjects.map((subject) => [
+          normalizeSubjectValue(subject.name),
+          subject.id,
+        ]),
+      ),
+    [subjects],
+  );
+
+  const subjectResourceCountById = useMemo(() => {
+    const counts = new Map<string, number>();
+    resources.forEach((resource) => {
+      const rawSubject = resource.subject?.trim();
+      if (!rawSubject) return;
+      const normalized = normalizeSubjectValue(rawSubject);
+      const subjectId = subjectNameToId.get(normalized) ?? rawSubject;
+      counts.set(subjectId, (counts.get(subjectId) ?? 0) + 1);
+    });
+    return counts;
+  }, [resources, subjectNameToId]);
+
+  const filteredResources = useMemo(
+    () =>
+      resources.filter((resource) => {
+        if (!selectedSubjectId) return false;
+        const rawSubject = resource.subject?.trim();
+        if (!rawSubject) return false;
+
+        if (rawSubject === selectedSubjectId) return true;
+
+        const normalized = normalizeSubjectValue(rawSubject);
+        if (
+          selectedSubjectNameNormalized &&
+          normalized === selectedSubjectNameNormalized
+        ) {
+          return true;
+        }
+
+        return subjectNameToId.get(normalized) === selectedSubjectId;
+      }),
+    [
+      resources,
+      selectedSubjectId,
+      selectedSubjectNameNormalized,
+      subjectNameToId,
+    ],
+  );
+
+  const resourceOptions = useMemo(
+    () =>
+      filteredResources.map((resource) => ({
+        id: resource.id,
+        label: resource.title,
+        color: selectedSubject?.color,
+      })),
+    [filteredResources, selectedSubject?.color],
+  );
+
+  const resourceById = useMemo(
+    () => new Map(filteredResources.map((resource) => [resource.id, resource])),
+    [filteredResources],
+  );
+
+  const selectedResourceMismatchCount = useMemo(
+    () =>
+      resourceIds.reduce((count, id) => {
+        const resource = resourceById.get(id);
+        if (!resource?.grade) return count;
+        const mismatch =
+          !!selectedChildGradeNormalized &&
+          normalizeLevelValue(resource.grade) !== selectedChildGradeNormalized;
+        return mismatch ? count + 1 : count;
+      }, 0),
+    [resourceIds, resourceById, selectedChildGradeNormalized],
+  );
+
+  useEffect(() => {
+    if (!selectedSubjectId) {
+      setResourceIds([]);
+      return;
+    }
+
+    const allowedResourceIds = new Set(filteredResources.map((r) => r.id));
+    setResourceIds((prev) => prev.filter((id) => allowedResourceIds.has(id)));
+  }, [selectedSubjectId, filteredResources]);
 
   const combinedStart = useMemo(() => {
     const d = new Date(date);
@@ -169,8 +343,55 @@ export default function CreateSelfDirectedSessionSheet({
     d.setHours(endTime.getHours(), endTime.getMinutes(), 0, 0);
     return d;
   }, [date, endTime]);
+  const sessionDurationMinutes = useMemo(
+    () => Math.round((combinedEnd.getTime() - combinedStart.getTime()) / 60000),
+    [combinedStart, combinedEnd],
+  );
+  const isDurationTooLong =
+    sessionDurationMinutes > MAX_SESSION_DURATION_MINUTES;
 
-  const isValid = !!selectedChildId && combinedStart < combinedEnd;
+  useEffect(() => {
+    if (formError) setFormError(null);
+  }, [
+    combinedStart,
+    combinedEnd,
+    selectedSubjectId,
+    selectedChildId,
+    formError,
+  ]);
+
+  const isValid =
+    !!selectedChildId && combinedStart < combinedEnd && !isDurationTooLong;
+
+  const toUserErrorMessage = (error: unknown): string => {
+    const message = error instanceof Error ? error.message.toLowerCase() : "";
+    if (
+      message.includes("overlap") ||
+      message.includes("conflict") ||
+      message.includes("time slot")
+    ) {
+      return "Ce créneau chevauche une autre session. Choisissez un autre horaire.";
+    }
+    if (
+      message.includes("duration") ||
+      message.includes("3 hours") ||
+      message.includes("180")
+    ) {
+      return "La durée maximale d'une session est de 3 heures.";
+    }
+    return "Impossible de sauvegarder la session.";
+  };
+
+  const openErrorModal = (message: string) => {
+    setFormError(message);
+    setFeedbackModal({
+      visible: true,
+      title: message.includes("3 heures")
+        ? "Durée invalide"
+        : "Créneau indisponible",
+      message,
+    });
+  };
 
   const handleSubmit = async () => {
     if (!isValid) return;
@@ -201,32 +422,29 @@ export default function CreateSelfDirectedSessionSheet({
         });
       }
       onClose();
-    } catch {
-      Alert.alert("Erreur", "Impossible de sauvegarder la session.");
+    } catch (error) {
+      openErrorModal(toUserErrorMessage(error));
     }
   };
 
   const handleDelete = () => {
+    setDeleteConfirmVisible(true);
+  };
+
+  const confirmDelete = async () => {
     if (!editEvent) return;
-    Alert.alert(
-      "Supprimer la session",
-      "Cette action est irréversible. Continuer ?",
-      [
-        { text: "Annuler", style: "cancel" },
-        {
-          text: "Supprimer",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await deleteMutation.mutateAsync(editEvent.id);
-              onClose();
-            } catch {
-              Alert.alert("Erreur", "Impossible de supprimer la session.");
-            }
-          },
-        },
-      ],
-    );
+    try {
+      await deleteMutation.mutateAsync(editEvent.id);
+      setDeleteConfirmVisible(false);
+      onClose();
+    } catch {
+      setDeleteConfirmVisible(false);
+      setFeedbackModal({
+        visible: true,
+        title: "Suppression impossible",
+        message: "Impossible de supprimer la session.",
+      });
+    }
   };
 
   const isBusy =
@@ -242,6 +460,7 @@ export default function CreateSelfDirectedSessionSheet({
         title={isEdit ? "Modifier la session" : "Nouvelle session autonome"}
         subtitle="Planifiez une session d'apprentissage indépendante"
         maxHeight="92%"
+        showCloseButton={false}
         footer={
           <View style={styles.footerRow}>
             {isEdit && (
@@ -279,101 +498,138 @@ export default function CreateSelfDirectedSessionSheet({
           </View>
         }
       >
-        {/* Child selector (only if childId not provided) */}
-        {!childId && children.length > 0 && (
+        {formError ? (
+          <View style={styles.formErrorBox}>
+            <Text style={styles.formErrorText}>{formError}</Text>
+          </View>
+        ) : null}
+
+        {/* Child target */}
+        {(!!selectedChildId || children.length > 0) && (
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>Enfant</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipRow}
-            >
-              {children.map((child) => {
-                const active = selectedChildId === child.id;
-                return (
-                  <TouchableOpacity
-                    key={child.id}
+            <InlineDropdown
+              leftIcon={<User size={16} color={selectedChildColor} />}
+              valueText={selectedChildName ?? "Enfant"}
+              options={childOptions}
+              selectedIds={selectedChildId ? [selectedChildId] : []}
+              onChangeSelectedIds={() => undefined}
+              readOnly
+              renderTriggerContent={() => (
+                <View style={styles.dropdownTriggerContent}>
+                  <View
                     style={[
-                      styles.childChip,
-                      active && {
-                        backgroundColor: child.color + "22",
-                        borderColor: child.color,
-                      },
+                      styles.childAvatar,
+                      { backgroundColor: selectedChildColor + "22" },
                     ]}
-                    onPress={() => setSelectedChildId(child.id)}
                   >
-                    <View
-                      style={[
-                        styles.childAvatar,
-                        { backgroundColor: child.color },
-                      ]}
-                    >
-                      <Text style={styles.childAvatarText}>
-                        {child.name.charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
                     <Text
                       style={[
-                        styles.childChipText,
-                        active && { color: child.color },
+                        styles.childAvatarText,
+                        { color: selectedChildColor },
                       ]}
                     >
-                      {child.name}
+                      {(selectedChildName ?? "E").charAt(0).toUpperCase()}
                     </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+                  </View>
+                  <View style={styles.dropdownTextWrap}>
+                    <Text style={styles.dropdownPrimary} numberOfLines={1}>
+                      {selectedChildName ?? "Enfant"}
+                    </Text>
+                    <Text style={styles.dropdownSecondary}>
+                      Niveau: {selectedChildGrade || "Non précisé"} • Cible non
+                      modifiable
+                    </Text>
+                  </View>
+                </View>
+              )}
+            />
+            <Text style={styles.helperText}>
+              Cette session sera créée pour cet enfant.
+            </Text>
           </View>
         )}
 
         {/* Subject picker */}
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Matière</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipRow}
-          >
-            <TouchableOpacity
-              style={[styles.chip, !selectedSubjectId && styles.chipActive]}
-              onPress={() => setSelectedSubjectId("")}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  !selectedSubjectId && styles.chipTextActive,
-                ]}
-              >
-                Aucune
-              </Text>
-            </TouchableOpacity>
-            {subjects.map((subject) => {
-              const active = selectedSubjectId === subject.id;
-              return (
-                <TouchableOpacity
-                  key={subject.id}
+          <InlineDropdown
+            leftIcon={
+              <BookOpen
+                size={16}
+                color={selectedSubject?.color ?? colors.textMuted}
+              />
+            }
+            valueText={selectedSubject?.name ?? "Aucune"}
+            options={subjectOptions}
+            selectedIds={selectedSubjectId ? [selectedSubjectId] : []}
+            onChangeSelectedIds={(ids) => setSelectedSubjectId(ids[0] ?? "")}
+            noneOptionLabel="Aucune"
+            renderTriggerContent={() => (
+              <View style={styles.dropdownTriggerContent}>
+                <View
                   style={[
-                    styles.chip,
-                    active && {
-                      backgroundColor: subject.color + "22",
-                      borderColor: subject.color,
+                    styles.subjectDot,
+                    {
+                      backgroundColor:
+                        selectedSubject?.color ?? colors.surfaceTertiary,
                     },
                   ]}
-                  onPress={() => setSelectedSubjectId(subject.id)}
-                >
+                />
+                <View style={styles.dropdownTextWrap}>
                   <Text
                     style={[
-                      styles.chipText,
-                      active && { color: subject.color },
+                      styles.dropdownPrimary,
+                      selectedSubject && { color: selectedSubject.color },
                     ]}
+                    numberOfLines={1}
                   >
-                    {subject.name}
+                    {selectedSubject?.name ?? "Aucune matière"}
                   </Text>
-                </TouchableOpacity>
+                  <Text style={styles.dropdownSecondary}>
+                    {selectedSubjectId
+                      ? `${subjectResourceCountById.get(selectedSubjectId) ?? 0} ressource${(subjectResourceCountById.get(selectedSubjectId) ?? 0) > 1 ? "s" : ""} disponible${(subjectResourceCountById.get(selectedSubjectId) ?? 0) > 1 ? "s" : ""}`
+                      : "Optionnel"}
+                  </Text>
+                </View>
+              </View>
+            )}
+            renderNoneOptionContent={() => (
+              <View style={styles.dropdownTextWrap}>
+                <Text style={styles.dropdownPrimary}>Aucune matière</Text>
+                <Text style={styles.dropdownSecondary}>
+                  Session autonome générale
+                </Text>
+              </View>
+            )}
+            renderOptionContent={(option) => {
+              const count = subjectResourceCountById.get(option.id) ?? 0;
+              return (
+                <View style={styles.dropdownOptionContent}>
+                  <View
+                    style={[
+                      styles.subjectDot,
+                      { backgroundColor: option.color ?? colors.textMuted },
+                    ]}
+                  />
+                  <View style={styles.dropdownTextWrap}>
+                    <Text
+                      style={[
+                        styles.dropdownPrimary,
+                        option.color && { color: option.color },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {option.label}
+                    </Text>
+                    <Text style={styles.dropdownSecondary}>
+                      {count} ressource{count > 1 ? "s" : ""}
+                    </Text>
+                  </View>
+                </View>
               );
-            })}
-          </ScrollView>
+            }}
+          />
         </View>
 
         {/* Date */}
@@ -421,7 +677,12 @@ export default function CreateSelfDirectedSessionSheet({
           </View>
           {combinedStart >= combinedEnd && (
             <Text style={styles.errorText}>
-              L'heure de fin doit être après le début
+              L&apos;heure de fin doit être après le début
+            </Text>
+          )}
+          {isDurationTooLong && (
+            <Text style={styles.errorText}>
+              La durée maximale est de 3 heures
             </Text>
           )}
           {showStartPicker && (
@@ -444,6 +705,29 @@ export default function CreateSelfDirectedSessionSheet({
           )}
         </View>
 
+        {/* Session duration */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Durée de la session</Text>
+          <View
+            style={[
+              styles.durationCard,
+              isDurationTooLong && styles.durationCardError,
+            ]}
+          >
+            <Text
+              style={[
+                styles.durationValue,
+                isDurationTooLong && styles.durationValueError,
+              ]}
+            >
+              {formatDuration(sessionDurationMinutes)}
+            </Text>
+            <Text style={styles.durationHint}>
+              Maximum autorisé: {formatDuration(MAX_SESSION_DURATION_MINUTES)}
+            </Text>
+          </View>
+        </View>
+
         {/* Description */}
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Description (optionnel)</Text>
@@ -462,27 +746,104 @@ export default function CreateSelfDirectedSessionSheet({
         {/* Resources */}
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Ressources</Text>
-          <TouchableOpacity
-            style={styles.fieldRow}
-            onPress={() => setShowResourcePicker(true)}
-          >
-            <BookOpen size={16} color={colors.textMuted} />
-            <Text style={styles.fieldValue}>
-              {resourceIds.length === 0
-                ? "Ajouter des ressources"
-                : `${resourceIds.length} ressource${resourceIds.length > 1 ? "s" : ""} sélectionnée${resourceIds.length > 1 ? "s" : ""}`}
-            </Text>
-            <ChevronDown size={16} color={colors.textMuted} />
-          </TouchableOpacity>
+          <InlineDropdown
+            leftIcon={<BookOpen size={16} color={colors.textMuted} />}
+            valueText={
+              !selectedSubjectId
+                ? "Sélectionnez d'abord une matière"
+                : resourceIds.length === 0
+                  ? "Ajouter des ressources"
+                  : `${resourceIds.length} ressource${resourceIds.length > 1 ? "s" : ""} sélectionnée${resourceIds.length > 1 ? "s" : ""}`
+            }
+            options={resourceOptions}
+            selectedIds={resourceIds}
+            onChangeSelectedIds={setResourceIds}
+            multiple
+            disabled={!selectedSubjectId}
+            emptyText="Aucune ressource pour cette matière"
+            renderTriggerContent={({ selectedOptions }) => (
+              <View style={styles.dropdownTriggerContent}>
+                <BookOpen size={16} color={colors.textMuted} />
+                <View style={styles.dropdownTextWrap}>
+                  <Text style={styles.dropdownPrimary} numberOfLines={1}>
+                    {!selectedSubjectId
+                      ? "Sélectionnez d'abord une matière"
+                      : selectedOptions.length === 0
+                        ? "Ajouter des ressources"
+                        : `${selectedOptions.length} ressource${selectedOptions.length > 1 ? "s" : ""} sélectionnée${selectedOptions.length > 1 ? "s" : ""}`}
+                  </Text>
+                  <Text style={styles.dropdownSecondary} numberOfLines={1}>
+                    {selectedSubject?.name
+                      ? `Matière: ${selectedSubject.name}`
+                      : "Aucune matière sélectionnée"}
+                  </Text>
+                  {!!selectedResourceMismatchCount && (
+                    <Text style={styles.dropdownWarningText} numberOfLines={1}>
+                      {selectedResourceMismatchCount} ressource
+                      {selectedResourceMismatchCount > 1 ? "s" : ""} hors niveau
+                    </Text>
+                  )}
+                </View>
+              </View>
+            )}
+            renderOptionContent={(option, { selected }) => {
+              const resource = resourceById.get(option.id);
+              const resourceLevel = resource?.grade?.trim() || "Non précisé";
+              const isLevelMismatch =
+                !!selectedChildGradeNormalized &&
+                !!resource?.grade &&
+                normalizeLevelValue(resource.grade) !==
+                  selectedChildGradeNormalized;
+              return (
+                <View style={styles.dropdownTextWrap}>
+                  <Text style={styles.dropdownPrimary} numberOfLines={1}>
+                    {option.label}
+                  </Text>
+                  <View style={styles.dropdownMetaRow}>
+                    <Text
+                      style={[
+                        styles.dropdownSecondary,
+                        isLevelMismatch && styles.dropdownWarningText,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      Niveau: {resourceLevel}
+                      {resource?.type ? ` • ${resource.type}` : ""}
+                      {selected ? " • Sélectionnée" : ""}
+                    </Text>
+                    {isLevelMismatch && (
+                      <Text style={styles.warningBadge}>Hors niveau</Text>
+                    )}
+                  </View>
+                </View>
+              );
+            }}
+          />
         </View>
       </BottomSheet>
 
-      <ResourcePickerSheet
-        visible={showResourcePicker}
-        onClose={() => setShowResourcePicker(false)}
-        onSelect={setResourceIds}
-        selectedIds={resourceIds}
-        subjectFilter={selectedSubjectId || undefined}
+      <FeedbackModal
+        visible={feedbackModal.visible}
+        type="error"
+        title={feedbackModal.title}
+        message={feedbackModal.message}
+        onDismiss={() =>
+          setFeedbackModal((prev) => ({
+            ...prev,
+            visible: false,
+          }))
+        }
+      />
+
+      <FeedbackModal
+        visible={deleteConfirmVisible}
+        type="warning"
+        title="Supprimer la session ?"
+        message="Cette action est irréversible."
+        primaryLabel="Supprimer"
+        onPrimaryPress={confirmDelete}
+        dismissLabel="Annuler"
+        onDismiss={() => setDeleteConfirmVisible(false)}
       />
     </>
   );
@@ -499,52 +860,93 @@ const createStyles = (colors: ThemeColors) =>
       textTransform: "uppercase",
       letterSpacing: 0.5,
     },
-    chipRow: { gap: 8, paddingRight: 4 },
-    chip: {
-      paddingHorizontal: 14,
-      paddingVertical: 7,
-      borderRadius: 20,
+    helperText: {
+      marginTop: 6,
+      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      color: colors.textMuted,
+    },
+    formErrorBox: {
+      backgroundColor: (colors.error ?? "#EF4444") + "14",
+      borderColor: (colors.error ?? "#EF4444") + "55",
       borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      marginBottom: 14,
     },
-    chipActive: {
-      borderColor: colors.accent,
-      backgroundColor: colors.accentLight,
-    },
-    chipText: {
+    formErrorText: {
       fontSize: 13,
       fontFamily: FONTS.secondary,
-      color: colors.textSecondary,
+      color: colors.error ?? "#EF4444",
+      lineHeight: 18,
     },
-    chipTextActive: { color: colors.accent },
-    childChip: {
+    dropdownTriggerContent: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      flex: 1,
+    },
+    dropdownOptionContent: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      flex: 1,
+    },
+    dropdownTextWrap: {
+      flex: 1,
+    },
+    dropdownPrimary: {
+      fontSize: 14,
+      fontFamily: FONTS.secondary,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    dropdownSecondary: {
+      marginTop: 2,
+      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      color: colors.textMuted,
+    },
+    dropdownMetaRow: {
+      marginTop: 2,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 20,
+    },
+    dropdownWarningText: {
+      color: colors.warning ?? "#B45309",
+      fontWeight: "600",
+    },
+    warningBadge: {
+      fontSize: 10,
+      fontFamily: FONTS.secondary,
+      fontWeight: "700",
+      color: colors.warning ?? "#B45309",
+      backgroundColor: (colors.warning ?? "#F59E0B") + "1F",
       borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surfaceSecondary,
+      borderColor: (colors.warning ?? "#F59E0B") + "55",
+      borderRadius: 999,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      overflow: "hidden",
+    },
+    subjectDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
     },
     childAvatar: {
-      width: 24,
-      height: 24,
-      borderRadius: 12,
+      width: 22,
+      height: 22,
+      borderRadius: 11,
       justifyContent: "center",
       alignItems: "center",
     },
     childAvatarText: {
       fontSize: 11,
       fontFamily: FONTS.secondary,
-      color: "#fff",
-    },
-    childChipText: {
-      fontSize: 13,
-      fontFamily: FONTS.secondary,
-      color: colors.textSecondary,
+      fontWeight: "700",
     },
     fieldRow: {
       flexDirection: "row",
@@ -574,6 +976,32 @@ const createStyles = (colors: ThemeColors) =>
       color: "#EF4444",
       fontFamily: FONTS.secondary,
       marginTop: 6,
+    },
+    durationCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+    },
+    durationCardError: {
+      borderColor: (colors.error ?? "#EF4444") + "88",
+      backgroundColor: (colors.error ?? "#EF4444") + "12",
+    },
+    durationValue: {
+      fontSize: 18,
+      fontFamily: FONTS.fredoka,
+      color: colors.textPrimary,
+      marginBottom: 2,
+    },
+    durationValueError: {
+      color: colors.error ?? "#EF4444",
+    },
+    durationHint: {
+      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      color: colors.textSecondary,
     },
     descInput: {
       backgroundColor: colors.surfaceSecondary,

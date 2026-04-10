@@ -15,6 +15,10 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { BackHandler, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import "react-native-reanimated";
 import { Provider, useDispatch } from "react-redux";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -79,25 +83,27 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <Provider store={store}>
-        <QueryClientProvider client={queryClient}>
-          <StripeProvider
-            publishableKey={
-              process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? ""
-            }
-            urlScheme="oumischool"
-          >
-            <MessagingSocketProvider>
-              <PushNotificationsProvider>
-                <RootLayoutWithTheme />
-              </PushNotificationsProvider>
-            </MessagingSocketProvider>
-          </StripeProvider>
-        </QueryClientProvider>
-        {!isSplashFinished && (
-          <AnimatedSplashScreen onFinish={() => setSplashFinished(true)} />
-        )}
-      </Provider>
+      <SafeAreaProvider>
+        <Provider store={store}>
+          <QueryClientProvider client={queryClient}>
+            <StripeProvider
+              publishableKey={
+                process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? ""
+              }
+              urlScheme="oumischool"
+            >
+              <MessagingSocketProvider>
+                <PushNotificationsProvider>
+                  <RootLayoutWithTheme />
+                </PushNotificationsProvider>
+              </MessagingSocketProvider>
+            </StripeProvider>
+          </QueryClientProvider>
+          {!isSplashFinished && (
+            <AnimatedSplashScreen onFinish={() => setSplashFinished(true)} />
+          )}
+        </Provider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
@@ -143,6 +149,7 @@ function RootLayoutWithTheme() {
 
 function StackWithBackHandler({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     if (Platform.OS !== "android") return;
@@ -158,5 +165,17 @@ function StackWithBackHandler({ children }: { children: React.ReactNode }) {
     BackHandler.addEventListener("hardwareBackPress", onBackPress);
   }, [router]);
 
-  return <Stack screenOptions={{ headerShown: false }}>{children}</Stack>;
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: {
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+      }}
+    >
+      {children}
+    </Stack>
+  );
 }

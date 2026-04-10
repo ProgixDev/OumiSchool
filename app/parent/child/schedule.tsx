@@ -9,7 +9,10 @@ import {
   Modal,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import {
   ChevronLeft,
   ChevronRight,
@@ -36,6 +39,7 @@ import {
   resolveSubjectDisplayName,
   resolveTutorDisplayName,
 } from "@/utils/sessionDisplay";
+import { colorForSubject } from "@/utils/subjectColor";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
 import CreateSelfDirectedSessionSheet from "@/components/CreateSelfDirectedSessionSheet";
@@ -61,8 +65,6 @@ interface DaySchedule {
   dayNumber: number;
   sessions: Session[];
 }
-
-import { colorForSubject } from "@/utils/subjectColor";
 
 const getDayName = (date: Date): string => {
   const days = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
@@ -100,6 +102,14 @@ const getMonthName = (date: Date): string => {
   return months[date.getMonth()];
 };
 
+const formatHourMinute = (date: Date): string =>
+  `${String(date.getHours()).padStart(2, "0")}:${String(
+    date.getMinutes(),
+  ).padStart(2, "0")}`;
+
+const formatTimeRange = (start: Date, end: Date): string =>
+  `${formatHourMinute(start)} - ${formatHourMinute(end)}`;
+
 const isSameDate = (a: Date, b: Date): boolean =>
   a.getFullYear() === b.getFullYear() &&
   a.getMonth() === b.getMonth() &&
@@ -135,6 +145,7 @@ const getWeekDates = (
 
 export default function ChildScheduleScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const params = useLocalSearchParams();
   const childId = params.id as string;
@@ -195,7 +206,7 @@ export default function ChildScheduleScreen() {
           tutorAvatar: null as string | null,
           subject,
           subjectColor: colorForSubject(subject),
-          time: `${String(start.getHours()).padStart(2, "0")}:${String(start.getMinutes()).padStart(2, "0")}`,
+          time: formatTimeRange(start, end),
           duration,
           mode: session.mode === "presential" ? "inPerson" : "online",
           startAt: start,
@@ -210,6 +221,7 @@ export default function ChildScheduleScreen() {
         const duration = end
           ? Math.round((end.getTime() - start.getTime()) / 60000)
           : 60;
+        const computedEnd = end ?? new Date(start.getTime() + duration * 60000);
         const subjectColor = e.subjectId
           ? (subjectMap.get(e.subjectId)?.color ?? "#6366F1")
           : "#6366F1";
@@ -219,7 +231,7 @@ export default function ChildScheduleScreen() {
           tutorAvatar: null,
           subject: e.title,
           subjectColor,
-          time: `${String(start.getHours()).padStart(2, "0")}:${String(start.getMinutes()).padStart(2, "0")}`,
+          time: formatTimeRange(start, computedEnd),
           duration,
           mode: null,
           startAt: start,
@@ -329,7 +341,7 @@ export default function ChildScheduleScreen() {
 
   if (!child) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>
             {isChildLoading ? "Chargement..." : "Enfant non trouvé"}
@@ -346,7 +358,7 @@ export default function ChildScheduleScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
@@ -376,57 +388,65 @@ export default function ChildScheduleScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        stickyHeaderIndices={[0]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: 72 + insets.bottom },
+        ]}
       >
-        {/* Navigation */}
-        <View style={styles.navigation}>
-          <TouchableOpacity
-            style={styles.navButton}
-            onPress={viewMode === "week" ? goToPreviousWeek : goToPreviousMonth}
-          >
-            <ChevronLeft size={18} color={childColor} />
-          </TouchableOpacity>
+        <View style={styles.stickyTopSection}>
+          {/* Navigation */}
+          <View style={styles.navigation}>
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={
+                viewMode === "week" ? goToPreviousWeek : goToPreviousMonth
+              }
+            >
+              <ChevronLeft size={18} color={childColor} />
+            </TouchableOpacity>
 
-          <View style={styles.navInfo}>
-            <Text style={styles.navMonth}>
-              {viewMode === "week"
-                ? `${getMonthName(weekDates[0].date)} ${weekDates[0].date.getFullYear()}`
-                : `${getMonthName(currentDate)} ${currentDate.getFullYear()}`}
-            </Text>
-            {viewMode === "week" && (
-              <Text style={styles.navRange}>
-                {weekDates[0].dayNumber} - {weekDates[6].dayNumber}
+            <View style={styles.navInfo}>
+              <Text style={styles.navMonth}>
+                {viewMode === "week"
+                  ? `${getMonthName(weekDates[0].date)} ${weekDates[0].date.getFullYear()}`
+                  : `${getMonthName(currentDate)} ${currentDate.getFullYear()}`}
               </Text>
-            )}
+              {viewMode === "week" && (
+                <Text style={styles.navRange}>
+                  {weekDates[0].dayNumber} - {weekDates[6].dayNumber}
+                </Text>
+              )}
+            </View>
+
+            <TouchableOpacity style={styles.todayButton} onPress={goToToday}>
+              <Text style={[styles.todayButtonText, { color: childColor }]}>
+                Aujourd&apos;hui
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={viewMode === "week" ? goToNextWeek : goToNextMonth}
+            >
+              <ChevronRight size={18} color={childColor} />
+            </TouchableOpacity>
           </View>
 
-          <TouchableOpacity style={styles.todayButton} onPress={goToToday}>
-            <Text style={[styles.todayButtonText, { color: childColor }]}>
-              Aujourd&apos;hui
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.navButton}
-            onPress={viewMode === "week" ? goToNextWeek : goToNextMonth}
-          >
-            <ChevronRight size={18} color={childColor} />
-          </TouchableOpacity>
-        </View>
-
-        {/* Carte résumé */}
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryRow}>
-            <View style={styles.summaryItem}>
-              <Users size={16} color={colors.textSecondary} />
-              <Text style={styles.summaryValue}>{totalSessions}</Text>
-              <Text style={styles.summaryLabel}>Sessions</Text>
-            </View>
-            <View style={styles.summaryDivider} />
-            <View style={styles.summaryItem}>
-              <User size={16} color={colors.textSecondary} />
-              <Text style={styles.summaryValue}>{totalTutors}</Text>
-              <Text style={styles.summaryLabel}>Tuteurs</Text>
+          {/* Carte résumé */}
+          <View style={styles.summaryCard}>
+            <View style={styles.summaryRow}>
+              <View style={styles.summaryItem}>
+                <Users size={16} color={colors.textSecondary} />
+                <Text style={styles.summaryValue}>{totalSessions}</Text>
+                <Text style={styles.summaryLabel}>Sessions</Text>
+              </View>
+              <View style={styles.summaryDivider} />
+              <View style={styles.summaryItem}>
+                <User size={16} color={colors.textSecondary} />
+                <Text style={styles.summaryValue}>{totalTutors}</Text>
+                <Text style={styles.summaryLabel}>Tuteurs</Text>
+              </View>
             </View>
           </View>
         </View>
@@ -649,36 +669,14 @@ export default function ChildScheduleScreen() {
             </View>
           </View>
         )}
-
-        {/* Légende */}
-        <View style={styles.legend}>
-          <Text style={styles.legendTitle}>Légende</Text>
-          <View style={styles.legendItems}>
-            <View style={styles.legendItem}>
-              <Video size={14} color={colors.accent} />
-              <Text style={styles.legendText}>En ligne</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <MapPin size={14} color={colors.accent} />
-              <Text style={styles.legendText}>Présentiel</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <BookOpen size={14} color={colors.accent} />
-              <Text style={styles.legendText}>Autonome</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Bouton Add source */}
-        <TouchableOpacity style={styles.sourceButton}>
-          <Text style={styles.sourceButtonText}>+ Demander une session</Text>
-        </TouchableOpacity>
       </ScrollView>
 
       {/* Modal détails du jour */}
       <Modal visible={selectedDay !== null} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View
+            style={[styles.modalContent, { paddingBottom: 20 + insets.bottom }]}
+          >
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalDate}>
@@ -843,7 +841,10 @@ export default function ChildScheduleScreen() {
 
       {/* FAB */}
       <TouchableOpacity
-        style={[styles.fab, { backgroundColor: childColor }]}
+        style={[
+          styles.fab,
+          { backgroundColor: childColor, bottom: 24 + insets.bottom },
+        ]}
         onPress={() => {
           setEditEvent(undefined);
           setShowCreateSheet(true);
@@ -872,7 +873,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
     },
     scrollContent: {
-      paddingBottom: 40,
+      paddingBottom: 24,
     },
 
     // Header
@@ -880,9 +881,9 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: 20,
-      paddingTop: 20,
-      paddingBottom: 16,
+      paddingHorizontal: 16,
+      paddingTop: 12,
+      paddingBottom: 12,
       backgroundColor: colors.surface,
       borderBottomWidth: 1,
       borderBottomColor: colors.surfaceTertiary,
@@ -919,13 +920,17 @@ const createStyles = (colors: ThemeColors) =>
     },
 
     // Navigation
+    stickyTopSection: {
+      backgroundColor: colors.surface,
+      paddingBottom: 10,
+    },
     navigation: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       backgroundColor: colors.surfaceSecondary,
-      marginHorizontal: 20,
-      marginTop: 20,
+      marginHorizontal: 16,
+      marginTop: 10,
       paddingHorizontal: 12,
       paddingVertical: 8,
       borderRadius: 20,
@@ -970,8 +975,8 @@ const createStyles = (colors: ThemeColors) =>
     // Summary Card
     summaryCard: {
       backgroundColor: colors.surfaceSecondary,
-      marginHorizontal: 20,
-      marginTop: 16,
+      marginHorizontal: 16,
+      marginTop: 10,
       padding: 16,
       borderRadius: 20,
       borderWidth: 1,
@@ -1004,7 +1009,7 @@ const createStyles = (colors: ThemeColors) =>
 
     // Week View
     weekContainer: {
-      paddingHorizontal: 20,
+      paddingHorizontal: 16,
       marginTop: 16,
       gap: 12,
     },
@@ -1110,7 +1115,7 @@ const createStyles = (colors: ThemeColors) =>
     // Month View
     monthContainer: {
       backgroundColor: colors.surfaceSecondary,
-      marginHorizontal: 20,
+      marginHorizontal: 16,
       marginTop: 16,
       padding: 16,
       borderRadius: 20,
@@ -1162,54 +1167,6 @@ const createStyles = (colors: ThemeColors) =>
       width: 4,
       height: 4,
       borderRadius: 2,
-    },
-
-    // Legend
-    legend: {
-      backgroundColor: colors.surfaceSecondary,
-      marginHorizontal: 20,
-      marginTop: 20,
-      marginBottom: 16,
-      padding: 16,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
-    },
-    legendTitle: {
-      fontFamily: FONTS.fredoka,
-      fontSize: 15,
-      color: colors.textPrimary,
-      marginBottom: 10,
-    },
-    legendItems: {
-      flexDirection: "row",
-      gap: 20,
-    },
-    legendItem: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-    },
-    legendText: {
-      fontSize: 13,
-      color: colors.textSecondary,
-    },
-
-    // Source Button
-    sourceButton: {
-      backgroundColor: colors.surfaceTertiary,
-      marginHorizontal: 20,
-      marginTop: 8,
-      paddingVertical: 14,
-      borderRadius: 30,
-      alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    sourceButtonText: {
-      fontSize: 15,
-      color: colors.textSecondary,
-      fontWeight: "600",
     },
 
     // Modal
@@ -1348,7 +1305,7 @@ const createStyles = (colors: ThemeColors) =>
     fab: {
       position: "absolute",
       bottom: 32,
-      right: 20,
+      right: 16,
       width: 52,
       height: 52,
       borderRadius: 16,

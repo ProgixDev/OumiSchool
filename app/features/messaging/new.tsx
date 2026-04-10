@@ -18,6 +18,7 @@ import {
   useMessagingContacts,
   useStartConversation,
 } from "@/hooks/api/messaging";
+import { ContactsLoading, MessagingEmptyState } from "@/components/messaging";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
 
@@ -84,9 +85,7 @@ export default function NewConversationScreen() {
       </View>
 
       {isLoading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator color={colors.accent} />
-        </View>
+        <ContactsLoading />
       ) : (
         <FlatList
           data={contacts}
@@ -122,14 +121,14 @@ export default function NewConversationScreen() {
             );
           }}
           ListEmptyComponent={
-            <View style={styles.centered}>
-              <Text style={styles.emptyTitle}>Aucun contact trouvé</Text>
-              <Text style={styles.emptyText}>
-                {trimmedQuery
+            <MessagingEmptyState
+              title={trimmedQuery ? "Aucun contact trouvé" : "Aucun contact"}
+              description={
+                trimmedQuery
                   ? "Essayez un autre nom ou e-mail."
-                  : "Aucun contact disponible pour le moment."}
-              </Text>
-            </View>
+                  : "Aucun contact disponible pour le moment."
+              }
+            />
           }
         />
       )}
@@ -231,22 +230,5 @@ const createStyles = (colors: ThemeColors) =>
     contactSubtitle: {
       fontSize: 12,
       color: colors.textSecondary,
-    },
-    centered: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-      padding: 24,
-      gap: 6,
-    },
-    emptyTitle: {
-      fontFamily: FONTS.fredoka,
-      fontSize: 16,
-      color: colors.textPrimary,
-    },
-    emptyText: {
-      textAlign: "center",
-      color: colors.textSecondary,
-      fontSize: 13,
     },
   });

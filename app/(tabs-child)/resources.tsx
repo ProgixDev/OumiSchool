@@ -9,6 +9,7 @@ import {
   Linking,
   ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Search,
   Sparkles,
@@ -527,7 +528,7 @@ export default function ChildResourcesScreen() {
   // ─── Main Render ──────────────────────────────────────────────────────
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       {/* Header */}
       <View style={styles.header}>
         <View>
@@ -665,7 +666,7 @@ export default function ChildResourcesScreen() {
           onClose={() => setActiveViewer(null)}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 

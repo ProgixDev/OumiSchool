@@ -8,6 +8,7 @@ import {
   Image,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Mail, Lock, ArrowRight } from "lucide-react-native";
 import Animated, {
   FadeInDown,
@@ -191,7 +192,7 @@ export default function SignInScreen() {
   );
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <BackgroundDecorations />
 
       <ScrollView
@@ -311,7 +312,7 @@ export default function SignInScreen() {
           </Text>
         </Animated.View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 

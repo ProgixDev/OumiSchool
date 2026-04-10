@@ -51,6 +51,26 @@ function formatDate(dateStr: string): string {
   });
 }
 
+function normalizeCurrency(currency?: string): string {
+  const code = (currency ?? "CAD").toUpperCase();
+  return code.length === 3 ? code : "CAD";
+}
+
+function formatAmount(cents: number, currency?: string): string {
+  const amount = Number(cents ?? 0) / 100;
+  const code = normalizeCurrency(currency);
+  try {
+    return new Intl.NumberFormat("fr-CA", {
+      style: "currency",
+      currency: code,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `${amount.toFixed(2)} ${code}`;
+  }
+}
+
 export default function ParentPaymentsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -70,7 +90,7 @@ export default function ParentPaymentsScreen() {
     [orders],
   );
 
-  const totalSpent = useMemo(
+  const totalSpentCents = useMemo(
     () =>
       orders
         .filter((o: any) => o.status === "PAID")
@@ -78,7 +98,7 @@ export default function ParentPaymentsScreen() {
     [orders],
   );
 
-  const thisMonthSpent = useMemo(() => {
+  const thisMonthSpentCents = useMemo(() => {
     const now = new Date();
     return orders
       .filter((o: any) => {
@@ -91,6 +111,11 @@ export default function ParentPaymentsScreen() {
       })
       .reduce((sum: number, o: any) => sum + Number(o.amount ?? 0), 0);
   }, [orders]);
+
+  const summaryCurrency = useMemo(
+    () => normalizeCurrency(orders.find((o: any) => o?.currency)?.currency),
+    [orders],
+  );
 
   return (
     <SafeAreaView style={styles.container}>
@@ -120,14 +145,14 @@ export default function ParentPaymentsScreen() {
               <View style={styles.summaryItem}>
                 <Text style={styles.summaryLabel}>Ce mois</Text>
                 <Text style={styles.summaryValue}>
-                  {thisMonthSpent.toFixed(2)} €
+                  {formatAmount(thisMonthSpentCents, summaryCurrency)}
                 </Text>
               </View>
               <View style={styles.summaryDivider} />
               <View style={styles.summaryItem}>
                 <Text style={styles.summaryLabel}>Total</Text>
                 <Text style={styles.summaryValue}>
-                  {totalSpent.toFixed(2)} €
+                  {formatAmount(totalSpentCents, summaryCurrency)}
                 </Text>
               </View>
             </View>
@@ -206,7 +231,7 @@ export default function ParentPaymentsScreen() {
                       </View>
                       <View style={styles.orderRight}>
                         <Text style={styles.orderAmount}>
-                          {Number(order.amount ?? 0).toFixed(2)} €
+                          {formatAmount(order.amount, order.currency)}
                         </Text>
                         <View
                           style={[

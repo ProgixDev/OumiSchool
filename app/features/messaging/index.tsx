@@ -20,13 +20,20 @@ import {
   ArrowLeft,
   Sparkles,
 } from "lucide-react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, {
+  FadeInDown,
+  useReducedMotion,
+} from "react-native-reanimated";
 
 import { FONTS } from "@/config/fonts";
 import { useConversations, useUnreadCount } from "@/hooks/api/messaging";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
 import { resolveAvatarUrl } from "@/hooks/api/auth";
+import {
+  ConversationListLoading,
+  MessagingEmptyState,
+} from "@/components/messaging";
 
 interface Conversation {
   id: string;
@@ -46,6 +53,7 @@ const ConversationCard: React.FC<{
   onPress: () => void;
   colors: ThemeColors;
 }> = ({ conversation, delay, onPress, colors }) => {
+  const reduceMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const formatTime = (date: Date) => {
     const now = new Date();
@@ -60,7 +68,11 @@ const ConversationCard: React.FC<{
   };
 
   return (
-    <Animated.View entering={FadeInDown.delay(delay).duration(400)}>
+    <Animated.View
+      entering={
+        reduceMotion ? undefined : FadeInDown.delay(delay).duration(240)
+      }
+    >
       <TouchableOpacity
         style={styles.conversationCard}
         onPress={onPress}
@@ -109,9 +121,10 @@ export default function MessagingScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const isFocused = useIsFocused();
-  const { data: conversationsData = [] } = useConversations({
-    enabled: isFocused,
-  });
+  const { data: conversationsData = [], isLoading: isLoadingConversations } =
+    useConversations({
+      enabled: isFocused,
+    });
   const { data: unreadData } = useUnreadCount({ enabled: isFocused });
   const [searchQuery, setSearchQuery] = useState("");
   const conversationRows = Array.isArray(conversationsData)
@@ -213,42 +226,51 @@ export default function MessagingScreen() {
       </View>
 
       {/* Liste des conversations */}
-      <FlatList
-        data={filteredConversations}
-        keyExtractor={(item) => item.id}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.listContent}
-        ListHeaderComponent={
-          totalUnread > 0 ? (
-            <View style={styles.sectionHeader}>
-              <Sparkles size={16} color={colors.accent} />
-              <Text style={styles.sectionTitle}>
-                {totalUnread} nouveau{totalUnread > 1 ? "x" : ""} message
-                {totalUnread > 1 ? "s" : ""}
-              </Text>
-            </View>
-          ) : null
-        }
-        renderItem={({ item, index }) => (
-          <ConversationCard
-            conversation={item}
-            delay={200 + index * 50}
-            onPress={() => router.push(`/features/messaging/${item.id}`)}
-            colors={colors}
-          />
-        )}
-        ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <MessageSquarePlus size={48} color={colors.divider} />
-            <Text style={styles.emptyStateTitle}>Aucune conversation</Text>
-            <Text style={styles.emptyStateText}>
-              {searchQuery
-                ? "Aucun résultat trouvé"
-                : "Commencez une conversation avec vos tuteurs"}
-            </Text>
-          </View>
-        }
-      />
+      {isLoadingConversations ? (
+        <ConversationListLoading />
+      ) : (
+        <FlatList
+          data={filteredConversations}
+          keyExtractor={(item) => item.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.listContent}
+          ListHeaderComponent={
+            totalUnread > 0 ? (
+              <View style={styles.sectionHeader}>
+                <Sparkles size={16} color={colors.accent} />
+                <Text style={styles.sectionTitle}>
+                  {totalUnread} nouveau{totalUnread > 1 ? "x" : ""} message
+                  {totalUnread > 1 ? "s" : ""}
+                </Text>
+              </View>
+            ) : null
+          }
+          renderItem={({ item, index }) => (
+            <ConversationCard
+              conversation={item}
+              delay={80 + index * 35}
+              onPress={() => router.push(`/features/messaging/${item.id}`)}
+              colors={colors}
+            />
+          )}
+          ListEmptyComponent={
+            <MessagingEmptyState
+              title={searchQuery ? "Aucun résultat" : "Aucune conversation"}
+              description={
+                searchQuery
+                  ? "Aucune conversation ne correspond à cette recherche."
+                  : "Commencez une conversation avec vos tuteurs."
+              }
+              actionLabel={searchQuery ? undefined : "Nouveau message"}
+              onAction={
+                searchQuery
+                  ? undefined
+                  : () => router.push("/features/messaging/new")
+              }
+            />
+          }
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -448,23 +470,5 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 11,
       color: "white",
       fontWeight: "700",
-    },
-
-    // Empty State
-    emptyState: {
-      alignItems: "center",
-      paddingVertical: 40,
-    },
-    emptyStateTitle: {
-      fontFamily: FONTS.fredoka,
-      fontSize: 18,
-      color: colors.textPrimary,
-      marginTop: 16,
-      marginBottom: 8,
-    },
-    emptyStateText: {
-      fontSize: 14,
-      color: colors.textSecondary,
-      textAlign: "center",
     },
   });
