@@ -614,109 +614,6 @@ async function seedResources(
         downloads: 0,
       },
     }),
-
-    // ── Images ────────────────────────────────────────────────────────────────
-
-    // 13 — admin — Sciences CM2 image
-    prisma.resource.create({
-      data: {
-        title: "Schéma de la cellule végétale — Annoté",
-        description:
-          "Illustration haute résolution de la cellule végétale avec légendes : chloroplaste, paroi, vacuole, noyau, membrane.",
-        subject: subjects.sciences.name,
-        type: "image",
-        status: "PUBLISHED",
-        fileUrl: "uploads/1774291543330-qfxa4fy7eec.jpeg",
-        fileSize: "2.1 MB",
-        grade: "CM2",
-        isPaid: false,
-        tags: ["cellule", "végétale", "biologie", "schéma", "CM2"],
-        uploaderId: adminUser.id,
-        views: 267,
-        downloads: 74,
-      },
-    }),
-
-    // 14 — admin — Français CM1 image
-    prisma.resource.create({
-      data: {
-        title: "Carte mentale — Les classes grammaticales",
-        description:
-          "Affiche visuelle récapitulant les 9 classes grammaticales du français avec exemples et couleurs distinctives.",
-        subject: subjects.francais.name,
-        type: "image",
-        status: "PUBLISHED",
-        fileUrl: "uploads/1774291678610-reqi188fk2g.jpeg",
-        fileSize: "1.7 MB",
-        grade: "CM1",
-        isPaid: false,
-        tags: ["grammaire", "classes grammaticales", "carte mentale", "CM1"],
-        uploaderId: adminUser.id,
-        views: 198,
-        downloads: 56,
-      },
-    }),
-
-    // 15 — admin — Math CE2 image
-    prisma.resource.create({
-      data: {
-        title: "Poster — Tables de multiplication colorées",
-        description:
-          "Affiche murale A3 avec les tables de 1 à 12, codées par couleur. Idéale pour affichage dans la chambre ou la salle d'étude.",
-        subject: subjects.math.name,
-        type: "image",
-        status: "PUBLISHED",
-        fileUrl: "uploads/1774363481634-u2qfwrwxyz.jpeg",
-        fileSize: "3.2 MB",
-        grade: "CE2",
-        isPaid: false,
-        tags: ["multiplication", "poster", "affiche", "CE2"],
-        uploaderId: adminUser.id,
-        views: 445,
-        downloads: 130,
-      },
-    }),
-
-    // 16 — admin — Anglais 5ème image (paid)
-    prisma.resource.create({
-      data: {
-        title: "Alphabet Phonétique International — Anglais",
-        description:
-          "Tableau complet de l'API anglais avec exemples audio-visuels pour chaque phonème. Indispensable pour la prononciation niveau collège.",
-        subject: subjects.anglais.name,
-        type: "image",
-        status: "PUBLISHED",
-        fileUrl: "uploads/1774363521512-6qpxknw500o.jpeg",
-        fileSize: "2.4 MB",
-        grade: "5ème",
-        isPaid: true,
-        price: 290,
-        tags: ["phonétique", "API", "prononciation", "5ème", "premium"],
-        uploaderId: adminUser.id,
-        views: 189,
-        downloads: 41,
-      },
-    }),
-
-    // 17 — admin — Maternelle / CP
-    prisma.resource.create({
-      data: {
-        title: "Frise des chiffres — Maternelle / CP",
-        description:
-          "Frise numérique illustrée de 0 à 20 avec objets du quotidien correspondants. Impression grand format recommandée.",
-        subject: subjects.math.name,
-        type: "image",
-        status: "PUBLISHED",
-        fileUrl: "uploads/1774366188138-m4c29gfga4.jpeg",
-        fileSize: "1.9 MB",
-        grade: "CP",
-        isPaid: false,
-        tags: ["chiffres", "comptage", "maternelle", "CP", "frise"],
-        uploaderId: adminUser.id,
-        views: 512,
-        downloads: 167,
-      },
-    }),
   ]);
 
   return resources;
@@ -1178,14 +1075,13 @@ async function seedEntitlements(
   console.log("🔑 Orders & entitlements...");
   const { parent } = users;
   const sciencesQuiz = resources[11]; // resource #12 — paid, Sciences
-  const anglaisImg = resources[15]; // resource #16 — paid, Anglais
 
   const order = await prisma.order.create({
     data: {
       parentId: parent.id,
       type: "RESOURCE",
       status: "PAID",
-      amount: sciencesQuiz.price! + anglaisImg.price!,
+      amount: sciencesQuiz.price!,
       currency: "eur",
       items: {
         create: [
@@ -1193,12 +1089,6 @@ async function seedEntitlements(
             resourceId: sciencesQuiz.id,
             description: sciencesQuiz.title,
             unitAmount: sciencesQuiz.price!,
-            quantity: 1,
-          },
-          {
-            resourceId: anglaisImg.id,
-            description: anglaisImg.title,
-            unitAmount: anglaisImg.price!,
             quantity: 1,
           },
         ],
@@ -1209,7 +1099,6 @@ async function seedEntitlements(
   await prisma.resourceEntitlement.createMany({
     data: [
       { parentId: parent.id, resourceId: sciencesQuiz.id, orderId: order.id },
-      { parentId: parent.id, resourceId: anglaisImg.id, orderId: order.id },
     ],
   });
 }
