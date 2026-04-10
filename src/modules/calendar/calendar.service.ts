@@ -1,4 +1,9 @@
-import { ForbiddenError, NotFoundError } from "../../shared/errors/AppError";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../../shared/errors/AppError";
 import { UserRole } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import { resolveChildId } from "../../shared/utils/resolveChildId";
@@ -65,6 +70,73 @@ const resourceInclude = {
     },
   },
 };
+
+const ACTIVE_SESSION_STATUSES = ["ACCEPTED", "SCHEDULED", "COMPLETED"] as const;
+const MAX_SESSION_DURATION_MS = 3 * 60 * 60 * 1000;
+
+function resolveRange(
+  startTimeISO: string,
+  endTimeISO?: string,
+): { start: Date; end: Date } {
+  const start = new Date(startTimeISO);
+  const parsedEnd = endTimeISO ? new Date(endTimeISO) : undefined;
+  const end =
+    parsedEnd && !Number.isNaN(parsedEnd.getTime())
+      ? parsedEnd
+      : new Date(start.getTime() + 60 * 1000);
+
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    throw new ValidationError("Invalid date/time values");
+  }
+
+  if (end <= start) {
+    throw new ValidationError("End time must be after start time");
+  }
+
+  if (end.getTime() - start.getTime() > MAX_SESSION_DURATION_MS) {
+    throw new ValidationError("Session duration cannot exceed 3 hours");
+  }
+
+  return { start, end };
+}
+
+async function assertNoChildScheduleOverlap(
+  tx: typeof prisma,
+  childId: string,
+  start: Date,
+  end: Date,
+  excludeCalendarEventId?: string,
+): Promise<void> {
+  const [sessionConflict, eventConflict] = await Promise.all([
+    tx.session.findFirst({
+      where: {
+        childId,
+        status: { in: [...ACTIVE_SESSION_STATUSES] },
+        startTime: { lt: end },
+        endTime: { gt: start },
+      },
+      select: { id: true },
+    }),
+    tx.calendarEvent.findFirst({
+      where: {
+        childId,
+        ...(excludeCalendarEventId ? { id: { not: excludeCalendarEventId } } : {}),
+        startTime: { lt: end },
+        OR: [
+          { endTime: { gt: start } },
+          { endTime: null, startTime: { gte: start } },
+        ],
+      },
+      select: { id: true },
+    }),
+  ]);
+
+  if (sessionConflict || eventConflict) {
+    throw new ConflictError(
+      "This time slot overlaps with an existing session or event",
+    );
+  }
+}
 
 // ─── Service ─────────────────────────────────────────────────────────────────
 
@@ -187,15 +259,18 @@ export async function createCalendarEvent(
   await assertCanAccessChild(userId, role, data.childId);
 
   const resourceIds = data.resourceIds ?? [];
+  const { start, end } = resolveRange(data.startTime, data.endTime);
 
   return prisma.$transaction(async (tx) => {
+    await assertNoChildScheduleOverlap(tx, data.childId, start, end);
+
     const event = await tx.calendarEvent.create({
       data: {
         childId: data.childId,
         title: data.title,
         description: data.description,
-        startTime: new Date(data.startTime),
-        endTime: data.endTime ? new Date(data.endTime) : undefined,
+        startTime: start,
+        endTime: data.endTime ? end : undefined,
         allDay: data.allDay,
         color: data.color,
         type: data.type,
@@ -242,13 +317,29 @@ export async function updateCalendarEvent(
   await assertCanAccessChild(userId, role, event.childId);
 
   return prisma.$transaction(async (tx) => {
+    const nextStartTime = data.startTime ?? event.startTime.toISOString();
+    const nextEndTime =
+      data.endTime !== undefined
+        ? data.endTime
+        : event.endTime
+          ? event.endTime.toISOString()
+          : undefined;
+    const { start, end } = resolveRange(nextStartTime, nextEndTime);
+
+    await assertNoChildScheduleOverlap(tx, event.childId, start, end, id);
+
     const updated = await tx.calendarEvent.update({
       where: { id },
       data: {
         title: data.title,
         description: data.description,
-        startTime: data.startTime ? new Date(data.startTime) : undefined,
-        endTime: data.endTime ? new Date(data.endTime) : undefined,
+        startTime: data.startTime ? start : undefined,
+        endTime:
+          data.endTime !== undefined
+            ? data.endTime
+              ? end
+              : null
+            : undefined,
         allDay: data.allDay,
         color: data.color,
         completed: data.completed,

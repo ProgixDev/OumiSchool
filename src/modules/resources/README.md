@@ -16,6 +16,14 @@ Directory: `src/modules/resources`
 - Service capabilities: archiveResource, getResource, getResourceWithEntitlement, getSecureDownloadPath, incrementDownload, incrementView, listResources, updateResource, uploadResource
 - Repository operations: archiveResource, createResource, findAllForAdmin, findById, findPublished, incrementDownloadCount, incrementViewCount, updateResource
 
+## Access rules
+
+- No parent/child has default access to a resource.
+- Access requires a `ResourceEntitlement` (library entitlement for free resources, purchase entitlement for paid resources).
+- Free resources must be added via `POST /resources/:id/add-to-library` before download/view.
+- Free-library add is allowed only with active subscription + `includesFreeResources=true` and within monthly `maxResourceDownloads` quota (`0` = unlimited).
+- Paid resources are never included for free by subscription flags; paid access is granted after purchase entitlement is created.
+
 ## Routes
 
 ### Route Guards / Middleware

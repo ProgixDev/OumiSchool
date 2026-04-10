@@ -209,26 +209,18 @@ export async function createResourceIntent(
     throw new ConflictError("Resource already purchased");
   }
 
-  const isPlatformResource = resource.uploaderId
-    ? await prisma.user
-        .findUnique({ where: { id: resource.uploaderId } })
-        .then((u) => u?.role === UserRole.ADMIN)
-    : false;
-
-  if (isPlatformResource) {
-    const subscription = await prisma.subscription.findFirst({
-      where: {
-        parentId: parent.id,
-        status: SubscriptionStatus.ACTIVE,
-        expiresAt: { gt: new Date() },
-      },
-      include: { plan: true },
-    });
-    if (subscription?.plan.includesPaidResources) {
-      throw new ConflictError(
-        "Votre abonnement inclut déjà l'accès à cette ressource payante",
-      );
-    }
+  const subscription = await prisma.subscription.findFirst({
+    where: {
+      parentId: parent.id,
+      status: SubscriptionStatus.ACTIVE,
+      expiresAt: { gt: new Date() },
+    },
+    include: { plan: true },
+  });
+  if (!subscription || !subscription.plan.includesPaidResources) {
+    throw new ForbiddenError(
+      "Votre abonnement ne permet pas d'acheter des ressources payantes.",
+    );
   }
 
   const customerId = await getOrCreateStripeCustomer(parent);
@@ -272,10 +264,14 @@ function computePlanFeatureLabels(plan: {
   if (plan.maxChildren === null) features.add("Enfants illimités");
   else if (plan.maxChildren === 1) features.add("1 enfant");
   else features.add(`Jusqu'à ${plan.maxChildren} enfants`);
-  if (plan.includesFreeResources) features.add("Ressources gratuites");
-  if (plan.includesPaidResources) features.add("Ressources payantes incluses");
+  if (plan.includesFreeResources)
+    features.add("Ajout de ressources gratuites à la bibliothèque");
+  if (plan.includesPaidResources)
+    features.add("Achat de ressources payantes autorisé");
   if (plan.maxResourceDownloads > 0)
-    features.add(`${plan.maxResourceDownloads} téléchargements/mois`);
+    features.add(
+      `${plan.maxResourceDownloads} ajouts de ressources gratuites/mois`,
+    );
   if (plan.hasPrioritySupport) features.add("Support prioritaire");
   if (plan.hasAdvancedAnalytics) features.add("Analytics avancés");
   return features;

@@ -38,6 +38,7 @@ Directory: `src/modules/payments`
 - Controller handler: `createResourceIntent`
 - Expected payload/query/params: No explicit validate() schema in route
 - Response behavior: Controller-defined status/body
+- Business rule: parent must have an active subscription with `includesPaidResources=true` to create a paid-resource intent; payment success then creates resource entitlement.
 
 ### POST /payments/subscriptions/create-intent
 

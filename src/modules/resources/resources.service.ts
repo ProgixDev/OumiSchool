@@ -95,32 +95,16 @@ export async function listResources(
     : await repo.findPublished(filters);
 
   let entitledIds = new Set<string>();
-  let hasPaidAccess = false;
-  let hasFreeAccess = false;
 
   if (userId && !isOwner) {
     const resolved = await resolveParentForUser(userId);
     if (resolved) {
       const parentId = resolved.id;
-      const [entitlements, sub] = await Promise.all([
-        prisma.resourceEntitlement.findMany({
-          where: { parentId },
-          select: { resourceId: true },
-        }),
-        prisma.subscription.findFirst({
-          where: { parentId },
-          include: { plan: true },
-        }),
-      ]);
-
+      const entitlements = await prisma.resourceEntitlement.findMany({
+        where: { parentId },
+        select: { resourceId: true },
+      });
       entitledIds = new Set(entitlements.map((e) => e.resourceId));
-
-      const hasActiveSub =
-        sub?.status === SubscriptionStatus.ACTIVE &&
-        new Date(sub.expiresAt) >= new Date();
-
-      hasPaidAccess = hasActiveSub && sub!.plan.includesPaidResources;
-      hasFreeAccess = hasActiveSub && sub!.plan.includesFreeResources;
     }
   }
 
@@ -241,15 +225,7 @@ export async function listResources(
   return records.map((record) => {
     let hasEntitlement = false;
     if (!isOwner) {
-      if (record.isPaid) {
-        // Platform (admin) paid resources are included with the plan;
-        // tutor paid resources require a purchased entitlement.
-        const isPlatform = record.uploader?.role === UserRole.ADMIN;
-        hasEntitlement =
-          entitledIds.has(record.id) || (isPlatform && hasPaidAccess);
-      } else {
-        hasEntitlement = entitledIds.has(record.id) || hasFreeAccess;
-      }
+      hasEntitlement = entitledIds.has(record.id);
     }
 
     const base = { ...stripFileUrl(record), hasEntitlement };
@@ -426,26 +402,7 @@ export async function incrementDownload(id: string): Promise<ResourceRecord> {
   return repo.incrementDownloadCount(id);
 }
 
-async function hasPaidResourceAccess(parentId: string): Promise<boolean> {
-  const parent = await prisma.parent.findFirst({
-    where: { id: parentId },
-    include: {
-      subscription: {
-        include: {
-          plan: true,
-        },
-      },
-    },
-  });
-
-  if (!parent?.subscription) return false;
-  if (parent.subscription.status !== SubscriptionStatus.ACTIVE) return false;
-  if (new Date(parent.subscription.expiresAt) < new Date()) return false;
-
-  return parent.subscription.plan.includesPaidResources;
-}
-
-async function checkDownloadQuota(parentId: string): Promise<void> {
+async function checkFreeLibraryAddQuota(parentId: string): Promise<void> {
   const parent = await prisma.parent.findFirst({
     where: { id: parentId },
     include: {
@@ -461,8 +418,8 @@ async function checkDownloadQuota(parentId: string): Promise<void> {
   if (parent.subscription.status !== SubscriptionStatus.ACTIVE) return;
   if (new Date(parent.subscription.expiresAt) < new Date()) return;
 
-  const maxDownloads = parent.subscription.plan.maxResourceDownloads;
-  if (maxDownloads === 0) return;
+  const maxAdds = parent.subscription.plan.maxResourceDownloads;
+  if (maxAdds === 0) return;
 
   const now = new Date();
   const year = now.getFullYear();
@@ -474,14 +431,14 @@ async function checkDownloadQuota(parentId: string): Promise<void> {
     },
   });
 
-  if (quota && quota.downloads >= maxDownloads) {
+  if (quota && quota.downloads >= maxAdds) {
     throw new ForbiddenError(
-      `Vous avez atteint votre limite de téléchargements (${maxDownloads} par mois). Veuillez升级 votre plan pour plus de téléchargements.`,
+      `Vous avez atteint votre limite d'ajouts de ressources gratuites (${maxAdds} par mois). Veuillez升级 votre plan pour en ajouter davantage.`,
     );
   }
 }
 
-async function incrementDownloadQuota(parentId: string): Promise<void> {
+async function incrementFreeLibraryAddQuota(parentId: string): Promise<void> {
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth() + 1;
@@ -499,12 +456,6 @@ async function incrementDownloadQuota(parentId: string): Promise<void> {
       month,
       downloads: 1,
     },
-  });
-}
-
-function isPlatformResource(uploaderId: string): Promise<boolean> {
-  return prisma.user.findUnique({ where: { id: uploaderId } }).then((user) => {
-    return user?.role === UserRole.ADMIN;
   });
 }
 
@@ -541,41 +492,24 @@ export async function getSecureDownloadPath(
   }
   const parentId = resolved.id;
 
-  const sub = await prisma.subscription.findFirst({
-    where: { parentId },
-    include: { plan: true },
-  });
-  const hasActiveSub =
-    sub?.status === SubscriptionStatus.ACTIVE &&
-    new Date(sub.expiresAt) >= new Date();
-
   if (!resource.isPaid) {
-    if (!hasActiveSub || !sub!.plan.includesFreeResources) {
+    const entitlement = await prisma.resourceEntitlement.findUnique({
+      where: { parentId_resourceId: { parentId, resourceId } },
+    });
+    if (!entitlement) {
       throw new ForbiddenError(
-        "Votre abonnement ne permet pas l'accès aux ressources gratuites.",
+        "Ajoutez cette ressource gratuite à votre bibliothèque avant de la télécharger.",
       );
     }
-    await checkDownloadQuota(parentId);
-    await incrementDownloadQuota(parentId);
   } else {
-    const isPlatform = await isPlatformResource(resource.uploaderId);
-
-    if (!isPlatform) {
-      const entitlement = await prisma.resourceEntitlement.findUnique({
-        where: { parentId_resourceId: { parentId, resourceId } },
-      });
-      if (!entitlement) {
-        throw new ForbiddenError("Purchase required to download this resource");
-      }
-      if (entitlement.expiresAt && entitlement.expiresAt < new Date()) {
-        throw new ForbiddenError("Resource entitlement has expired");
-      }
-    } else {
-      if (!hasActiveSub || !sub!.plan.includesPaidResources) {
-        throw new ForbiddenError(
-          "Ce ressource payante nécessite un abonnement incluant l'accès aux ressources payantes",
-        );
-      }
+    const entitlement = await prisma.resourceEntitlement.findUnique({
+      where: { parentId_resourceId: { parentId, resourceId } },
+    });
+    if (!entitlement) {
+      throw new ForbiddenError("Purchase required to download this resource");
+    }
+    if (entitlement.expiresAt && entitlement.expiresAt < new Date()) {
+      throw new ForbiddenError("Resource entitlement has expired");
     }
   }
 
@@ -607,7 +541,7 @@ export async function getResourceWithEntitlement(
     return { ...resource, hasEntitlement: true };
   }
 
-  if (userId && resource.isPaid) {
+  if (userId) {
     const resolved = await resolveParentForUser(userId);
     if (resolved) {
       const parentId = resolved.id;
@@ -617,32 +551,6 @@ export async function getResourceWithEntitlement(
         },
       });
       hasEntitlement = !!ent;
-
-      if (!hasEntitlement) {
-        const isPlatform = await isPlatformResource(
-          (await repo.findById(resourceId))!.uploaderId,
-        );
-        if (isPlatform) {
-          hasEntitlement = await hasPaidResourceAccess(parentId);
-        }
-      }
-    }
-  } else if (!resource.isPaid) {
-    if (userId) {
-      const resolved = await resolveParentForUser(userId);
-      if (resolved) {
-        const parentId = resolved.id;
-        const sub = await prisma.subscription.findFirst({
-          where: { parentId },
-          include: { plan: true },
-        });
-        hasEntitlement =
-          sub?.status === SubscriptionStatus.ACTIVE &&
-          new Date(sub.expiresAt) >= new Date() &&
-          sub.plan.includesFreeResources;
-      }
-    } else {
-      hasEntitlement = false;
     }
   }
 
@@ -694,6 +602,8 @@ export async function addToLibrary(
   });
   if (existing) return;
 
+  await checkFreeLibraryAddQuota(parent.id);
+
   await prisma.resourceEntitlement.create({
     data: {
       parentId: parent.id,
@@ -701,6 +611,8 @@ export async function addToLibrary(
       orderId: null,
     },
   });
+
+  await incrementFreeLibraryAddQuota(parent.id);
 }
 
 /**
@@ -735,41 +647,21 @@ export async function generateViewToken(
     }
     const parentId = resolved.id;
 
-    const sub = await prisma.subscription.findFirst({
-      where: { parentId },
-      include: { plan: true },
+    const entitlement = await prisma.resourceEntitlement.findUnique({
+      where: {
+        parentId_resourceId: { parentId, resourceId },
+      },
     });
-    const hasActiveSub =
-      sub?.status === SubscriptionStatus.ACTIVE &&
-      new Date(sub.expiresAt) >= new Date();
 
-    if (!resource.isPaid) {
-      if (!hasActiveSub || !sub!.plan.includesFreeResources) {
-        throw new ForbiddenError(
-          "Votre abonnement ne permet pas l'accès aux ressources gratuites.",
-        );
-      }
-    } else {
-      const isPlatform = await isPlatformResource(resource.uploaderId);
-      if (!isPlatform) {
-        const entitlement = await prisma.resourceEntitlement.findUnique({
-          where: {
-            parentId_resourceId: { parentId, resourceId },
-          },
-        });
-        if (!entitlement) {
-          throw new ForbiddenError("Purchase required to access this resource");
-        }
-        if (entitlement.expiresAt && entitlement.expiresAt < new Date()) {
-          throw new ForbiddenError("Resource entitlement has expired");
-        }
-      } else {
-        if (!hasActiveSub || !sub!.plan.includesPaidResources) {
-          throw new ForbiddenError(
-            "Ce ressource payante nécessite un abonnement incluant l'accès aux ressources payantes",
-          );
-        }
-      }
+    if (!entitlement) {
+      throw new ForbiddenError(
+        resource.isPaid
+          ? "Purchase required to access this resource"
+          : "Ajoutez cette ressource gratuite à votre bibliothèque avant d'y accéder.",
+      );
+    }
+    if (entitlement.expiresAt && entitlement.expiresAt < new Date()) {
+      throw new ForbiddenError("Resource entitlement has expired");
     }
   }
 
