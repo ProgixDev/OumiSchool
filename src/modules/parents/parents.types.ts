@@ -37,10 +37,6 @@ export const RequestDeletionSchema = z.object({
   reason: z.string().min(3).max(500).optional(),
 });
 
-export const AssignChildLessonSchema = z.object({
-  lessonId: z.string().uuid(),
-});
-
 export const SetChildEnrolledSubjectsSchema = z.object({
   subjectIds: z.array(z.string().uuid()),
 });
@@ -55,7 +51,6 @@ export type UpdateParentProfileInput = z.infer<
   typeof UpdateParentProfileSchema
 >;
 export type RequestDeletionInput = z.infer<typeof RequestDeletionSchema>;
-export type AssignChildLessonInput = z.infer<typeof AssignChildLessonSchema>;
 export type SetChildEnrolledSubjectsInput = z.infer<
   typeof SetChildEnrolledSubjectsSchema
 >;

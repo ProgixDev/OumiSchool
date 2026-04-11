@@ -9,6 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Parent & Tutor Lesson Authorship:** Lessons are no longer tutor-exclusive — both parents and tutors can now create, edit, and delete their own reusable lessons
+  - `Lesson` model: `tutorId` replaced with `userId` (FK to `User`), lesson ownership derived from the authenticated user's role
+  - `Lesson.grade String?` added — free-form grade level (e.g. "CE2", "CM1") matching the `Resource.grade` pattern
+  - `POST /lessons`, `PUT /lessons/:id`, `DELETE /lessons/:id` now accept `PARENT`, `TUTOR`, and `ADMIN` roles; ownership check switched from `tutorId` → `userId` equality
+  - New `GET /lessons/my` — returns the caller's own lessons (any role)
+  - New `GET /lessons/:id/usage` — returns `{ calendarEventCount: number }` so clients can warn before editing a lesson that's already scheduled
+  - `ListLessonsQuerySchema`: `tutorId` filter renamed to `userId`
+  - Tutor series ownership (`LessonSeries.tutorId`) still validated when `seriesId` is provided on create
+
+- **Lesson ↔ Calendar Event Integration:** `CalendarEvent` gained an optional `lessonId` reference so scheduled self-directed sessions can carry reusable lesson content
+  - New `lessonId String?` column on `CalendarEvent` with index and FK relation to `Lesson`
+  - `CreateCalendarEventSchema` and `UpdateCalendarEventSchema` accept `lessonId` (nullable on update to allow clearing)
+  - `calendar.service.getCalendarEvents`, `getCalendarEvent`, `createCalendarEvent`, and `updateCalendarEvent` include the full lesson + materials in the response payload via extended `resourceInclude`
+
+### Changed
+
+- **`LessonMaterial` simplified:** Dropped `soldSeparately Boolean` — tutor monetization via per-material flags was unused in the UI and complicated the parent-authored lesson flow
+- **`Lesson` simplified:** Dropped `duration String?` — session timing now lives exclusively on the calendar event, not the lesson content
+- **Seed:** Tutor-authored lessons now use `userId` and drop `duration`/`soldSeparately`; new parent-authored sample lessons added (Révision fractions CE2, Lecture du soir CM1); two seeded calendar events now reference parent lessons via `lessonId` to demonstrate the end-to-end flow
+
+### Removed
+
+- **`ChildLessonAssignment` model and direct-assignment routes:** Parents previously assigned lessons to children without any temporal context, leaving the child without a "when" — replaced entirely by scheduling lessons via calendar events
+  - `ChildLessonAssignment` model dropped from Prisma schema along with `Child.lessonAssignments` and `Lesson.assignments` relations
+  - `GET/POST/DELETE /parents/children/:id/lessons` routes removed
+  - `assignLessonToChild`, `listChildLessons`, `removeLessonFromChild` removed from `parents.service.ts`
+  - `assignLessonToChild`, `listChildAssignedLessons`, `removeChildLessonAssignment` removed from `parents.repo.ts`
+  - `findChildAssignedLessons` removed from `lessons.repo.ts`; `GET /lessons/assigned` child-facing route removed
+  - `AssignChildLessonSchema` / `AssignChildLessonInput` removed from `parents.types.ts`
+
 - **Self-Directed Sessions Backend (C11):** Calendar events can now represent autonomous child study sessions with attached resources
   - New `CalendarEventResource` join model linking `CalendarEvent` to `Resource` (cascade delete, unique constraint per pair)
   - `CalendarEvent` extended with `type String @default("event")` (values: `event | self_directed`) and `subjectId String?` (soft reference to `Subject.id`, no FK per project convention)

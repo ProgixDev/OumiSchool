@@ -10,12 +10,14 @@ export const CreateCalendarEventSchema = z.object({
   color: z.string().optional(),
   type: z.enum(["event", "self_directed"]).default("event"),
   subjectId: z.string().uuid().optional(),
+  lessonId: z.string().uuid().optional(),
   resourceIds: z.array(z.string().uuid()).optional().default([]),
 });
 
 export const UpdateCalendarEventSchema =
   CreateCalendarEventSchema.partial().extend({
     completed: z.boolean().optional(),
+    lessonId: z.string().uuid().nullable().optional(),
     resourceIds: z.array(z.string().uuid()).optional(),
   });
 

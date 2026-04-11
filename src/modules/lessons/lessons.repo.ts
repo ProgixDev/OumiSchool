@@ -61,12 +61,12 @@ export function deleteSeries(id: string, db: DbClient = prisma) {
 // ─── Lessons ─────────────────────────────────────────────────────────────────
 
 export function findAllLessons(
-  filters: { tutorId?: string; seriesId?: string; subjectId?: string } = {},
+  filters: { userId?: string; seriesId?: string; subjectId?: string } = {},
   db: DbClient = prisma,
 ) {
   return db.lesson.findMany({
     where: {
-      ...(filters.tutorId ? { tutorId: filters.tutorId } : {}),
+      ...(filters.userId ? { userId: filters.userId } : {}),
       ...(filters.seriesId ? { seriesId: filters.seriesId } : {}),
       ...(filters.subjectId ? { subjectId: filters.subjectId } : {}),
     },
@@ -83,7 +83,6 @@ export function createLesson(
   data: Omit<Prisma.LessonUncheckedCreateInput, "materials">,
   materials: Array<{
     title: string;
-    soldSeparately: boolean;
     resourceId?: string;
   }>,
   db: DbClient = prisma,
@@ -113,7 +112,6 @@ export async function replaceLessonMaterials(
   lessonId: string,
   materials: Array<{
     title: string;
-    soldSeparately: boolean;
     resourceId?: string;
   }>,
 ) {
@@ -125,17 +123,11 @@ export async function replaceLessonMaterials(
   ]);
 }
 
-export function findChildAssignedLessons(
-  userId: string,
+export function countLessonCalendarEvents(
+  lessonId: string,
   db: DbClient = prisma,
 ) {
-  return db.childLessonAssignment.findMany({
-    where: { child: { userId } },
-    include: {
-      lesson: { include: lessonInclude },
-    },
-    orderBy: { assignedAt: "desc" },
-  });
+  return db.calendarEvent.count({ where: { lessonId } });
 }
 
 export function findTutorLessonsGrouped(

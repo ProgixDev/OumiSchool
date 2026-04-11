@@ -6,7 +6,6 @@ import { validate } from "../../middleware/validation.middleware";
 import { UserRole } from "../../shared/constants/enums";
 import * as controller from "./parents.controller";
 import {
-  AssignChildLessonSchema,
   CreateChildSchema,
   MutateChildEnrolledSubjectSchema,
   RequestDeletionSchema,
@@ -66,16 +65,6 @@ router.patch(
   "/children/:id/enrolled-subjects/remove",
   validate(MutateChildEnrolledSubjectSchema),
   asyncHandler(controller.removeChildEnrolledSubject),
-);
-router.get("/children/:id/lessons", asyncHandler(controller.listChildLessons));
-router.post(
-  "/children/:id/lessons",
-  validate(AssignChildLessonSchema),
-  asyncHandler(controller.assignLessonToChild),
-);
-router.delete(
-  "/children/:id/lessons/:lessonId",
-  asyncHandler(controller.removeLessonFromChild),
 );
 router.delete("/children/:id", asyncHandler(controller.deleteChild));
 router.get("/children/:id/progress", asyncHandler(controller.getChildProgress));

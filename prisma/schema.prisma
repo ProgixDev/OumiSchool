@@ -49,6 +49,7 @@ model User {
   conversationMembers ConversationParticipant[]
   uploadedResources   Resource[]
   chatSessions        ChatSession[]
+  lessons             Lesson[]
 
   @@index([email])
   @@index([role])
@@ -121,7 +122,6 @@ model Child {
   performanceRecords PerformanceRecord[]
   reviews            Review[]
   calendarEvents     CalendarEvent[]
-  lessonAssignments  ChildLessonAssignment[]
 
   @@index([parentId])
 }
@@ -155,7 +155,6 @@ model Tutor {
   sessions       Session[]
   revenues       Revenue[]
   lessonSeries   LessonSeries[]
-  lessons        Lesson[]
   reviews        Review[]
   payouts        Payout[]
   payoutMethods  TutorPayoutMethod[]
@@ -296,46 +295,32 @@ model LessonSeries {
 
 model Lesson {
   id            String        @id @default(uuid())
-  tutorId       String
-  tutor         Tutor         @relation(fields: [tutorId], references: [id])
+  userId        String
+  user          User          @relation(fields: [userId], references: [id])
   subjectId     String // references Subject.id
   seriesId      String?
   series        LessonSeries? @relation(fields: [seriesId], references: [id])
   title         String
   description   String?
-  duration      String? // e.g. "45 min"
+  grade         String?
   orderInSeries Int?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  materials   LessonMaterial[]
-  assignments ChildLessonAssignment[]
+  materials      LessonMaterial[]
+  calendarEvents CalendarEvent[]
 
-  @@index([tutorId])
+  @@index([userId])
   @@index([subjectId])
   @@index([seriesId])
 }
 
 model LessonMaterial {
-  id             String  @id @default(uuid())
-  lessonId       String
-  lesson         Lesson  @relation(fields: [lessonId], references: [id])
-  title          String
-  soldSeparately Boolean @default(false)
-  resourceId     String? // optional link to Resource.id
-}
-
-model ChildLessonAssignment {
-  id         String   @id @default(uuid())
-  childId    String
-  child      Child    @relation(fields: [childId], references: [id])
+  id         String  @id @default(uuid())
   lessonId   String
-  lesson     Lesson   @relation(fields: [lessonId], references: [id])
-  assignedAt DateTime @default(now())
-
-  @@unique([childId, lessonId])
-  @@index([childId])
-  @@index([lessonId])
+  lesson     Lesson  @relation(fields: [lessonId], references: [id])
+  title      String
+  resourceId String? // optional link to Resource.id
 }
 
 ///////////////////////////
@@ -630,6 +615,8 @@ model CalendarEvent {
   completed   Boolean   @default(false)
   type        String    @default("event") // CalendarEventType: event | self_directed
   subjectId   String? // references Subject.id (no FK, follows project convention)
+  lessonId    String?
+  lesson      Lesson?   @relation(fields: [lessonId], references: [id])
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -638,6 +625,7 @@ model CalendarEvent {
   @@index([childId])
   @@index([startTime])
   @@index([type])
+  @@index([lessonId])
 }
 
 model CalendarEventResource {

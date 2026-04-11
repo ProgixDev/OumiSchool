@@ -19,7 +19,7 @@ async function requireTutorId(userId: string): Promise<string> {
   return tutor.id;
 }
 
-function assertOwnerOrAdmin(
+function assertSeriesOwnerOrAdmin(
   resourceTutorId: string,
   requestingTutorId: string | null,
   role: string,
@@ -28,6 +28,19 @@ function assertOwnerOrAdmin(
   if (resourceTutorId !== requestingTutorId) {
     throw new ForbiddenError(
       "Only the owning tutor or an admin can modify this resource",
+    );
+  }
+}
+
+function assertLessonOwnerOrAdmin(
+  resourceUserId: string,
+  requestingUserId: string,
+  role: string,
+): void {
+  if (role === UserRole.ADMIN) return;
+  if (resourceUserId !== requestingUserId) {
+    throw new ForbiddenError(
+      "Only the lesson owner or an admin can modify this resource",
     );
   }
 }
@@ -62,7 +75,7 @@ export async function updateSeries(
   if (!series) throw new NotFoundError("Lesson series not found");
 
   const tutorId = role === UserRole.ADMIN ? null : await requireTutorId(userId);
-  assertOwnerOrAdmin(series.tutorId, tutorId, role);
+  assertSeriesOwnerOrAdmin(series.tutorId, tutorId, role);
 
   return repo.updateSeries(id, data);
 }
@@ -72,7 +85,7 @@ export async function deleteSeries(userId: string, role: string, id: string) {
   if (!series) throw new NotFoundError("Lesson series not found");
 
   const tutorId = role === UserRole.ADMIN ? null : await requireTutorId(userId);
-  assertOwnerOrAdmin(series.tutorId, tutorId, role);
+  assertSeriesOwnerOrAdmin(series.tutorId, tutorId, role);
 
   await repo.deleteSeries(id);
 }
@@ -83,10 +96,21 @@ export function listLessons(filters: ListLessonsQuery = {}) {
   return repo.findAllLessons(filters);
 }
 
+export function getMyLessons(userId: string) {
+  return repo.findAllLessons({ userId });
+}
+
 export async function getLessonById(id: string) {
   const lesson = await repo.findLessonById(id);
   if (!lesson) throw new NotFoundError("Lesson not found");
   return lesson;
+}
+
+export async function getLessonUsage(id: string) {
+  const lesson = await repo.findLessonById(id);
+  if (!lesson) throw new NotFoundError("Lesson not found");
+  const calendarEventCount = await repo.countLessonCalendarEvents(id);
+  return { calendarEventCount };
 }
 
 export async function getTutorLessonsGrouped(tutorId: string) {
@@ -94,9 +118,9 @@ export async function getTutorLessonsGrouped(tutorId: string) {
 }
 
 export async function createLesson(userId: string, data: CreateLessonInput) {
-  const tutorId = await requireTutorId(userId);
-
+  // Series is tutor-only — validate ownership when provided
   if (data.seriesId) {
+    const tutorId = await requireTutorId(userId);
     const series = await repo.findSeriesById(data.seriesId);
     if (!series || series.tutorId !== tutorId) {
       throw new ForbiddenError(
@@ -106,7 +130,7 @@ export async function createLesson(userId: string, data: CreateLessonInput) {
   }
 
   const { materials = [], ...lessonData } = data;
-  return repo.createLesson({ tutorId, ...lessonData }, materials);
+  return repo.createLesson({ userId, ...lessonData }, materials);
 }
 
 export async function updateLesson(
@@ -118,8 +142,7 @@ export async function updateLesson(
   const lesson = await repo.findLessonById(id);
   if (!lesson) throw new NotFoundError("Lesson not found");
 
-  const tutorId = role === UserRole.ADMIN ? null : await requireTutorId(userId);
-  assertOwnerOrAdmin(lesson.tutorId, tutorId, role);
+  assertLessonOwnerOrAdmin(lesson.userId, userId, role);
 
   const { materials, ...lessonData } = data;
 
@@ -130,16 +153,11 @@ export async function updateLesson(
   return repo.updateLesson(id, lessonData);
 }
 
-export function getChildAssignedLessons(userId: string) {
-  return repo.findChildAssignedLessons(userId);
-}
-
 export async function deleteLesson(userId: string, role: string, id: string) {
   const lesson = await repo.findLessonById(id);
   if (!lesson) throw new NotFoundError("Lesson not found");
 
-  const tutorId = role === UserRole.ADMIN ? null : await requireTutorId(userId);
-  assertOwnerOrAdmin(lesson.tutorId, tutorId, role);
+  assertLessonOwnerOrAdmin(lesson.userId, userId, role);
 
   await repo.deleteLesson(id);
 }

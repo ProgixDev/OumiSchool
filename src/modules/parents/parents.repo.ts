@@ -119,52 +119,6 @@ export function requestParentDeletion(
   });
 }
 
-export function findLessonById(id: string, db: DbClient = prisma) {
-  return db.lesson.findUnique({ where: { id } });
-}
-
-export function assignLessonToChild(
-  childId: string,
-  lessonId: string,
-  db: DbClient = prisma,
-) {
-  return db.childLessonAssignment.upsert({
-    where: { childId_lessonId: { childId, lessonId } },
-    update: {},
-    create: { childId, lessonId },
-    include: {
-      lesson: {
-        include: { series: true },
-      },
-    },
-  });
-}
-
-export function listChildAssignedLessons(
-  childId: string,
-  db: DbClient = prisma,
-) {
-  return db.childLessonAssignment.findMany({
-    where: { childId },
-    include: {
-      lesson: {
-        include: { series: true },
-      },
-    },
-    orderBy: { assignedAt: "desc" },
-  });
-}
-
-export function removeChildLessonAssignment(
-  childId: string,
-  lessonId: string,
-  db: DbClient = prisma,
-) {
-  return db.childLessonAssignment.delete({
-    where: { childId_lessonId: { childId, lessonId } },
-  });
-}
-
 export interface ChildProgress {
   progress: number;
   lessonsCompleted: number;

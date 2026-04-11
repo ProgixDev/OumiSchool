@@ -51,10 +51,10 @@ seriesRouter.delete(
 export const lessonsRouter = Router();
 
 lessonsRouter.get(
-  "/assigned",
+  "/my",
   authenticate,
-  requireRole(UserRole.CHILD),
-  asyncHandler(controller.getMyAssignedLessons),
+  requireRole(UserRole.PARENT, UserRole.TUTOR, UserRole.ADMIN),
+  asyncHandler(controller.getMyLessons),
 );
 
 lessonsRouter.get(
@@ -63,24 +63,29 @@ lessonsRouter.get(
   asyncHandler(controller.listLessons),
 );
 lessonsRouter.get("/:id", asyncHandler(controller.getLesson));
+lessonsRouter.get(
+  "/:id/usage",
+  authenticate,
+  asyncHandler(controller.getLessonUsage),
+);
 
 lessonsRouter.post(
   "/",
   authenticate,
-  requireRole(UserRole.TUTOR, UserRole.ADMIN),
+  requireRole(UserRole.PARENT, UserRole.TUTOR, UserRole.ADMIN),
   validate(CreateLessonSchema),
   asyncHandler(controller.createLesson),
 );
 lessonsRouter.put(
   "/:id",
   authenticate,
-  requireRole(UserRole.TUTOR, UserRole.ADMIN),
+  requireRole(UserRole.PARENT, UserRole.TUTOR, UserRole.ADMIN),
   validate(UpdateLessonSchema),
   asyncHandler(controller.updateLesson),
 );
 lessonsRouter.delete(
   "/:id",
   authenticate,
-  requireRole(UserRole.TUTOR, UserRole.ADMIN),
+  requireRole(UserRole.PARENT, UserRole.TUTOR, UserRole.ADMIN),
   asyncHandler(controller.deleteLesson),
 );

@@ -53,7 +53,7 @@ async function assertCanAccessChild(
   throw new ForbiddenError("Not authorized");
 }
 
-// ─── Resource include shape ───────────────────────────────────────────────────
+// ─── Resource / lesson include shape ──────────────────────────────────────────
 
 const resourceInclude = {
   resources: {
@@ -67,6 +67,11 @@ const resourceInclude = {
           subject: true,
         },
       },
+    },
+  },
+  lesson: {
+    include: {
+      materials: true,
     },
   },
 };
@@ -120,7 +125,9 @@ async function assertNoChildScheduleOverlap(
     tx.calendarEvent.findFirst({
       where: {
         childId,
-        ...(excludeCalendarEventId ? { id: { not: excludeCalendarEventId } } : {}),
+        ...(excludeCalendarEventId
+          ? { id: { not: excludeCalendarEventId } }
+          : {}),
         startTime: { lt: end },
         OR: [
           { endTime: { gt: start } },
@@ -226,6 +233,8 @@ export async function getCalendarEvents(
     completed: e.completed,
     allDay: e.allDay,
     description: e.description,
+    lessonId: e.lessonId,
+    lesson: e.lesson,
     resources: e.resources.map((r) => r.resource),
   }));
 
@@ -247,6 +256,7 @@ export async function getCalendarEvent(
   await assertCanAccessChild(userId, role, event.childId);
   return {
     ...event,
+    lesson: event.lesson,
     resources: event.resources.map((r) => r.resource),
   };
 }
@@ -275,7 +285,9 @@ export async function createCalendarEvent(
         color: data.color,
         type: data.type,
         subjectId: data.subjectId,
+        lessonId: data.lessonId,
       },
+      include: { lesson: { include: { materials: true } } },
     });
 
     if (resourceIds.length > 0) {
@@ -335,17 +347,15 @@ export async function updateCalendarEvent(
         description: data.description,
         startTime: data.startTime ? start : undefined,
         endTime:
-          data.endTime !== undefined
-            ? data.endTime
-              ? end
-              : null
-            : undefined,
+          data.endTime !== undefined ? (data.endTime ? end : null) : undefined,
         allDay: data.allDay,
         color: data.color,
         completed: data.completed,
         type: data.type,
         subjectId: data.subjectId,
+        ...(data.lessonId !== undefined ? { lessonId: data.lessonId } : {}),
       },
+      include: { lesson: { include: { materials: true } } },
     });
 
     const resourceSelect = {

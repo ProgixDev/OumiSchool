@@ -11,7 +11,6 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/db/prisma";
 import { createUser } from "../auth/auth.repo";
 import {
-  AssignChildLessonInput,
   ChildRecord,
   CreateChildInput,
   MutateChildEnrolledSubjectInput,
@@ -366,56 +365,6 @@ export async function requestAccountDeletion(
 ): Promise<ParentProfile> {
   await requireParent(userId);
   return repo.requestParentDeletion(userId, reason);
-}
-
-export async function assignLessonToChild(
-  userId: string,
-  childId: string,
-  data: AssignChildLessonInput,
-) {
-  const parent = await requireParent(userId);
-  const child = await repo.findChildById(childId);
-  if (!child) {
-    throw new NotFoundError("Child not found");
-  }
-  ensureOwnership(child, parent.id);
-
-  const lesson = await repo.findLessonById(data.lessonId);
-  if (!lesson) {
-    throw new NotFoundError("Lesson not found");
-  }
-
-  return repo.assignLessonToChild(childId, data.lessonId);
-}
-
-export async function listChildLessons(userId: string, childId: string) {
-  const parent = await requireParent(userId);
-  const child = await repo.findChildById(childId);
-  if (!child) {
-    throw new NotFoundError("Child not found");
-  }
-  ensureOwnership(child, parent.id);
-
-  return repo.listChildAssignedLessons(childId);
-}
-
-export async function removeLessonFromChild(
-  userId: string,
-  childId: string,
-  lessonId: string,
-): Promise<void> {
-  const parent = await requireParent(userId);
-  const child = await repo.findChildById(childId);
-  if (!child) {
-    throw new NotFoundError("Child not found");
-  }
-  ensureOwnership(child, parent.id);
-
-  try {
-    await repo.removeChildLessonAssignment(childId, lessonId);
-  } catch {
-    throw new NotFoundError("Assigned lesson not found");
-  }
 }
 
 export async function getChildProgress(

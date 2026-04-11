@@ -55,7 +55,8 @@ async function clearAll() {
   await prisma.review.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.performanceRecord.deleteMany();
-  await prisma.childLessonAssignment.deleteMany();
+  await prisma.calendarEventResource.deleteMany();
+  await prisma.calendarEvent.deleteMany();
   await prisma.lessonMaterial.deleteMany();
   await prisma.lesson.deleteMany();
   await prisma.lessonSeries.deleteMany();
@@ -627,10 +628,10 @@ async function seedLessons(
   resources: Awaited<ReturnType<typeof seedResources>>,
 ) {
   console.log("📖 Lesson series & lessons...");
-  const { tutor } = users;
+  const { tutor, tutorUser, parentUser } = users;
   const [resPdf1, resPdf2, , resPdf4, , , resVideo1, , resVideo3] = resources;
 
-  // Series 1 — Math — Fractions CE2
+  // Series 1 — Math — Fractions CE2 (tutor-authored)
   const series1 = await prisma.lessonSeries.create({
     data: {
       tutorId: tutor.id,
@@ -643,36 +644,36 @@ async function seedLessons(
   const [l1_1, l1_2, l1_3] = await Promise.all([
     prisma.lesson.create({
       data: {
-        tutorId: tutor.id,
+        userId: tutorUser.id,
         subjectId: subjects.math.id,
         seriesId: series1.id,
         title: "Introduction aux fractions",
         description:
           "Découvrir les fractions simples avec des représentations concrètes.",
-        duration: "45 min",
+        grade: "CE2",
         orderInSeries: 1,
       },
     }),
     prisma.lesson.create({
       data: {
-        tutorId: tutor.id,
+        userId: tutorUser.id,
         subjectId: subjects.math.id,
         seriesId: series1.id,
         title: "Additionner et soustraire des fractions",
         description: "Opérations sur les fractions de même dénominateur.",
-        duration: "60 min",
+        grade: "CE2",
         orderInSeries: 2,
       },
     }),
     prisma.lesson.create({
       data: {
-        tutorId: tutor.id,
+        userId: tutorUser.id,
         subjectId: subjects.math.id,
         seriesId: series1.id,
         title: "Problèmes avec des fractions",
         description:
           "Résolution de problèmes concrets impliquant les fractions.",
-        duration: "60 min",
+        grade: "CE2",
         orderInSeries: 3,
       },
     }),
@@ -697,7 +698,7 @@ async function seedLessons(
     ],
   });
 
-  // Series 2 — Français — Grammaire CM1
+  // Series 2 — Français — Grammaire CM1 (tutor-authored)
   const series2 = await prisma.lessonSeries.create({
     data: {
       tutorId: tutor.id,
@@ -710,37 +711,37 @@ async function seedLessons(
   const [l2_1, l2_2, l2_3] = await Promise.all([
     prisma.lesson.create({
       data: {
-        tutorId: tutor.id,
+        userId: tutorUser.id,
         subjectId: subjects.francais.id,
         seriesId: series2.id,
         title: "La phrase complexe",
         description:
           "Reconnaître et construire des phrases complexes avec subordination.",
-        duration: "45 min",
+        grade: "CM1",
         orderInSeries: 1,
       },
     }),
     prisma.lesson.create({
       data: {
-        tutorId: tutor.id,
+        userId: tutorUser.id,
         subjectId: subjects.francais.id,
         seriesId: series2.id,
         title: "Les temps du passé",
         description:
           "Imparfait, passé composé et plus-que-parfait dans les textes narratifs.",
-        duration: "60 min",
+        grade: "CM1",
         orderInSeries: 2,
       },
     }),
     prisma.lesson.create({
       data: {
-        tutorId: tutor.id,
+        userId: tutorUser.id,
         subjectId: subjects.francais.id,
         seriesId: series2.id,
         title: "Rédiger un texte narratif",
         description:
           "Techniques de rédaction : structure, connecteurs logiques, vocabulaire.",
-        duration: "60 min",
+        grade: "CM1",
         orderInSeries: 3,
       },
     }),
@@ -765,32 +766,49 @@ async function seedLessons(
     ],
   });
 
+  // Parent-authored lessons (parents can now create their own reusable lessons)
+  const [parentLesson1, parentLesson2] = await Promise.all([
+    prisma.lesson.create({
+      data: {
+        userId: parentUser.id,
+        subjectId: subjects.math.id,
+        title: "Révision fractions — à la maison",
+        description:
+          "Petite révision autonome des fractions simples. À faire en 20 minutes avec les fiches jointes.",
+        grade: "CE2",
+      },
+    }),
+    prisma.lesson.create({
+      data: {
+        userId: parentUser.id,
+        subjectId: subjects.francais.id,
+        title: "Lecture du soir",
+        description:
+          "Lecture à voix haute d'un court texte puis questions de compréhension.",
+        grade: "CM1",
+      },
+    }),
+  ]);
+  await prisma.lessonMaterial.createMany({
+    data: [
+      {
+        lessonId: parentLesson1.id,
+        title: "Fiche de révision fractions",
+        resourceId: resPdf1.id,
+      },
+      {
+        lessonId: parentLesson2.id,
+        title: "Support vidéo — lecture expressive",
+        resourceId: resVideo3.id,
+      },
+    ],
+  });
+
   return {
     series: [series1, series2],
     lessons: [l1_1, l1_2, l1_3, l2_1, l2_2, l2_3],
+    parentLessons: [parentLesson1, parentLesson2],
   };
-}
-
-// ─── lesson assignments ───────────────────────────────────────────────────────
-
-async function seedLessonAssignments(
-  users: Awaited<ReturnType<typeof seedUsers>>,
-  lessons: Awaited<ReturnType<typeof seedLessons>>["lessons"],
-) {
-  console.log("📝 Lesson assignments...");
-  const { child } = users;
-  const [l1_1, l1_2, l1_3, l2_1, l2_2, l2_3] = lessons;
-
-  await prisma.childLessonAssignment.createMany({
-    data: [
-      { childId: child.id, lessonId: l1_1.id },
-      { childId: child.id, lessonId: l1_2.id },
-      { childId: child.id, lessonId: l1_3.id },
-      { childId: child.id, lessonId: l2_1.id },
-      { childId: child.id, lessonId: l2_2.id },
-      { childId: child.id, lessonId: l2_3.id },
-    ],
-  });
 }
 
 // ─── sessions ────────────────────────────────────────────────────────────────
@@ -1244,12 +1262,14 @@ async function seedCalendarEvents(
   users: Awaited<ReturnType<typeof seedUsers>>,
   subjects: Awaited<ReturnType<typeof seedSubjects>>,
   resources: Awaited<ReturnType<typeof seedResources>>,
+  parentLessons: Awaited<ReturnType<typeof seedLessons>>["parentLessons"],
 ) {
   console.log("📆 Calendar events (self-directed sessions)...");
   const { child } = users;
   const [resPdf1, , resPdf3, , , , resVideo1, , resVideo3] = resources;
+  const [parentLessonMath, parentLessonReading] = parentLessons;
 
-  // Self-directed Math revision
+  // Self-directed Math revision — linked to parent lesson
   const ev1 = await prisma.calendarEvent.create({
     data: {
       childId: child.id,
@@ -1261,6 +1281,7 @@ async function seedCalendarEvents(
       type: CalendarEventType.SELF_DIRECTED,
       subjectId: subjects.math.id,
       color: "#3B82F6",
+      lessonId: parentLessonMath.id,
     },
   });
   await prisma.calendarEventResource.createMany({
@@ -1270,7 +1291,7 @@ async function seedCalendarEvents(
     ],
   });
 
-  // Self-directed Français
+  // Self-directed Français — linked to parent lesson
   const ev2 = await prisma.calendarEvent.create({
     data: {
       childId: child.id,
@@ -1282,6 +1303,7 @@ async function seedCalendarEvents(
       type: CalendarEventType.SELF_DIRECTED,
       subjectId: subjects.francais.id,
       color: "#EF4444",
+      lessonId: parentLessonReading.id,
     },
   });
   await prisma.calendarEventResource.createMany({
@@ -1566,14 +1588,13 @@ async function main() {
   const users = await seedUsers(subjects, plans);
   await seedAvailability(users);
   const resources = await seedResources(users, subjects);
-  const { lessons } = await seedLessons(users, subjects, resources);
-  await seedLessonAssignments(users, lessons);
+  const { parentLessons } = await seedLessons(users, subjects, resources);
   const sessions = await seedSessions(users, subjects);
   await seedRevenue(sessions, users);
   await seedPerformanceRecords(users, subjects);
   await seedEntitlements(users, resources);
   await seedChatSessions(users);
-  await seedCalendarEvents(users, subjects, resources);
+  await seedCalendarEvents(users, subjects, resources, parentLessons);
   await seedConversations(users);
   await seedReviews(users, sessions);
   await seedPayouts(users);

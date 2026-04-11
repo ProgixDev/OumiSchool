@@ -14,7 +14,6 @@ export const UpdateLessonSeriesSchema = CreateLessonSeriesSchema.partial();
 
 const LessonMaterialSchema = z.object({
   title: z.string().min(1),
-  soldSeparately: z.boolean().default(false),
   resourceId: z.string().uuid().optional(),
 });
 
@@ -23,7 +22,7 @@ export const CreateLessonSchema = z.object({
   seriesId: z.string().uuid().optional(),
   title: z.string().min(1),
   description: z.string().optional(),
-  duration: z.string().optional(),
+  grade: z.string().optional(),
   orderInSeries: z.number().int().nonnegative().optional(),
   materials: z.array(LessonMaterialSchema).optional(),
 });
@@ -31,7 +30,7 @@ export const CreateLessonSchema = z.object({
 export const UpdateLessonSchema = CreateLessonSchema.partial();
 
 export const ListLessonsQuerySchema = z.object({
-  tutorId: z.string().uuid().optional(),
+  userId: z.string().uuid().optional(),
   seriesId: z.string().uuid().optional(),
   subjectId: z.string().uuid().optional(),
 });

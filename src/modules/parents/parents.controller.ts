@@ -89,35 +89,6 @@ export async function removeChildEnrolledSubject(
   );
   sendSuccess(res, data);
 }
-export async function listChildLessons(
-  req: Request,
-  res: Response,
-): Promise<void> {
-  const data = await service.listChildLessons(req.user!.userId, req.params.id);
-  sendSuccess(res, data);
-}
-export async function assignLessonToChild(
-  req: Request,
-  res: Response,
-): Promise<void> {
-  const data = await service.assignLessonToChild(
-    req.user!.userId,
-    req.params.id,
-    req.body,
-  );
-  sendCreated(res, data);
-}
-export async function removeLessonFromChild(
-  req: Request,
-  res: Response,
-): Promise<void> {
-  await service.removeLessonFromChild(
-    req.user!.userId,
-    req.params.id,
-    req.params.lessonId,
-  );
-  sendNoContent(res);
-}
 export async function uploadChildAvatar(
   req: Request,
   res: Response,

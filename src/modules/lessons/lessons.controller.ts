@@ -49,8 +49,19 @@ export async function listLessons(req: Request, res: Response): Promise<void> {
   );
 }
 
+export async function getMyLessons(req: Request, res: Response): Promise<void> {
+  sendSuccess(res, await service.getMyLessons(req.user!.userId));
+}
+
 export async function getLesson(req: Request, res: Response): Promise<void> {
   sendSuccess(res, await service.getLessonById(req.params.id));
+}
+
+export async function getLessonUsage(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  sendSuccess(res, await service.getLessonUsage(req.params.id));
 }
 
 export async function createLesson(req: Request, res: Response): Promise<void> {
@@ -72,15 +83,6 @@ export async function updateLesson(req: Request, res: Response): Promise<void> {
 export async function deleteLesson(req: Request, res: Response): Promise<void> {
   await service.deleteLesson(req.user!.userId, req.user!.role, req.params.id);
   sendNoContent(res);
-}
-
-// ─── Child assigned lessons ──────────────────────────────────────────────────
-
-export async function getMyAssignedLessons(
-  req: Request,
-  res: Response,
-): Promise<void> {
-  sendSuccess(res, await service.getChildAssignedLessons(req.user!.userId));
 }
 
 // ─── Tutor grouped view ───────────────────────────────────────────────────────
