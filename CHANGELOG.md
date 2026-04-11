@@ -9,6 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Parent & Tutor Lesson Management UI:** Both parents and tutors can now create and manage their own reusable lessons from the mobile app
+  - **`components/LessonsManagementView.tsx`** — shared list screen with search, FAB, per-card edit/delete and usage-aware delete warning (takes `headerLabel` prop for role branding)
+  - **`components/CreateEditLessonSheet.tsx`** — content-only lesson form (title, subject, grade, description, materials); includes an inline usage banner and confirm dialog when editing a lesson already attached to calendar events
+  - **`components/LessonPickerSheet.tsx`** — single-select picker used by the self-directed session sheet to load an existing lesson; shows parent's own + tutor lessons in one list with author, grade, and subject badges
+  - **`app/parent/lessons.tsx`** — parent lesson management route (`<LessonsManagementView headerLabel="BIBLIOTHÈQUE" />`)
+  - **`app/tutor/lessons.tsx`** — tutor lesson management route (`<LessonsManagementView headerLabel="TUTEUR" />`)
+
+- **Lesson Integration in Self-Directed Session Sheet:** `CreateSelfDirectedSessionSheet` now supports two modes:
+  - **Manual mode (default):** parent fills the form freely and can toggle "Sauvegarder comme leçon réutilisable" with a name field to persist the content as a reusable lesson on submit
+  - **Loaded mode:** picker at the top loads an existing lesson (own or tutor), pre-fills subject/description (locked), shows read-only "Contenu de la leçon" materials list, and renames the resource picker to "Ressources supplémentaires" (event-level extras only)
+  - `editEvent.lessonId` hydrates `selectedLessonId` so edits preserve the lesson attachment
+
+- **Lesson Entitlement Indicators:** Lesson materials now display per-item lock/unlock state based on the authenticated user's resource entitlements
+  - `app/calendar-event/[id].tsx`: child's "Contenu de la leçon" list shows a 🔒 "Achat requis"/"Verrouillé" badge on inaccessible materials and a green ✓ on owned ones (entitlement inherited from parent)
+  - `components/CreateEditLessonSheet.tsx`: resource picker dropdown options show lock/check indicators; selected materials show an inline "Accessible" / "Accès payant (achat requis)" / "Accès verrouillé (ajout à la bibliothèque requis)" hint
+  - `components/LessonPickerSheet.tsx`: each lesson row shows a "N verrouillée(s)" badge counting materials the current user doesn't own
+
+- **Lesson Display on Child-Facing Screens:** Self-directed calendar events that reference a lesson are now visually distinguished from free-form autonomous sessions
+  - `app/(tabs-child)/index.tsx`: hero card label becomes "PROCHAINE LEÇON" (instead of "PROCHAINE SESSION AUTONOME"), list cards show "Leçon" badge and material count
+  - `app/parent/weekly-plan.tsx`: subject label and topic derive from the attached lesson, badge reads "Leçon" instead of "Autonome"
+  - `app/parent/child/schedule.tsx`: week and month views show "Leçon" badge on sessions with an attached lesson
+  - `app/calendar-event/[id].tsx`: new lesson card above the resources section showing the lesson title, description, and materials list; existing resources section relabels to "Ressources supplémentaires" when a lesson is attached
+
+- **Navigation Entry Points for Lesson Management:**
+  - `app/(tabs)/library.tsx`: "Mes leçons" banner card above the resource list (primary parent entry point)
+  - `app/(tabs)/index.tsx`: "Mes leçons" quick-action card (BookOpen icon) added to the parent Actions rapides grid
+  - `app/(tabs-tutor)/index.tsx`: "Mes leçons" quick-action card (BookOpen icon, cyan) added to the tutor Actions rapides section
+
+- **Lessons API Hooks:** `hooks/api/lessons/` extended with CRUD mutations and query hooks for the new parent/tutor flow
+  - `useMyLessons()` — query returning the authenticated user's own lessons
+  - `useCreateLesson()`, `useUpdateLesson()`, `useDeleteLesson()` — mutations with automatic cache invalidation of `myLessons` and per-lesson detail keys
+  - `useLessonUsage(id)` — query returning `{ calendarEventCount }` for edit/delete warnings
+  - `Lesson` interface gained `userId` and `grade`; `LessonMaterial` dropped `soldSeparately`
+  - `CalendarEvent` / `CreateCalendarEventPayload` / `UpdateCalendarEventPayload` gained `lessonId` and `lesson` (with nested materials)
+
 - **New `InlineDropdown` Component:** `components/ui/InlineDropdown.tsx` — reusable inline selector with animated expand/collapse
 
 - **Messaging Loading Placeholders:** `components/messaging/LoadingPlaceholders.tsx` — skeleton loading states for the conversation list and message thread
@@ -24,7 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Tutors Tab — Pending Payments Cards:** Pending payment session cards now show total amount due in the section header, individual session price badge, session duration, subject + child labels, and mode label (En ligne / Présentiel)
 
-- **Child Details Screen — Lesson Unassignment Flow:** Removing a lesson from a child now shows a confirm-unassign modal before executing; credential validation (email regex, password length ≥ 8, confirm-match) computed as derived state with per-field inline error messages; delete action now closes modal before navigating back to prevent stale-state crash
+- **Child Details Screen — Lesson Section Removed:** The "Leçons assignées" section on `app/parent/child/details.tsx` has been removed along with the `AssignLessonModal`, `useChildLessons`, `useAssignLesson`, `useRemoveLesson` hooks, and `handleUnassignPress` — direct lesson assignment is no longer supported; lessons are now scheduled via the calendar (see `CreateSelfDirectedSessionSheet` two-mode flow) and managed from the new "Mes leçons" screens. `app/(tabs-child)/index.tsx` loses its "Leçons assignées" section for the same reason.
 
 - **Notifications Screen — Confirmation Dialogs and Pending Guards:** Destructive actions (mark all as read, dismiss) now route through a `confirmAction` modal; "mark as read" tracks in-flight IDs via `pendingReadIds` to prevent duplicate API calls on the same notification
 
@@ -37,6 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - **`app/parent/profile/payment.tsx`:** Standalone parent payment screen (910 lines) removed — functionality consolidated into `payments.tsx`
+
+- **`components/AssignLessonModal.tsx`:** Deleted — direct child-lesson assignment has been fully replaced by the calendar-based scheduling flow. Its consumers (`app/parent/child/details.tsx`, `app/(tabs-child)/index.tsx`) and the backing hooks (`useChildLessons`, `useAssignLesson`, `useRemoveLesson`, `useMyAssignedLessons`) were removed in the same pass.
 
 ## [0.3.1] - 2026-04-04
 

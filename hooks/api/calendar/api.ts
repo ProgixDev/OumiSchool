@@ -8,6 +8,22 @@ export interface CalendarEventResource {
   subject: string;
 }
 
+export interface CalendarEventLessonMaterial {
+  id: string;
+  lessonId: string;
+  title: string;
+  resourceId: string | null;
+}
+
+export interface CalendarEventLesson {
+  id: string;
+  userId: string;
+  subjectId: string;
+  title: string;
+  description: string | null;
+  materials: CalendarEventLessonMaterial[];
+}
+
 export interface CalendarEvent {
   id: string;
   childId: string | null;
@@ -21,6 +37,8 @@ export interface CalendarEvent {
   completed: boolean;
   allDay: boolean;
   tutorName: string | null;
+  lessonId?: string | null;
+  lesson?: CalendarEventLesson | null;
   resources?: CalendarEventResource[];
 }
 
@@ -34,6 +52,7 @@ export interface CreateCalendarEventPayload {
   color?: string;
   type?: "event" | "self_directed";
   subjectId?: string;
+  lessonId?: string;
   resourceIds?: string[];
 }
 
@@ -47,6 +66,7 @@ export interface UpdateCalendarEventPayload {
   completed?: boolean;
   type?: "event" | "self_directed";
   subjectId?: string;
+  lessonId?: string | null;
   resourceIds?: string[];
 }
 

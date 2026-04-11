@@ -953,6 +953,24 @@ export default function LibraryScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* My lessons banner — shortcut to parent lesson management */}
+      <TouchableOpacity
+        style={styles.myLessonsBanner}
+        onPress={() => router.push("/parent/lessons")}
+        activeOpacity={0.8}
+      >
+        <View style={styles.myLessonsIcon}>
+          <BookOpen size={20} color={colors.accent} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.myLessonsTitle}>Mes leçons</Text>
+          <Text style={styles.myLessonsSubtitle}>
+            Créer et gérer vos leçons réutilisables
+          </Text>
+        </View>
+        <ChevronRight size={18} color={colors.textMuted} />
+      </TouchableOpacity>
+
       {/* Tabs */}
       <View style={styles.tabs}>
         <TouchableOpacity
@@ -1287,6 +1305,39 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       justifyContent: "center",
       alignItems: "center",
+    },
+    myLessonsBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      marginHorizontal: THEME.spacing.xxl,
+      marginBottom: THEME.spacing.md,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: THEME.radius.lg,
+      borderWidth: 1,
+      borderColor: colors.accent + "33",
+      backgroundColor: colors.accentLight,
+    },
+    myLessonsIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    myLessonsTitle: {
+      fontSize: 14,
+      fontFamily: FONTS.secondary,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    myLessonsSubtitle: {
+      marginTop: 2,
+      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      color: colors.textSecondary,
     },
     tabs: {
       flexDirection: "row",

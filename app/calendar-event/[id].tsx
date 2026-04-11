@@ -21,6 +21,7 @@ import {
   Video,
   Puzzle,
   File,
+  Lock,
 } from "lucide-react-native";
 
 import { FONTS } from "@/config/fonts";
@@ -28,6 +29,7 @@ import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
 import { useCalendarEvent, useUpdateCalendarEvent } from "@/hooks/api/calendar";
 import { useSubjectMap } from "@/hooks/api/subjects";
+import { useResources } from "@/hooks/api/resources";
 import { CalendarEventResource } from "@/hooks/api/calendar/api";
 import {
   WebViewViewer,
@@ -73,6 +75,7 @@ export default function CalendarEventDetailScreen() {
   const { data: event, isLoading } = useCalendarEvent(id ?? "");
   const subjectMap = useSubjectMap();
   const updateMutation = useUpdateCalendarEvent();
+  const { data: allResources = [] } = useResources({ status: "PUBLISHED" });
 
   // Resource viewer state
   const [viewerResource, setViewerResource] =
@@ -81,6 +84,18 @@ export default function CalendarEventDetailScreen() {
 
   const subject = event?.subjectId ? subjectMap.get(event.subjectId) : null;
   const accentColor = subject?.color ?? colors.accent;
+
+  // Map resourceId → entitlement info for lesson materials
+  const resourceEntitlementMap = useMemo(() => {
+    const map = new Map<string, { hasEntitlement: boolean; isPaid: boolean }>();
+    for (const r of allResources) {
+      map.set(r.id, {
+        hasEntitlement: !!r.hasEntitlement,
+        isPaid: !!r.isPaid,
+      });
+    }
+    return map;
+  }, [allResources]);
 
   const durationMinutes = event?.endTime
     ? Math.round(
@@ -212,10 +227,89 @@ export default function CalendarEventDetailScreen() {
           </View>
         )}
 
+        {/* Lesson (when event has a lesson attached) */}
+        {event.lesson && (
+          <View
+            style={[
+              styles.lessonCard,
+              {
+                borderColor: accentColor + "55",
+                backgroundColor: accentColor + "0D",
+              },
+            ]}
+          >
+            <View style={styles.lessonHeader}>
+              <View
+                style={[
+                  styles.lessonIconWrap,
+                  { backgroundColor: accentColor + "22" },
+                ]}
+              >
+                <BookOpen size={18} color={accentColor} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.lessonLabel}>LEÇON</Text>
+                <Text style={styles.lessonTitle}>{event.lesson.title}</Text>
+              </View>
+            </View>
+            {event.lesson.description ? (
+              <Text style={styles.lessonDescription}>
+                {event.lesson.description}
+              </Text>
+            ) : null}
+            {event.lesson.materials.length > 0 ? (
+              <View style={styles.lessonMaterialsWrap}>
+                <Text style={styles.lessonMaterialsLabel}>
+                  Contenu de la leçon
+                </Text>
+                {event.lesson.materials.map((m) => {
+                  const entitlement = m.resourceId
+                    ? resourceEntitlementMap.get(m.resourceId)
+                    : null;
+                  const isLocked =
+                    !!m.resourceId &&
+                    entitlement &&
+                    !entitlement.hasEntitlement;
+                  return (
+                    <View key={m.id} style={styles.lessonMaterialRow}>
+                      <FileText size={13} color={colors.textSecondary} />
+                      <Text
+                        style={[
+                          styles.lessonMaterialTitle,
+                          isLocked && styles.lessonMaterialTitleLocked,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {m.title}
+                      </Text>
+                      {isLocked ? (
+                        <View style={styles.lessonMaterialLockBadge}>
+                          <Lock size={10} color={colors.textMuted} />
+                          <Text style={styles.lessonMaterialLockBadgeText}>
+                            {entitlement?.isPaid
+                              ? "Achat requis"
+                              : "Verrouillé"}
+                          </Text>
+                        </View>
+                      ) : m.resourceId && entitlement?.hasEntitlement ? (
+                        <View style={styles.lessonMaterialOwnedBadge}>
+                          <CheckCircle size={10} color="#10B981" />
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
+        )}
+
         {/* Resources */}
         {(event.resources ?? []).length > 0 && (
           <View style={styles.resourcesSection}>
-            <Text style={styles.sectionLabel}>Ressources</Text>
+            <Text style={styles.sectionLabel}>
+              {event.lesson ? "Ressources supplémentaires" : "Ressources"}
+            </Text>
             {(event.resources ?? []).map((r) => (
               <View key={r.id} style={styles.resourceCard}>
                 <View
@@ -413,6 +507,100 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: FONTS.secondary,
       color: colors.textPrimary,
       lineHeight: 21,
+    },
+    lessonCard: {
+      borderWidth: 1,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 16,
+    },
+    lessonHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      marginBottom: 8,
+    },
+    lessonIconWrap: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    lessonLabel: {
+      fontSize: 10,
+      fontFamily: FONTS.secondary,
+      letterSpacing: 1,
+      color: colors.textMuted,
+      marginBottom: 2,
+    },
+    lessonTitle: {
+      fontSize: 16,
+      fontFamily: FONTS.secondary,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    lessonDescription: {
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      color: colors.textSecondary,
+      lineHeight: 18,
+      marginBottom: 10,
+    },
+    lessonMaterialsWrap: {
+      marginTop: 4,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      gap: 6,
+    },
+    lessonMaterialsLabel: {
+      fontSize: 11,
+      fontFamily: FONTS.secondary,
+      fontWeight: "600",
+      color: colors.textMuted,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      marginBottom: 4,
+    },
+    lessonMaterialRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingVertical: 4,
+    },
+    lessonMaterialTitle: {
+      flex: 1,
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      color: colors.textPrimary,
+    },
+    lessonMaterialTitleLocked: {
+      color: colors.textMuted,
+    },
+    lessonMaterialLockBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    lessonMaterialLockBadgeText: {
+      fontSize: 10,
+      fontFamily: FONTS.secondary,
+      color: colors.textMuted,
+      fontWeight: "600",
+    },
+    lessonMaterialOwnedBadge: {
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      alignItems: "center",
+      justifyContent: "center",
     },
     resourcesSection: { marginBottom: 16 },
     sectionLabel: {

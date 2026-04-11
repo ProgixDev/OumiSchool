@@ -20,6 +20,7 @@ import {
   Plus,
   MessageSquare,
   Bell,
+  BookOpen,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
@@ -587,6 +588,24 @@ export default function TutorDashboardScreen() {
             <View style={styles.quickActionContent}>
               <Text style={styles.quickActionTitle}>Nouvelle Ressource</Text>
               <Text style={styles.quickActionSub}>Ajouter un fichier</Text>
+            </View>
+            <ChevronRight size={20} color={colors.divider} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.quickActionCard}
+            onPress={() => router.push("/tutor/lessons")}
+          >
+            <View
+              style={[styles.quickActionIcon, { backgroundColor: "#0EA5E9" }]}
+            >
+              <BookOpen size={22} color="white" />
+            </View>
+            <View style={styles.quickActionContent}>
+              <Text style={styles.quickActionTitle}>Mes leçons</Text>
+              <Text style={styles.quickActionSub}>
+                Créer et gérer vos leçons
+              </Text>
             </View>
             <ChevronRight size={20} color={colors.divider} />
           </TouchableOpacity>

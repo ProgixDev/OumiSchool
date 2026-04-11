@@ -227,7 +227,7 @@ export default function HomeScreen() {
   const quickActions = [
     {
       icon: <Plus size={20} color={colors.textSecondary} />,
-      title: "Ajouter",
+      title: "Ajouter un enfant",
       onPress: () => router.push("/children-tab?openModal=true"),
       hapticType: "medium" as const,
     },
@@ -235,6 +235,12 @@ export default function HomeScreen() {
       icon: <Calendar size={20} color={colors.textSecondary} />,
       title: "Plan",
       onPress: () => router.push("/parent/weekly-plan"),
+      hapticType: "selection" as const,
+    },
+    {
+      icon: <BookOpen size={20} color={colors.textSecondary} />,
+      title: "Mes leçons",
+      onPress: () => router.push("/parent/lessons"),
       hapticType: "selection" as const,
     },
   ];

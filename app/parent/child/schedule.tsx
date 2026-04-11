@@ -56,6 +56,7 @@ interface Session {
   startAt: Date;
   location?: string;
   isSelfDirected?: boolean;
+  hasLesson?: boolean;
   calendarEvent?: CalendarEvent;
 }
 
@@ -225,17 +226,19 @@ export default function ChildScheduleScreen() {
         const subjectColor = e.subjectId
           ? (subjectMap.get(e.subjectId)?.color ?? "#6366F1")
           : "#6366F1";
+        const hasLesson = !!e.lesson;
         return {
           id: e.id,
           tutorName: null,
           tutorAvatar: null,
-          subject: e.title,
+          subject: hasLesson ? e.lesson!.title : e.title,
           subjectColor,
           time: formatTimeRange(start, computedEnd),
           duration,
           mode: null,
           startAt: start,
           isSelfDirected: true,
+          hasLesson,
           calendarEvent: e,
         };
       });
@@ -533,7 +536,7 @@ export default function ChildScheduleScreen() {
                                     { color: session.subjectColor },
                                   ]}
                                 >
-                                  Autonome
+                                  {session.hasLesson ? "Leçon" : "Autonome"}
                                 </Text>
                               </View>
                             ) : (
@@ -735,7 +738,7 @@ export default function ChildScheduleScreen() {
                               { color: session.subjectColor },
                             ]}
                           >
-                            Autonome
+                            {session.hasLesson ? "Leçon" : "Autonome"}
                           </Text>
                         </View>
                       ) : (

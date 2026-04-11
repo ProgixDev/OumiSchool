@@ -54,13 +54,7 @@ import {
 } from "@/hooks/api/parent";
 import { resolveAvatarUrl } from "@/hooks/api/auth";
 import { useSessions } from "@/hooks/api/sessions";
-import {
-  useChildLessons,
-  useAssignLesson,
-  useRemoveLesson,
-} from "@/hooks/api/lessons";
 import { useActivities } from "@/hooks/api/performance";
-import AssignLessonModal from "@/components/AssignLessonModal";
 import { resolveSubjectDisplayName } from "@/utils/sessionDisplay";
 import { THEME } from "@/config/theme";
 import { useTheme } from "@/hooks/use-theme";
@@ -141,7 +135,7 @@ function getModeLabel(mode: string | undefined): string | null {
 }
 
 type ModalConfig = {
-  type: "confirm-delete" | "confirm-unassign" | "error" | "success";
+  type: "confirm-delete" | "error" | "success";
   title: string;
   message: string;
 };
@@ -159,15 +153,7 @@ export default function ChildDetailsScreen() {
   const uploadChildAvatar = useUploadChildAvatar();
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
   const { data: sessionsData = [] } = useSessions();
-  const { data: assignedLessons = [] } = useChildLessons(childId);
-  const assignLessonMutation = useAssignLesson();
-  const removeLessonMutation = useRemoveLesson();
   const { data: performanceActivities = [] } = useActivities(childId, 10);
-  const [assignModalVisible, setAssignModalVisible] = useState(false);
-  const assignedLessonIds = useMemo(
-    () => assignedLessons.map((a) => a.lessonId),
-    [assignedLessons],
-  );
 
   const localChild = useAppSelector((state) =>
     state.children.children.find((c) => c.id === childId),
@@ -235,14 +221,6 @@ export default function ChildDetailsScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isAssigningLessons, setIsAssigningLessons] = useState(false);
-  const [pendingUnassignLessonId, setPendingUnassignLessonId] = useState<
-    string | null
-  >(null);
-  const [unassignTarget, setUnassignTarget] = useState<{
-    lessonId: string;
-    lessonTitle: string;
-  } | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [modalConfig, setModalConfig] = useState<ModalConfig>({
     type: "confirm-delete",
@@ -285,47 +263,8 @@ export default function ChildDetailsScreen() {
     }
   }, [childId, deleteChildMutation, router, showModal]);
 
-  const handleUnassignPress = useCallback(
-    (lessonId: string, lessonTitle: string) => {
-      setUnassignTarget({ lessonId, lessonTitle });
-      showModal({
-        type: "confirm-unassign",
-        title: "Retirer cette leçon ?",
-        message: `La leçon "${lessonTitle}" sera retirée du profil de ${child?.name}.`,
-      });
-    },
-    [child?.name, showModal],
-  );
-
-  const handleUnassignConfirm = useCallback(async () => {
-    if (!unassignTarget) return;
-    try {
-      setPendingUnassignLessonId(unassignTarget.lessonId);
-      await removeLessonMutation.mutateAsync({
-        childId,
-        lessonId: unassignTarget.lessonId,
-      });
-      setModalVisible(false);
-      setUnassignTarget(null);
-    } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Impossible de retirer cette leçon.";
-      setModalVisible(false);
-      setUnassignTarget(null);
-      showModal({
-        type: "error",
-        title: "Retrait impossible",
-        message,
-      });
-    } finally {
-      setPendingUnassignLessonId(null);
-    }
-  }, [childId, removeLessonMutation, showModal, unassignTarget]);
-
   const hasCredentials = !!child?.userId;
-  const isConfirmActionPending = isDeleting || pendingUnassignLessonId !== null;
+  const isConfirmActionPending = isDeleting;
   const emailTrimmedForValidation = editedEmail.trim().toLowerCase();
   const currentEmailNormalized = (child?.user?.email ?? "")
     .trim()
@@ -887,134 +826,6 @@ export default function ChildDetailsScreen() {
           <ChevronRight size={18} color={colors.textMuted} />
         </TouchableOpacity>
 
-        {/* Leçons assignées */}
-        <View style={styles.section}>
-          <View style={styles.lessonSectionHeader}>
-            <View style={styles.sectionTitleContainer}>
-              <BookOpen size={18} color={childColor} />
-              <Text style={styles.sectionTitle}>Leçons assignées</Text>
-            </View>
-            <View
-              style={[
-                styles.lessonCountBadge,
-                { borderColor: childColor + "35" },
-              ]}
-            >
-              <Text style={[styles.lessonCountText, { color: childColor }]}>
-                {assignedLessons.length}
-              </Text>
-            </View>
-          </View>
-          {assignedLessons.length === 0 ? (
-            <View style={styles.emptyActivity}>
-              <Text style={styles.emptyActivityText}>
-                Aucune leçon assignée
-              </Text>
-            </View>
-          ) : (
-            assignedLessons.map((assignment) => (
-              <View key={assignment.id} style={styles.lessonCard}>
-                <View style={styles.lessonCardTopRow}>
-                  <View
-                    style={[
-                      styles.lessonCardIcon,
-                      { backgroundColor: childColor + "15" },
-                    ]}
-                  >
-                    <BookOpen size={16} color={childColor} />
-                  </View>
-                  <View style={styles.lessonCardMainContent}>
-                    <Text style={styles.lessonCardTitle}>
-                      {assignment.lesson.title}
-                    </Text>
-                    {assignment.lesson.series?.title ? (
-                      <Text style={styles.lessonSeriesText}>
-                        Série: {assignment.lesson.series.title}
-                      </Text>
-                    ) : null}
-                    {assignment.lesson.description && (
-                      <Text style={styles.lessonCardDescription}>
-                        {assignment.lesson.description}
-                      </Text>
-                    )}
-                    <View style={styles.lessonMetaRow}>
-                      {assignment.lesson.duration ? (
-                        <View style={styles.lessonMetaBadge}>
-                          <Clock size={12} color={colors.textSecondary} />
-                          <Text style={styles.lessonMetaBadgeText}>
-                            {assignment.lesson.duration}
-                          </Text>
-                        </View>
-                      ) : null}
-                      <View style={styles.lessonMetaBadge}>
-                        <Calendar size={12} color={colors.textSecondary} />
-                        <Text style={styles.lessonMetaBadgeText}>
-                          Assignée le{" "}
-                          {new Date(assignment.assignedAt).toLocaleDateString(
-                            "fr-FR",
-                            {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            },
-                          )}
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() =>
-                      handleUnassignPress(
-                        assignment.lessonId,
-                        assignment.lesson.title,
-                      )
-                    }
-                    style={styles.lessonRemoveButton}
-                    disabled={pendingUnassignLessonId === assignment.lessonId}
-                  >
-                    {pendingUnassignLessonId === assignment.lessonId ? (
-                      <ActivityIndicator size="small" color="#EF4444" />
-                    ) : (
-                      <Trash2 size={16} color="#EF4444" />
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ))
-          )}
-          <TouchableOpacity
-            onPress={() => setAssignModalVisible(true)}
-            style={[
-              styles.lessonAssignButton,
-              { borderColor: childColor + "30" },
-              isAssigningLessons && styles.lessonAssignButtonDisabled,
-            ]}
-            disabled={isAssigningLessons}
-          >
-            <View style={styles.scheduleCardContent}>
-              <View
-                style={[
-                  styles.scheduleIcon,
-                  { backgroundColor: childColor + "15" },
-                ]}
-              >
-                <BookOpen size={20} color={childColor} />
-              </View>
-              <View>
-                <Text style={styles.scheduleTitle}>Assigner une leçon</Text>
-                <Text style={styles.scheduleSubtitle}>
-                  Ajouter du contenu pédagogique
-                </Text>
-              </View>
-            </View>
-            {isAssigningLessons ? (
-              <ActivityIndicator size="small" color={childColor} />
-            ) : (
-              <ChevronRight size={18} color={colors.textMuted} />
-            )}
-          </TouchableOpacity>
-        </View>
-
         {/* Activité récente — sessions with tutors */}
         <View style={styles.section}>
           <View style={styles.sectionTitleContainer}>
@@ -1156,30 +967,6 @@ export default function ChildDetailsScreen() {
           )}
         </View>
       </ScrollView>
-      <AssignLessonModal
-        visible={assignModalVisible}
-        onClose={() => setAssignModalVisible(false)}
-        onAssign={async (lessonIds) => {
-          try {
-            setIsAssigningLessons(true);
-            await assignLessonMutation.mutateAsync({ childId, lessonIds });
-            setAssignModalVisible(false);
-          } catch (err) {
-            const message =
-              err instanceof Error
-                ? err.message
-                : "Impossible d'assigner la leçon.";
-            showModal({
-              type: "error",
-              title: "Assignation impossible",
-              message,
-            });
-          } finally {
-            setIsAssigningLessons(false);
-          }
-        }}
-        assignedLessonIds={assignedLessonIds}
-      />
 
       {/* Edit BottomSheet */}
       <BottomSheet
@@ -1548,9 +1335,6 @@ export default function ChildDetailsScreen() {
               {modalConfig.type === "confirm-delete" && (
                 <AlertTriangle size={28} color="#D97706" />
               )}
-              {modalConfig.type === "confirm-unassign" && (
-                <Trash2 size={28} color="#EF4444" />
-              )}
               {modalConfig.type === "error" && (
                 <XCircle size={28} color="#EF4444" />
               )}
@@ -1563,8 +1347,7 @@ export default function ChildDetailsScreen() {
             <Text style={styles.actionModalMessage}>{modalConfig.message}</Text>
 
             <View style={styles.actionModalButtons}>
-              {(modalConfig.type === "confirm-delete" ||
-                modalConfig.type === "confirm-unassign") && (
+              {modalConfig.type === "confirm-delete" && (
                 <>
                   <TouchableOpacity
                     style={styles.actionModalBtnSecondary}
@@ -1577,11 +1360,7 @@ export default function ChildDetailsScreen() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.actionModalBtnDanger}
-                    onPress={
-                      modalConfig.type === "confirm-delete"
-                        ? handleDeleteConfirm
-                        : handleUnassignConfirm
-                    }
+                    onPress={handleDeleteConfirm}
                     disabled={isConfirmActionPending}
                   >
                     {isConfirmActionPending ? (
@@ -1590,13 +1369,7 @@ export default function ChildDetailsScreen() {
                       <Trash2 size={15} color="white" />
                     )}
                     <Text style={styles.actionModalBtnDangerText}>
-                      {modalConfig.type === "confirm-delete"
-                        ? isDeleting
-                          ? "Suppression..."
-                          : "Supprimer"
-                        : pendingUnassignLessonId
-                          ? "Retrait..."
-                          : "Retirer"}
+                      {isDeleting ? "Suppression..." : "Supprimer"}
                     </Text>
                   </TouchableOpacity>
                 </>

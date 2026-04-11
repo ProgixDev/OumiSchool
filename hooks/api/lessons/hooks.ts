@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { lessonsApi } from "./api";
+import { CreateLessonPayload, UpdateLessonPayload, lessonsApi } from "./api";
 import { lessonKeys } from "./keys";
 
 export function useTutorLessonSeries(tutorId: string) {
@@ -18,16 +18,16 @@ export function useLessonSeries(id: string) {
   });
 }
 
-export function useLesson(id: string) {
+export function useLesson(id: string | undefined) {
   return useQuery({
-    queryKey: lessonKeys.detail(id),
-    queryFn: () => lessonsApi.getLesson(id),
+    queryKey: lessonKeys.detail(id ?? ""),
+    queryFn: () => lessonsApi.getLesson(id!),
     enabled: !!id,
   });
 }
 
 export function useAllLessons(filters?: {
-  tutorId?: string;
+  userId?: string;
   subjectId?: string;
 }) {
   return useQuery({
@@ -36,56 +36,50 @@ export function useAllLessons(filters?: {
   });
 }
 
-export function useChildLessons(childId: string) {
+export function useMyLessons() {
   return useQuery({
-    queryKey: lessonKeys.childAssignments(childId),
-    queryFn: () => lessonsApi.listChildLessons(childId),
-    enabled: !!childId,
+    queryKey: lessonKeys.myLessons(),
+    queryFn: () => lessonsApi.listMyLessons(),
   });
 }
 
-export function useAssignLesson() {
+export function useLessonUsage(id: string | undefined) {
+  return useQuery({
+    queryKey: lessonKeys.usage(id ?? ""),
+    queryFn: () => lessonsApi.getLessonUsage(id!),
+    enabled: !!id,
+  });
+}
+
+export function useCreateLesson() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      childId,
-      lessonIds,
-    }: {
-      childId: string;
-      lessonIds: string[];
-    }) =>
-      Promise.all(
-        lessonIds.map((lessonId) => lessonsApi.assignLesson(childId, lessonId)),
-      ),
-    onSuccess: (_data, { childId }) => {
-      queryClient.invalidateQueries({
-        queryKey: lessonKeys.childAssignments(childId),
-      });
+    mutationFn: (data: CreateLessonPayload) => lessonsApi.createLesson(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: lessonKeys.myLessons() });
+      queryClient.invalidateQueries({ queryKey: lessonKeys.all });
     },
   });
 }
 
-export function useRemoveLesson() {
+export function useUpdateLesson() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      childId,
-      lessonId,
-    }: {
-      childId: string;
-      lessonId: string;
-    }) => lessonsApi.removeLesson(childId, lessonId),
-    onSuccess: (_data, { childId }) => {
-      queryClient.invalidateQueries({
-        queryKey: lessonKeys.childAssignments(childId),
-      });
+    mutationFn: ({ id, data }: { id: string; data: UpdateLessonPayload }) =>
+      lessonsApi.updateLesson(id, data),
+    onSuccess: (_data, { id }) => {
+      queryClient.invalidateQueries({ queryKey: lessonKeys.myLessons() });
+      queryClient.invalidateQueries({ queryKey: lessonKeys.detail(id) });
     },
   });
 }
 
-export function useMyAssignedLessons() {
-  return useQuery({
-    queryKey: lessonKeys.myAssignments(),
-    queryFn: () => lessonsApi.getMyAssignedLessons(),
+export function useDeleteLesson() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => lessonsApi.deleteLesson(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: lessonKeys.myLessons() });
+    },
   });
 }

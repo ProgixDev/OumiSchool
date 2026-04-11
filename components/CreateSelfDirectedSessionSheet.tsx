@@ -15,10 +15,14 @@ import {
   ChevronDown,
   User,
   Trash2,
+  Check,
+  X as XIcon,
+  FileText,
 } from "lucide-react-native";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import InlineDropdown from "@/components/ui/InlineDropdown";
 import { FeedbackModal } from "@/components/ui";
+import LessonPickerSheet from "@/components/LessonPickerSheet";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
 import { FONTS } from "@/config/fonts";
@@ -31,6 +35,8 @@ import {
   useDeleteCalendarEvent,
 } from "@/hooks/api/calendar";
 import { CalendarEvent } from "@/hooks/api/calendar/api";
+import { useCreateLesson, useLesson } from "@/hooks/api/lessons";
+import { Lesson } from "@/hooks/api/lessons/api";
 import { useAppSelector } from "@/store/hooks";
 import { Child } from "@/store/slices/childrenSlice";
 
@@ -95,6 +101,7 @@ export default function CreateSelfDirectedSessionSheet({
   const createMutation = useCreateCalendarEvent();
   const updateMutation = useUpdateCalendarEvent();
   const deleteMutation = useDeleteCalendarEvent();
+  const createLessonMutation = useCreateLesson();
 
   // Form state
   const [selectedChildId, setSelectedChildId] = useState<string>(
@@ -156,6 +163,35 @@ export default function CreateSelfDirectedSessionSheet({
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
 
+  // Lesson mode state
+  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(
+    editEvent?.lessonId ?? null,
+  );
+  const [lessonPickerVisible, setLessonPickerVisible] = useState(false);
+  const [saveAsLesson, setSaveAsLesson] = useState(false);
+  const [lessonName, setLessonName] = useState<string>("");
+
+  const { data: loadedLesson } = useLesson(selectedLessonId ?? undefined);
+  const isLessonMode = !!selectedLessonId;
+
+  // When a lesson is picked or loaded, pre-fill form fields (subject + description)
+  useEffect(() => {
+    if (loadedLesson) {
+      setSelectedSubjectId(loadedLesson.subjectId ?? "");
+      setDescription(loadedLesson.description ?? "");
+    }
+  }, [loadedLesson]);
+
+  const handleLessonPicked = (lesson: Lesson) => {
+    setSelectedLessonId(lesson.id);
+    setSaveAsLesson(false);
+    setLessonName("");
+  };
+
+  const clearSelectedLesson = () => {
+    setSelectedLessonId(null);
+  };
+
   // Reset form when sheet opens / editEvent changes
   useEffect(() => {
     if (visible) {
@@ -182,6 +218,9 @@ export default function CreateSelfDirectedSessionSheet({
       setEndTime(end);
       setDescription(editEvent?.description ?? "");
       setResourceIds(editEvent?.resources?.map((r) => r.id) ?? []);
+      setSelectedLessonId(editEvent?.lessonId ?? null);
+      setSaveAsLesson(false);
+      setLessonName("");
       setFormError(null);
     }
   }, [visible, editEvent?.id, childId, children]);
@@ -396,6 +435,22 @@ export default function CreateSelfDirectedSessionSheet({
   const handleSubmit = async () => {
     if (!isValid) return;
     try {
+      // In manual mode: if "save as lesson" toggled, create the lesson first
+      let lessonIdForEvent: string | null = selectedLessonId;
+      if (
+        !isLessonMode &&
+        saveAsLesson &&
+        lessonName.trim().length > 0 &&
+        selectedSubjectId
+      ) {
+        const newLesson = await createLessonMutation.mutateAsync({
+          title: lessonName.trim(),
+          subjectId: selectedSubjectId,
+          description: description || undefined,
+        });
+        lessonIdForEvent = newLesson.id;
+      }
+
       if (isEdit && editEvent) {
         await updateMutation.mutateAsync({
           id: editEvent.id,
@@ -407,6 +462,7 @@ export default function CreateSelfDirectedSessionSheet({
             type: "self_directed",
             subjectId: selectedSubjectId || undefined,
             resourceIds,
+            lessonId: lessonIdForEvent,
           },
         });
       } else {
@@ -419,6 +475,7 @@ export default function CreateSelfDirectedSessionSheet({
           type: "self_directed",
           subjectId: selectedSubjectId || undefined,
           resourceIds,
+          lessonId: lessonIdForEvent ?? undefined,
         });
       }
       onClose();
@@ -503,6 +560,53 @@ export default function CreateSelfDirectedSessionSheet({
             <Text style={styles.formErrorText}>{formError}</Text>
           </View>
         ) : null}
+
+        {/* Lesson picker / loaded lesson card */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Leçon</Text>
+          {isLessonMode && loadedLesson ? (
+            <View style={styles.lessonCard}>
+              <View style={styles.lessonCardIcon}>
+                <BookOpen size={18} color={colors.accent} />
+              </View>
+              <View style={styles.lessonCardBody}>
+                <Text style={styles.lessonCardTitle} numberOfLines={1}>
+                  {loadedLesson.title}
+                </Text>
+                <Text style={styles.lessonCardSubtitle} numberOfLines={1}>
+                  {loadedLesson.materials.length > 0
+                    ? `${loadedLesson.materials.length} contenu${
+                        loadedLesson.materials.length > 1 ? "s" : ""
+                      }`
+                    : "Leçon chargée"}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.lessonCardClose}
+                onPress={clearSelectedLesson}
+                hitSlop={10}
+              >
+                <XIcon size={16} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={styles.lessonPickerBtn}
+              onPress={() => setLessonPickerVisible(true)}
+            >
+              <BookOpen size={16} color={colors.accent} />
+              <Text style={styles.lessonPickerBtnText}>
+                Charger une leçon existante
+              </Text>
+              <ChevronDown size={16} color={colors.textMuted} />
+            </TouchableOpacity>
+          )}
+          <Text style={styles.helperText}>
+            {isLessonMode
+              ? "Le contenu de cette leçon est verrouillé. Ajoutez des ressources supplémentaires ci-dessous."
+              : "Remplissez la session manuellement ou choisissez une leçon existante."}
+          </Text>
+        </View>
 
         {/* Child target */}
         {(!!selectedChildId || children.length > 0) && (
@@ -732,7 +836,7 @@ export default function CreateSelfDirectedSessionSheet({
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Description (optionnel)</Text>
           <TextInput
-            style={styles.descInput}
+            style={[styles.descInput, isLessonMode && styles.descInputLocked]}
             placeholder="Notes, objectifs..."
             placeholderTextColor={colors.textMuted}
             value={description}
@@ -740,12 +844,32 @@ export default function CreateSelfDirectedSessionSheet({
             multiline
             numberOfLines={3}
             textAlignVertical="top"
+            editable={!isLessonMode}
           />
         </View>
 
+        {/* Lesson materials (read-only, shown only in lesson mode) */}
+        {isLessonMode && loadedLesson && loadedLesson.materials.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>Contenu de la leçon</Text>
+            <View style={styles.materialsList}>
+              {loadedLesson.materials.map((m) => (
+                <View key={m.id} style={styles.materialItem}>
+                  <FileText size={14} color={colors.textSecondary} />
+                  <Text style={styles.materialItemText} numberOfLines={1}>
+                    {m.title}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         {/* Resources */}
         <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Ressources</Text>
+          <Text style={styles.sectionLabel}>
+            {isLessonMode ? "Ressources supplémentaires" : "Ressources"}
+          </Text>
           <InlineDropdown
             leftIcon={<BookOpen size={16} color={colors.textMuted} />}
             valueText={
@@ -820,7 +944,50 @@ export default function CreateSelfDirectedSessionSheet({
             }}
           />
         </View>
+
+        {/* Save as lesson toggle — only in manual mode (not edit, not lesson mode) */}
+        {!isLessonMode && !isEdit ? (
+          <View style={styles.section}>
+            <TouchableOpacity
+              style={styles.saveLessonToggleRow}
+              onPress={() => setSaveAsLesson((v) => !v)}
+              activeOpacity={0.7}
+            >
+              <View
+                style={[
+                  styles.checkbox,
+                  saveAsLesson && styles.checkboxChecked,
+                ]}
+              >
+                {saveAsLesson ? <Check size={12} color="#fff" /> : null}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.saveLessonToggleTitle}>
+                  Sauvegarder comme leçon réutilisable
+                </Text>
+                <Text style={styles.saveLessonToggleHint}>
+                  Réutilisable plus tard pour d&apos;autres sessions
+                </Text>
+              </View>
+            </TouchableOpacity>
+            {saveAsLesson ? (
+              <TextInput
+                style={[styles.descInput, { marginTop: 10, minHeight: 44 }]}
+                placeholder="Nom de la leçon"
+                placeholderTextColor={colors.textMuted}
+                value={lessonName}
+                onChangeText={setLessonName}
+              />
+            ) : null}
+          </View>
+        ) : null}
       </BottomSheet>
+
+      <LessonPickerSheet
+        visible={lessonPickerVisible}
+        onClose={() => setLessonPickerVisible(false)}
+        onSelect={handleLessonPicked}
+      />
 
       <FeedbackModal
         visible={feedbackModal.visible}
@@ -1014,6 +1181,124 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: FONTS.secondary,
       color: colors.textPrimary,
       minHeight: 80,
+    },
+    descInputLocked: {
+      opacity: 0.6,
+    },
+    lessonCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.accent + "55",
+      backgroundColor: colors.accentLight,
+    },
+    lessonCardIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    lessonCardBody: { flex: 1 },
+    lessonCardTitle: {
+      fontSize: 14,
+      fontFamily: FONTS.secondary,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    lessonCardSubtitle: {
+      marginTop: 2,
+      fontSize: 11,
+      fontFamily: FONTS.secondary,
+      color: colors.textSecondary,
+    },
+    lessonCardClose: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    lessonPickerBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderStyle: "dashed",
+      borderColor: colors.accent + "88",
+      backgroundColor: colors.accentLight,
+    },
+    lessonPickerBtnText: {
+      flex: 1,
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      color: colors.accent,
+      fontWeight: "600",
+    },
+    materialsList: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      gap: 6,
+    },
+    materialItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingVertical: 4,
+    },
+    materialItemText: {
+      flex: 1,
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      color: colors.textPrimary,
+    },
+    saveLessonToggleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceSecondary,
+    },
+    checkbox: {
+      width: 20,
+      height: 20,
+      borderRadius: 6,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surface,
+    },
+    checkboxChecked: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    saveLessonToggleTitle: {
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    saveLessonToggleHint: {
+      marginTop: 2,
+      fontSize: 11,
+      fontFamily: FONTS.secondary,
+      color: colors.textSecondary,
     },
     footerRow: { flexDirection: "row", gap: 10, flex: 1 },
     deleteBtn: {

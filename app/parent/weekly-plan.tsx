@@ -84,6 +84,7 @@ interface PlanItem {
   isPaid: boolean;
   tutorName: string | null;
   isSelfDirected?: boolean;
+  hasLesson?: boolean;
   calendarEvent?: CalendarEvent;
 }
 
@@ -171,18 +172,20 @@ export default function WeeklyPlanScreen() {
         const durationMinutes = end
           ? Math.round((end.getTime() - start.getTime()) / 60000)
           : 60;
+        const hasLesson = !!e.lesson;
         return {
           id: e.id,
           childId: e.childId ?? selectedChildId ?? "",
           date: start.toISOString().split("T")[0],
-          subject: "Autonome",
-          topic: e.title,
+          subject: hasLesson ? "Leçon" : "Autonome",
+          topic: hasLesson ? e.lesson!.title : e.title,
           duration: `${durationMinutes} min`,
           color: "#6366F1",
           done: e.completed,
           isPaid: false,
           tutorName: null,
           isSelfDirected: true,
+          hasLesson,
           calendarEvent: e,
         };
       });
@@ -714,7 +717,7 @@ export default function WeeklyPlanScreen() {
                                 { color: "#6366F1" },
                               ]}
                             >
-                              Autonome
+                              {item.hasLesson ? "Leçon" : "Autonome"}
                             </Text>
                           </View>
                         )}
