@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import {
   ConflictError,
   ForbiddenError,
@@ -106,7 +107,7 @@ function resolveRange(
 }
 
 async function assertNoChildScheduleOverlap(
-  tx: typeof prisma,
+  tx: Prisma.TransactionClient,
   childId: string,
   start: Date,
   end: Date,
