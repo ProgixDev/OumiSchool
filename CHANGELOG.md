@@ -47,7 +47,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Resource upload/update endpoints accept `grade` field
   - Login response now includes `child` relation with `grade` for child users
 
+### Added
+
+- README.md documentation files added to `src/modules/payments/` and `src/modules/resources/`
+
+### Changed
+
+- **Resource Entitlement as Sole Access Gate:** Removed subscription-plan-based access paths for resources — all resources (free and paid) now require an explicit `ResourceEntitlement` record to download, view, or generate a view token
+  - `downloadResource()`, `generateViewToken()`, and `getResourceWithEntitlement()` unified under entitlement-only check; `isPlatformResource` branches and plan-flag checks (`includesFreeResources`, `includesPaidResources`) removed
+  - Free resources without entitlement now return `"Ajoutez cette ressource gratuite à votre bibliothèque avant d'y accéder."` instead of a plan error
+  - `addToLibrary()` now calls `checkFreeLibraryAddQuota()` before creating the entitlement and `incrementFreeLibraryAddQuota()` after to enforce per-parent quota
+
 ### Fixed
+
+- **Calendar Event Overlap Detection:** `createCalendarEvent` and `updateCalendarEvent` now reject time conflicts for the child
+  - New `resolveRange()` helper validates ISO date values, enforces end-after-start, and caps session duration at 3 hours (throws `ValidationError` otherwise)
+  - New `assertNoChildScheduleOverlap()` checks for conflicts against both `Session` (active statuses: ACCEPTED, SCHEDULED, COMPLETED) and `CalendarEvent` tables using half-open interval overlap; throws `ConflictError` on collision; `excludeCalendarEventId` param prevents self-conflict during updates
 
 - **Tutor Resources Free by Default (T1, T7):** Server now enforces `isPaid=false, price=null` for all tutor-uploaded resources — `uploadResource()` and `updateResource()` override any client-supplied `isPaid`/`price` when the uploader role is `TUTOR`; admin-uploaded resources retain full pricing support
 
