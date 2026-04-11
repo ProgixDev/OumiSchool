@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **New `InlineDropdown` Component:** `components/ui/InlineDropdown.tsx` — reusable inline selector with animated expand/collapse
+
+- **Messaging Loading Placeholders:** `components/messaging/LoadingPlaceholders.tsx` — skeleton loading states for the conversation list and message thread
+
+### Changed
+
+- **Library Resource Access Model Redesigned:** Resource cards and the detail viewer now reflect a 4-state access model via new `getResourceState()` helper, replacing the old `checkPlanAccess` boolean gate
+  - `hasEntitlement` evaluated strictly (`=== true`), no longer falling back to `!isPaid`
+  - Browse cards show a state badge ("Disponible", "Ajout requis", "Achat requis", "Abonnement requis") and a contextual action hint with chevron
+  - Grade level displayed on resource cards when present
+  - Resource detail viewer redesigned: hero section with type/system badges, "Points clés" card, and a state notice explaining the required action to unlock
+  - Pull-to-refresh added to the resource list
+
+- **Tutors Tab — Pending Payments Cards:** Pending payment session cards now show total amount due in the section header, individual session price badge, session duration, subject + child labels, and mode label (En ligne / Présentiel)
+
+- **Child Details Screen — Lesson Unassignment Flow:** Removing a lesson from a child now shows a confirm-unassign modal before executing; credential validation (email regex, password length ≥ 8, confirm-match) computed as derived state with per-field inline error messages; delete action now closes modal before navigating back to prevent stale-state crash
+
+- **Notifications Screen — Confirmation Dialogs and Pending Guards:** Destructive actions (mark all as read, dismiss) now route through a `confirmAction` modal; "mark as read" tracks in-flight IDs via `pendingReadIds` to prevent duplicate API calls on the same notification
+
+- **Self-Directed Session Sheet:** `CreateSelfDirectedSessionSheet` reworked with improved layout and interaction model
+
+### Fixed
+
+- **Auth Screen Safe Areas:** Sign-in and sign-up screens now use `SafeAreaView` (from `react-native-safe-area-context`) instead of plain `View` — fixes content clipping behind notches and home indicators on iOS and Android
+
+### Removed
+
+- **`app/parent/profile/payment.tsx`:** Standalone parent payment screen (910 lines) removed — functionality consolidated into `payments.tsx`
+
 ## [0.3.1] - 2026-04-04
 
 ### Added
