@@ -33,6 +33,7 @@ export const ListLessonsQuerySchema = z.object({
   userId: z.string().uuid().optional(),
   seriesId: z.string().uuid().optional(),
   subjectId: z.string().uuid().optional(),
+  grade: z.string().optional(),
 });
 
 export const ListSeriesQuerySchema = z.object({

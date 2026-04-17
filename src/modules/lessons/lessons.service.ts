@@ -11,6 +11,9 @@ import {
   UpdateLessonSeriesInput,
 } from "./lessons.types";
 
+type MaterialInput = { title: string; resourceId?: string };
+type AnnotatedMaterial = MaterialInput & { locked: boolean };
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 async function requireTutorId(userId: string): Promise<string> {
@@ -30,6 +33,67 @@ function assertSeriesOwnerOrAdmin(
       "Only the owning tutor or an admin can modify this resource",
     );
   }
+}
+
+async function resolveParentId(userId: string): Promise<string | null> {
+  const parent = await prisma.parent.findUnique({
+    where: { userId },
+    select: { id: true },
+  });
+  if (parent) return parent.id;
+  const child = await prisma.child.findFirst({
+    where: { userId },
+    select: { parentId: true },
+  });
+  return child?.parentId ?? null;
+}
+
+async function annotateMaterialsWithEntitlement(
+  userId: string,
+  role: string,
+  materials: MaterialInput[],
+): Promise<AnnotatedMaterial[]> {
+  const resourceIds = Array.from(
+    new Set(
+      materials.map((m) => m.resourceId).filter((id): id is string => !!id),
+    ),
+  );
+
+  if (role === UserRole.ADMIN || resourceIds.length === 0) {
+    return materials.map((m) => ({ ...m, locked: false }));
+  }
+
+  const [resources, parentId] = await Promise.all([
+    prisma.resource.findMany({
+      where: { id: { in: resourceIds } },
+      select: { id: true, uploaderId: true },
+    }),
+    resolveParentId(userId),
+  ]);
+
+  const uploaderByResource = new Map(
+    resources.map((r) => [r.id, r.uploaderId] as const),
+  );
+
+  const entitlements = parentId
+    ? await prisma.resourceEntitlement.findMany({
+        where: {
+          parentId,
+          resourceId: { in: resourceIds },
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        },
+        select: { resourceId: true },
+      })
+    : [];
+  const entitledIds = new Set(entitlements.map((e) => e.resourceId));
+
+  return materials.map((m) => {
+    if (!m.resourceId) return { ...m, locked: false };
+    if (uploaderByResource.get(m.resourceId) === userId) {
+      return { ...m, locked: false };
+    }
+    return { ...m, locked: !entitledIds.has(m.resourceId) };
+  });
 }
 
 function assertLessonOwnerOrAdmin(
@@ -117,7 +181,11 @@ export async function getTutorLessonsGrouped(tutorId: string) {
   return repo.findTutorLessonsGrouped(tutorId);
 }
 
-export async function createLesson(userId: string, data: CreateLessonInput) {
+export async function createLesson(
+  userId: string,
+  role: string,
+  data: CreateLessonInput,
+) {
   // Series is tutor-only — validate ownership when provided
   if (data.seriesId) {
     const tutorId = await requireTutorId(userId);
@@ -130,7 +198,12 @@ export async function createLesson(userId: string, data: CreateLessonInput) {
   }
 
   const { materials = [], ...lessonData } = data;
-  return repo.createLesson({ userId, ...lessonData }, materials);
+  const annotated = await annotateMaterialsWithEntitlement(
+    userId,
+    role,
+    materials,
+  );
+  return repo.createLesson({ userId, ...lessonData }, annotated);
 }
 
 export async function updateLesson(
@@ -147,7 +220,12 @@ export async function updateLesson(
   const { materials, ...lessonData } = data;
 
   if (materials !== undefined) {
-    await repo.replaceLessonMaterials(id, materials);
+    const annotated = await annotateMaterialsWithEntitlement(
+      userId,
+      role,
+      materials,
+    );
+    await repo.replaceLessonMaterials(id, annotated);
   }
 
   return repo.updateLesson(id, lessonData);

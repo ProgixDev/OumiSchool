@@ -321,6 +321,7 @@ model LessonMaterial {
   lesson     Lesson  @relation(fields: [lessonId], references: [id])
   title      String
   resourceId String? // optional link to Resource.id
+  locked     Boolean @default(false) // true = author lacks entitlement; hidden from child
 }
 
 ///////////////////////////

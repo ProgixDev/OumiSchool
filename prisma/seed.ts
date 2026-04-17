@@ -878,6 +878,191 @@ async function seedLessons(
     ],
   });
 
+  // ─── Platform catalog — broad grade/subject coverage ───────────────────────
+  // Client feedback (V3-P4b): parent "assigner leçon" list too thin. Seeded
+  // lessons across every grade × core subject so picker shows relevant content
+  // for any child's grade.
+  const grades = [
+    "CP",
+    "CE1",
+    "CE2",
+    "CM1",
+    "CM2",
+    "6ème",
+    "5ème",
+    "4ème",
+    "3ème",
+  ] as const;
+
+  const subjectCatalog: Array<{
+    subject: (typeof subjects)[keyof typeof subjects];
+    topics: Record<(typeof grades)[number], string[]>;
+  }> = [
+    {
+      subject: subjects.math,
+      topics: {
+        CP: [
+          "Les nombres jusqu'à 20",
+          "Additions simples",
+          "Les formes géométriques",
+        ],
+        CE1: [
+          "Les nombres jusqu'à 100",
+          "Tables d'addition",
+          "Longueurs et mesures",
+        ],
+        CE2: [
+          "Les tables de multiplication",
+          "Les angles",
+          "Résolution de problèmes",
+        ],
+        CM1: ["Fractions simples", "Division posée", "Aires et périmètres"],
+        CM2: ["Nombres décimaux", "Proportionnalité", "Volumes et solides"],
+        "6ème": [
+          "Nombres relatifs",
+          "Statistiques descriptives",
+          "Constructions géométriques",
+        ],
+        "5ème": [
+          "Expressions littérales",
+          "Symétries",
+          "Probabilités (introduction)",
+        ],
+        "4ème": [
+          "Théorème de Pythagore",
+          "Puissances",
+          "Proportionnalité avancée",
+        ],
+        "3ème": ["Théorème de Thalès", "Trigonométrie", "Fonctions affines"],
+      },
+    },
+    {
+      subject: subjects.francais,
+      topics: {
+        CP: [
+          "Apprendre à lire les syllabes",
+          "Découvrir l'alphabet",
+          "Écrire son prénom",
+        ],
+        CE1: [
+          "Reconnaître le verbe",
+          "Le pluriel des noms",
+          "Lecture compréhension",
+        ],
+        CE2: [
+          "Les homophones grammaticaux",
+          "Le présent de l'indicatif",
+          "Rédiger un récit",
+        ],
+        CM1: ["La phrase complexe", "Les temps du passé", "Texte descriptif"],
+        CM2: [
+          "Conjugaison au futur simple",
+          "Accord du participe passé",
+          "Argumentation",
+        ],
+        "6ème": [
+          "Classes grammaticales",
+          "Récit mythologique",
+          "Vocabulaire de l'aventure",
+        ],
+        "5ème": ["Textes du Moyen Âge", "Subordonnées", "Comédie et théâtre"],
+        "4ème": [
+          "Le réalisme en littérature",
+          "Discours rapporté",
+          "Lettre argumentative",
+        ],
+        "3ème": [
+          "Textes autobiographiques",
+          "Figures de style",
+          "Brevet — méthode",
+        ],
+      },
+    },
+    {
+      subject: subjects.sciences,
+      topics: {
+        CP: ["Les saisons", "Mon corps", "Les animaux domestiques"],
+        CE1: ["Le cycle de l'eau", "Alimentation équilibrée", "Les plantes"],
+        CE2: [
+          "États de la matière",
+          "Système solaire — introduction",
+          "Écosystèmes locaux",
+        ],
+        CM1: [
+          "Circuits électriques simples",
+          "Digestion humaine",
+          "Volcans et séismes",
+        ],
+        CM2: [
+          "Reproduction des plantes",
+          "Énergie et environnement",
+          "Chaîne alimentaire",
+        ],
+        "6ème": [
+          "Cellule du vivant",
+          "Mesurer la température",
+          "Classification des espèces",
+        ],
+        "5ème": [
+          "Respiration et circulation",
+          "Mélanges et solutions",
+          "Météorologie",
+        ],
+        "4ème": [
+          "Reproduction humaine",
+          "Atomes et molécules",
+          "Énergie cinétique",
+        ],
+        "3ème": ["Génétique — ADN", "Réactions chimiques", "Défis climatiques"],
+      },
+    },
+    {
+      subject: subjects.anglais,
+      topics: {
+        CP: ["Greetings and colors", "Numbers 1–10", "Animals vocabulary"],
+        CE1: ["Family members", "Days of the week", "Simple questions"],
+        CE2: ["Present simple (to be)", "Food vocabulary", "At school"],
+        CM1: ["Present simple verbs", "Telling the time", "Daily routines"],
+        CM2: ["Past simple", "Describing places", "Holidays abroad"],
+        "6ème": [
+          "Present continuous",
+          "Meeting new people",
+          "London landmarks",
+        ],
+        "5ème": [
+          "Past simple vs continuous",
+          "Giving directions",
+          "Food in the UK",
+        ],
+        "4ème": ["Present perfect", "Modal verbs", "Environmental issues"],
+        "3ème": [
+          "Conditional sentences",
+          "Brevet oral — tips",
+          "Famous English speeches",
+        ],
+      },
+    },
+  ];
+
+  for (const { subject, topics } of subjectCatalog) {
+    for (const grade of grades) {
+      const titles = topics[grade];
+      await Promise.all(
+        titles.map((title) =>
+          prisma.lesson.create({
+            data: {
+              userId: tutorUser.id,
+              subjectId: subject.id,
+              title,
+              description: `Leçon ${subject.name} — ${grade}.`,
+              grade,
+            },
+          }),
+        ),
+      );
+    }
+  }
+
   return {
     series: [series1, series2],
     lessons: [l1_1, l1_2, l1_3, l2_1, l2_2, l2_3],

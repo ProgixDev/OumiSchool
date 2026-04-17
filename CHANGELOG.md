@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Lesson Material Entitlement Locking (V3):** Lesson materials now carry a server-computed `locked` flag so children never see resources their parent doesn't own
+  - `LessonMaterial.locked Boolean @default(false)` added to schema
+  - `createLesson` / `updateLesson` annotate each material via new `annotateMaterialsWithEntitlement` helper — ADMIN and resource uploaders (tutors attaching their own) are always unlocked, everyone else gets checked against `ResourceEntitlement` (parent-resolved)
+  - `createLesson` service signature gained `role` parameter; controller forwards `req.user.role`
+  - Lesson response now includes the author `user { id, email, role, parent { firstName, lastName }, tutor { firstName, lastName } }` so admin web UI can display the creator
+
+- **Grade Filter on `GET /lessons` (V3-P4b):** `ListLessonsQuerySchema` and `findAllLessons` now accept an optional `grade` parameter so the mobile picker can show only lessons matching the child's grade
+
+- **Expanded Lesson Catalog (V3-P4b):** Seed now generates 108 additional platform lessons covering every grade (CP, CE1, CE2, CM1, CM2, 6ème, 5ème, 4ème, 3ème) × core subject (Math, Français, Sciences, Anglais) — 3 lessons per combo — so the parent "assigner leçon" list is no longer empty outside CE2/CM1
+
+- **Supabase Storage for File Uploads:** All resource and avatar uploads now go through Supabase Storage instead of local disk (`5c0c00d`)
+  - New `src/shared/storage/` module wrapping upload, signed-URL, delete, and metadata operations
+  - Multer switched to memory storage; static `/uploads` serving and its direct-access guard removed from `app.ts`
+  - Resources upload under `resources/` bucket key; downloads served via short-lived signed URLs; interactive HTML served inline via buffer fetch so CSP can be stripped
+  - New `signAvatarsMiddleware` rewrites `avatarUrl` fields in JSON responses to signed URLs; previous avatars deleted on replace
+  - Seed wipes the resources bucket and uploads `prisma/seed-assets/` before inserting rows
+  - `.env.example` gained `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`
+
 - **Parent & Tutor Lesson Authorship:** Lessons are no longer tutor-exclusive — both parents and tutors can now create, edit, and delete their own reusable lessons
   - `Lesson` model: `tutorId` replaced with `userId` (FK to `User`), lesson ownership derived from the authenticated user's role
   - `Lesson.grade String?` added — free-form grade level (e.g. "CE2", "CM1") matching the `Resource.grade` pattern
@@ -89,6 +107,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `addToLibrary()` now calls `checkFreeLibraryAddQuota()` before creating the entitlement and `incrementFreeLibraryAddQuota()` after to enforce per-parent quota
 
 ### Fixed
+
+- **Calendar Transaction Typing:** `assertNoChildScheduleOverlap` now types its `tx` parameter as `Prisma.TransactionClient` to avoid drift when called inside `$transaction` (`b8ed184`)
 
 - **Calendar Event Overlap Detection:** `createCalendarEvent` and `updateCalendarEvent` now reject time conflicts for the child
   - New `resolveRange()` helper validates ISO date values, enforces end-after-start, and caps session duration at 3 hours (throws `ValidationError` otherwise)

@@ -65,7 +65,10 @@ export async function getLessonUsage(
 }
 
 export async function createLesson(req: Request, res: Response): Promise<void> {
-  sendCreated(res, await service.createLesson(req.user!.userId, req.body));
+  sendCreated(
+    res,
+    await service.createLesson(req.user!.userId, req.user!.role, req.body),
+  );
 }
 
 export async function updateLesson(req: Request, res: Response): Promise<void> {

@@ -13,6 +13,15 @@ const seriesInclude = {
 const lessonInclude = {
   materials: true,
   series: true,
+  user: {
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      parent: { select: { firstName: true, lastName: true } },
+      tutor: { select: { firstName: true, lastName: true } },
+    },
+  },
 } satisfies Prisma.LessonInclude;
 
 // ─── Series ──────────────────────────────────────────────────────────────────
@@ -61,7 +70,12 @@ export function deleteSeries(id: string, db: DbClient = prisma) {
 // ─── Lessons ─────────────────────────────────────────────────────────────────
 
 export function findAllLessons(
-  filters: { userId?: string; seriesId?: string; subjectId?: string } = {},
+  filters: {
+    userId?: string;
+    seriesId?: string;
+    subjectId?: string;
+    grade?: string;
+  } = {},
   db: DbClient = prisma,
 ) {
   return db.lesson.findMany({
@@ -69,6 +83,7 @@ export function findAllLessons(
       ...(filters.userId ? { userId: filters.userId } : {}),
       ...(filters.seriesId ? { seriesId: filters.seriesId } : {}),
       ...(filters.subjectId ? { subjectId: filters.subjectId } : {}),
+      ...(filters.grade ? { grade: filters.grade } : {}),
     },
     include: lessonInclude,
     orderBy: [{ seriesId: "asc" }, { orderInSeries: "asc" }],
@@ -84,6 +99,7 @@ export function createLesson(
   materials: Array<{
     title: string;
     resourceId?: string;
+    locked?: boolean;
   }>,
   db: DbClient = prisma,
 ) {
@@ -113,6 +129,7 @@ export async function replaceLessonMaterials(
   materials: Array<{
     title: string;
     resourceId?: string;
+    locked?: boolean;
   }>,
 ) {
   await prisma.$transaction([
