@@ -74,15 +74,33 @@ export default function SignInScreen() {
   }, [serverStatus]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    let cancelled = false;
+    let intervalId: ReturnType<typeof setInterval> | undefined;
+    let activeController: AbortController | undefined;
 
-    fetch(`${API_URL}/health`, { signal: controller.signal })
-      .then((res) => setServerStatus(res.ok ? "online" : "offline"))
-      .catch(() => setServerStatus("offline"))
-      .finally(() => clearTimeout(timeoutId));
+    const check = () => {
+      const controller = new AbortController();
+      activeController = controller;
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
 
-    return () => controller.abort();
+      fetch(`${API_URL}/health`, { signal: controller.signal })
+        .then((res) => {
+          if (!cancelled) setServerStatus(res.ok ? "online" : "offline");
+        })
+        .catch(() => {
+          if (!cancelled) setServerStatus("offline");
+        })
+        .finally(() => clearTimeout(timeoutId));
+    };
+
+    check();
+    intervalId = setInterval(check, 30000);
+
+    return () => {
+      cancelled = true;
+      if (intervalId) clearInterval(intervalId);
+      activeController?.abort();
+    };
   }, []);
 
   const handleSignIn = async () => {
