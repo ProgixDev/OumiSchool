@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Grade-Aware Lesson Picker (V3-P4b):** `LessonPickerSheet` now accepts a `childGrade` prop and filters platform lessons to the child's grade — `useAllLessons`, `lessonsApi.listAll`, and `lessonKeys.listAll` gained an optional `grade` parameter. `CreateSelfDirectedSessionSheet` passes the resolved `selectedChildGrade` so CE2 children no longer see CM1/6ème lessons
+
+- **Lesson Import Purchase Modal (V3-P4a):** Tapping a platform/tutor lesson with locked materials opens a new modal inside `LessonPickerSheet` listing the locked resources with per-row `Acheter` (paid, triggers `payForResource`) or `Ajouter` (free, triggers `useAddToLibrary`) actions, plus an `Importer quand même` escape hatch. Once all locked resources resolve, an `Importer` primary button commits the selection; resource query cache is invalidated after each purchase/add
+
+- **Child-Side Locked Material Filter (V3):** `app/calendar-event/[id].tsx` now filters `lesson.materials` by the current user's role — child accounts never see materials flagged `locked`, while parents retain the lock badge for visibility. `CalendarEventLessonMaterial` gained a `locked: boolean` field fed by the server
+
+- **Parent Locked Banner in Lesson Editor:** `CreateEditLessonSheet` now surfaces a banner above the materials list when any attached resource is unowned, explaining that the child will not see those items until they're purchased or added to the library
+
+- **Server Health Polling on Sign-in:** Sign-in screen polls `/health` every 30 s with a 5 s per-attempt abort, cancelling in-flight requests on unmount (`29cbeac`) — replaces the one-shot ping so the status pill updates live
+
 - **Parent & Tutor Lesson Management UI:** Both parents and tutors can now create and manage their own reusable lessons from the mobile app
   - **`components/LessonsManagementView.tsx`** — shared list screen with search, FAB, per-card edit/delete and usage-aware delete warning (takes `headerLabel` prop for role branding)
   - **`components/CreateEditLessonSheet.tsx`** — content-only lesson form (title, subject, grade, description, materials); includes an inline usage banner and confirm dialog when editing a lesson already attached to calendar events

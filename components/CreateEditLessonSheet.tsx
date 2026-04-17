@@ -250,8 +250,8 @@ export default function CreateEditLessonSheet({
             <AlertTriangle size={16} color={colors.warning ?? "#F59E0B"} />
             <Text style={styles.warningText}>
               Utilisée dans {usageCount} session
-              {usageCount > 1 ? "s" : ""}. Les modifications s'appliqueront à
-              toutes.
+              {usageCount > 1 ? "s" : ""}. Les modifications s&apos;appliqueront
+              à toutes.
             </Text>
           </View>
         ) : null}
@@ -311,6 +311,19 @@ export default function CreateEditLessonSheet({
             <Text style={styles.addMaterialText}>Ajouter</Text>
           </TouchableOpacity>
         </View>
+
+        {materials.some((m) => {
+          const r = resources.find((x) => x.id === m.resourceId);
+          return r && !r.hasEntitlement;
+        }) ? (
+          <View style={styles.lockedBannerRow}>
+            <Lock size={13} color={colors.textMuted} />
+            <Text style={styles.lockedBannerText}>
+              Votre enfant ne verra pas les ressources verrouillées tant
+              qu&apos;elles ne sont pas achetées ou ajoutées à la bibliothèque.
+            </Text>
+          </View>
+        ) : null}
 
         {materials.length === 0 ? (
           <Text style={styles.emptyMaterials}>
@@ -579,6 +592,24 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
       paddingVertical: 8,
       fontStyle: "italic",
+    },
+    lockedBannerRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 8,
+      padding: 10,
+      marginBottom: 8,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    lockedBannerText: {
+      flex: 1,
+      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      color: colors.textSecondary,
+      lineHeight: 16,
     },
     submitBtn: {
       flex: 1,

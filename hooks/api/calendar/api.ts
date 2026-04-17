@@ -13,6 +13,7 @@ export interface CalendarEventLessonMaterial {
   lessonId: string;
   title: string;
   resourceId: string | null;
+  locked: boolean;
 }
 
 export interface CalendarEventLesson {

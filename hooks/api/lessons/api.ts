@@ -5,6 +5,7 @@ export interface LessonMaterial {
   lessonId: string;
   title: string;
   resourceId: string | null;
+  locked: boolean;
 }
 
 export interface Lesson {
@@ -50,10 +51,15 @@ export const lessonsApi = {
   getSeries: (id: string) =>
     apiClient.get<LessonSeries>(`/lesson-series/${id}`),
   getLesson: (id: string) => apiClient.get<Lesson>(`/lessons/${id}`),
-  listAll: (filters?: { userId?: string; subjectId?: string }) => {
+  listAll: (filters?: {
+    userId?: string;
+    subjectId?: string;
+    grade?: string;
+  }) => {
     const params = new URLSearchParams();
     if (filters?.userId) params.set("userId", filters.userId);
     if (filters?.subjectId) params.set("subjectId", filters.subjectId);
+    if (filters?.grade) params.set("grade", filters.grade);
     const qs = params.toString();
     return apiClient.get<Lesson[]>(`/lessons${qs ? `?${qs}` : ""}`);
   },

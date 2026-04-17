@@ -8,13 +8,20 @@ import {
   TextInput,
   ActivityIndicator,
   FlatList,
+  Modal,
+  Alert,
 } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Search,
   BookOpen,
   User as UserIcon,
   GraduationCap,
   Lock,
+  X,
+  ShoppingCart,
+  Plus,
+  CheckCircle2,
 } from "lucide-react-native";
 
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -24,12 +31,16 @@ import { FONTS } from "@/config/fonts";
 import { useMyLessons, useAllLessons } from "@/hooks/api/lessons";
 import { Lesson } from "@/hooks/api/lessons/api";
 import { useSubjectMap } from "@/hooks/api/subjects";
-import { useResources } from "@/hooks/api/resources";
+import { useResources, useAddToLibrary } from "@/hooks/api/resources";
+import { resourceKeys } from "@/hooks/api/resources/keys";
+import { Resource } from "@/hooks/api/resources/api";
+import { usePayment } from "@/hooks/usePayment";
 
 interface LessonPickerSheetProps {
   visible: boolean;
   onClose: () => void;
   onSelect: (lesson: Lesson) => void;
+  childGrade?: string;
 }
 
 type LessonWithAuthor = Lesson & { __source: "mine" | "tutor" };
@@ -38,19 +49,35 @@ export default function LessonPickerSheet({
   visible,
   onClose,
   onSelect,
+  childGrade,
 }: LessonPickerSheetProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
+  const qc = useQueryClient();
   const { data: resources = [] } = useResources({ status: "PUBLISHED" });
+  const resourcesById = useMemo(() => {
+    const m = new Map<string, Resource>();
+    for (const r of resources) m.set(r.id, r);
+    return m;
+  }, [resources]);
   const resourceEntitlementMap = useMemo(() => {
     const m = new Map<string, boolean>();
     for (const r of resources) m.set(r.id, !!r.hasEntitlement);
     return m;
   }, [resources]);
 
+  const addToLibraryMutation = useAddToLibrary();
+  const { payForResource } = usePayment();
+  const [pendingLesson, setPendingLesson] = useState<Lesson | null>(null);
+  const [resolvingResourceId, setResolvingResourceId] = useState<string | null>(
+    null,
+  );
+
   const { data: myLessons = [], isLoading: loadingMine } = useMyLessons();
-  const { data: tutorLessons = [], isLoading: loadingTutor } = useAllLessons();
+  const { data: tutorLessons = [], isLoading: loadingTutor } = useAllLessons(
+    childGrade ? { grade: childGrade } : undefined,
+  );
   const subjectMap = useSubjectMap();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -87,7 +114,69 @@ export default function LessonPickerSheet({
     });
   }, [combined, searchQuery, selectedSubject]);
 
+  const countLocked = (lesson: Lesson) =>
+    lesson.materials.reduce((acc, m) => {
+      if (!m.resourceId) return acc;
+      const entitled = resourceEntitlementMap.get(m.resourceId);
+      return entitled === false ? acc + 1 : acc;
+    }, 0);
+
   const handleSelect = (lesson: Lesson) => {
+    if (countLocked(lesson) > 0) {
+      setPendingLesson(lesson);
+      return;
+    }
+    onSelect(lesson);
+    onClose();
+  };
+
+  const pendingLockedMaterials = useMemo(() => {
+    if (!pendingLesson) return [];
+    return pendingLesson.materials.flatMap((m) => {
+      if (!m.resourceId) return [];
+      const resource = resourcesById.get(m.resourceId);
+      if (!resource || resource.hasEntitlement) return [];
+      return [{ material: m, resource }];
+    });
+  }, [pendingLesson, resourcesById]);
+
+  const allPendingResolved = pendingLockedMaterials.length === 0;
+
+  const handleResolveResource = async (resource: Resource) => {
+    setResolvingResourceId(resource.id);
+    try {
+      if (resource.isPaid) {
+        const { success, error } = await payForResource(resource.id);
+        if (!success) {
+          Alert.alert(
+            "Paiement échoué",
+            error && error !== "PROCESSING"
+              ? error
+              : "Le paiement n'a pas pu être traité.",
+          );
+          return;
+        }
+      } else {
+        await addToLibraryMutation.mutateAsync(resource.id);
+      }
+      await qc.invalidateQueries({ queryKey: resourceKeys.lists() });
+    } finally {
+      setResolvingResourceId(null);
+    }
+  };
+
+  const handleImportAnyway = () => {
+    if (!pendingLesson) return;
+    const lesson = pendingLesson;
+    setPendingLesson(null);
+    onSelect(lesson);
+    onClose();
+  };
+
+  const handleImportResolved = () => {
+    if (!pendingLesson) return;
+    const lesson = pendingLesson;
+    setPendingLesson(null);
     onSelect(lesson);
     onClose();
   };
@@ -267,6 +356,126 @@ export default function LessonPickerSheet({
           ItemSeparatorComponent={() => <View style={styles.separator} />}
         />
       )}
+
+      <Modal
+        visible={!!pendingLesson}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPendingLesson(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>Ressources verrouillées</Text>
+                <Text style={styles.modalSubtitle} numberOfLines={2}>
+                  {pendingLesson?.title}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setPendingLesson(null)}
+                style={styles.modalClose}
+              >
+                <X size={18} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {allPendingResolved ? (
+              <View style={styles.modalResolvedRow}>
+                <CheckCircle2 size={16} color="#10B981" />
+                <Text style={styles.modalResolvedText}>
+                  Toutes les ressources sont maintenant accessibles.
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.modalBodyText}>
+                Cette leçon contient des ressources auxquelles vous n&apos;avez
+                pas accès. Votre enfant ne les verra pas tant qu&apos;elles ne
+                sont pas débloquées.
+              </Text>
+            )}
+
+            <ScrollView style={styles.modalList}>
+              {pendingLockedMaterials.map(({ material, resource }) => {
+                const isBusy = resolvingResourceId === resource.id;
+                const priceLabel = resource.isPaid
+                  ? resource.price
+                    ? `${(resource.price / 100).toFixed(2)} €`
+                    : "Payant"
+                  : "Gratuit";
+                return (
+                  <View key={material.id} style={styles.modalResourceRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.modalResourceTitle} numberOfLines={1}>
+                        {resource.title}
+                      </Text>
+                      <Text style={styles.modalResourcePrice}>
+                        {priceLabel}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[
+                        styles.modalActionBtn,
+                        {
+                          backgroundColor: resource.isPaid
+                            ? colors.accent
+                            : colors.accentLight,
+                        },
+                        isBusy && { opacity: 0.6 },
+                      ]}
+                      disabled={isBusy}
+                      onPress={() => handleResolveResource(resource)}
+                    >
+                      {isBusy ? (
+                        <ActivityIndicator
+                          size="small"
+                          color={resource.isPaid ? "#fff" : colors.accent}
+                        />
+                      ) : resource.isPaid ? (
+                        <>
+                          <ShoppingCart size={12} color="#fff" />
+                          <Text style={styles.modalActionBtnText}>Acheter</Text>
+                        </>
+                      ) : (
+                        <>
+                          <Plus size={12} color={colors.accent} />
+                          <Text
+                            style={[
+                              styles.modalActionBtnText,
+                              { color: colors.accent },
+                            ]}
+                          >
+                            Ajouter
+                          </Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.modalFooter}>
+              <TouchableOpacity
+                style={styles.modalSecondaryBtn}
+                onPress={handleImportAnyway}
+              >
+                <Text style={styles.modalSecondaryBtnText}>
+                  Importer quand même
+                </Text>
+              </TouchableOpacity>
+              {allPendingResolved ? (
+                <TouchableOpacity
+                  style={styles.modalPrimaryBtn}
+                  onPress={handleImportResolved}
+                >
+                  <Text style={styles.modalPrimaryBtnText}>Importer</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          </View>
+        </View>
+      </Modal>
     </BottomSheet>
   );
 }
@@ -418,5 +627,136 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 14,
       marginTop: 24,
       paddingHorizontal: 16,
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 20,
+    },
+    modalCard: {
+      width: "100%",
+      maxWidth: 420,
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: 18,
+      maxHeight: "80%",
+    },
+    modalHeader: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 12,
+      marginBottom: 12,
+    },
+    modalTitle: {
+      fontSize: 16,
+      fontFamily: FONTS.secondary,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    modalSubtitle: {
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    modalClose: {
+      padding: 4,
+    },
+    modalBodyText: {
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      color: colors.textSecondary,
+      lineHeight: 18,
+      marginBottom: 12,
+    },
+    modalResolvedRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      padding: 10,
+      borderRadius: 10,
+      backgroundColor: "#10B98118",
+      marginBottom: 12,
+    },
+    modalResolvedText: {
+      flex: 1,
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      color: "#10B981",
+      fontWeight: "600",
+    },
+    modalList: {
+      maxHeight: 260,
+    },
+    modalResourceRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingVertical: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    modalResourceTitle: {
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    modalResourcePrice: {
+      fontSize: 11,
+      fontFamily: FONTS.secondary,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    modalActionBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingVertical: 7,
+      paddingHorizontal: 12,
+      borderRadius: 10,
+      minWidth: 88,
+      justifyContent: "center",
+    },
+    modalActionBtnText: {
+      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      fontWeight: "700",
+      color: "#fff",
+    },
+    modalFooter: {
+      flexDirection: "row",
+      gap: 10,
+      marginTop: 14,
+    },
+    modalSecondaryBtn: {
+      flex: 1,
+      borderRadius: 12,
+      paddingVertical: 12,
+      alignItems: "center",
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    modalSecondaryBtnText: {
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    modalPrimaryBtn: {
+      flex: 1,
+      borderRadius: 12,
+      paddingVertical: 12,
+      alignItems: "center",
+      backgroundColor: colors.accent,
+    },
+    modalPrimaryBtnText: {
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      fontWeight: "700",
+      color: "#fff",
     },
   });

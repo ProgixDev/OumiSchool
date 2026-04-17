@@ -29,6 +29,7 @@ export function useLesson(id: string | undefined) {
 export function useAllLessons(filters?: {
   userId?: string;
   subjectId?: string;
+  grade?: string;
 }) {
   return useQuery({
     queryKey: lessonKeys.listAll(filters),

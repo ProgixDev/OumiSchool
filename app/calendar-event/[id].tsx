@@ -30,6 +30,7 @@ import type { ThemeColors } from "@/constants/theme";
 import { useCalendarEvent, useUpdateCalendarEvent } from "@/hooks/api/calendar";
 import { useSubjectMap } from "@/hooks/api/subjects";
 import { useResources } from "@/hooks/api/resources";
+import { useAppSelector } from "@/store/hooks";
 import { CalendarEventResource } from "@/hooks/api/calendar/api";
 import {
   WebViewViewer,
@@ -76,6 +77,14 @@ export default function CalendarEventDetailScreen() {
   const subjectMap = useSubjectMap();
   const updateMutation = useUpdateCalendarEvent();
   const { data: allResources = [] } = useResources({ status: "PUBLISHED" });
+  const currentRole = useAppSelector((s) => s.auth.user?.role);
+  const isChild = currentRole === "child";
+
+  const visibleMaterials = useMemo(
+    () =>
+      (event?.lesson?.materials ?? []).filter((m) => !(isChild && m.locked)),
+    [event?.lesson?.materials, isChild],
+  );
 
   // Resource viewer state
   const [viewerResource, setViewerResource] =
@@ -257,19 +266,20 @@ export default function CalendarEventDetailScreen() {
                 {event.lesson.description}
               </Text>
             ) : null}
-            {event.lesson.materials.length > 0 ? (
+            {visibleMaterials.length > 0 ? (
               <View style={styles.lessonMaterialsWrap}>
                 <Text style={styles.lessonMaterialsLabel}>
                   Contenu de la leçon
                 </Text>
-                {event.lesson.materials.map((m) => {
+                {visibleMaterials.map((m) => {
                   const entitlement = m.resourceId
                     ? resourceEntitlementMap.get(m.resourceId)
                     : null;
                   const isLocked =
-                    !!m.resourceId &&
-                    entitlement &&
-                    !entitlement.hasEntitlement;
+                    m.locked ||
+                    (!!m.resourceId &&
+                      entitlement &&
+                      !entitlement.hasEntitlement);
                   return (
                     <View key={m.id} style={styles.lessonMaterialRow}>
                       <FileText size={13} color={colors.textSecondary} />

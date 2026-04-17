@@ -987,6 +987,7 @@ export default function CreateSelfDirectedSessionSheet({
         visible={lessonPickerVisible}
         onClose={() => setLessonPickerVisible(false)}
         onSelect={handleLessonPicked}
+        childGrade={selectedChildGrade || undefined}
       />
 
       <FeedbackModal
