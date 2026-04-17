@@ -20,6 +20,7 @@ import {
   UpdateParentProfileInput,
 } from "./parents.types";
 import * as repo from "./parents.repo";
+import { deletePreviousAvatar } from "../../shared/storage/supabase-storage";
 
 export interface ChildProgress {
   progress: number;
@@ -341,8 +342,11 @@ export async function updateParentAvatar(
   userId: string,
   avatarUrl: string,
 ): Promise<ParentProfile> {
-  await requireParent(userId);
-  return repo.updateParentByUserId(userId, { avatarUrl });
+  const parent = await requireParent(userId);
+  const previous = parent.avatarUrl;
+  const updated = await repo.updateParentByUserId(userId, { avatarUrl });
+  await deletePreviousAvatar(previous);
+  return updated;
 }
 
 export async function updateChildAvatar(
@@ -356,7 +360,10 @@ export async function updateChildAvatar(
     throw new NotFoundError("Child not found");
   }
   ensureOwnership(child, parent.id);
-  return repo.updateChildById(childId, { avatarUrl });
+  const previous = child.avatarUrl;
+  const updated = await repo.updateChildById(childId, { avatarUrl });
+  await deletePreviousAvatar(previous);
+  return updated;
 }
 
 export async function requestAccountDeletion(

@@ -1,10 +1,13 @@
 import { Request, Response } from "express";
-import fs from "fs";
-import path from "path";
 import * as service from "./admin.service";
 import { prisma } from "../../shared/db/prisma";
 import { sendSuccess, sendCreated } from "../../shared/utils/response";
 import { parsePagination, paginateArray } from "../../shared/utils/pagination";
+import {
+  BUCKET_RESOURCES,
+  RESOURCE_DOWNLOAD_TTL_SECONDS,
+  createSignedUrl,
+} from "../../shared/storage/supabase-storage";
 
 export async function getOverview(_req: Request, res: Response): Promise<void> {
   sendSuccess(res, await service.getOverviewMetrics());
@@ -168,30 +171,19 @@ export async function serveResourceFile(
   }
 
   const isDownload = req.query.download === "1";
-  const disposition = isDownload ? "attachment" : "inline";
 
-  if (resource.fileUrl.startsWith("/uploads/")) {
-    const filename = path.basename(resource.fileUrl);
-    const filePath = path.resolve(process.cwd(), "uploads", filename);
-
-    if (!fs.existsSync(filePath)) {
-      res.status(404).json({
-        success: false,
-        error: { code: "NOT_FOUND", message: "File not found on disk" },
-      });
-      return;
-    }
-
-    res.setHeader(
-      "Content-Disposition",
-      `${disposition}; filename="${encodeURIComponent(filename)}"`,
-    );
-    res.sendFile(filePath);
+  if (/^https?:\/\//.test(resource.fileUrl)) {
+    res.redirect(resource.fileUrl);
     return;
   }
 
-  // External URL — redirect the admin directly
-  res.redirect(resource.fileUrl);
+  const url = await createSignedUrl(
+    BUCKET_RESOURCES,
+    resource.fileUrl,
+    RESOURCE_DOWNLOAD_TTL_SECONDS,
+    isDownload ? { download: resource.title || "resource" } : undefined,
+  );
+  res.redirect(url);
 }
 export async function getCommission(
   _req: Request,

@@ -1,22 +1,7 @@
-import multer, { StorageEngine } from "multer";
+import multer from "multer";
 import path from "path";
-import fs from "fs";
 import { ValidationError } from "../errors/AppError";
 import { ResourceType } from "../constants/enums";
-
-const UPLOAD_DIR = path.resolve(process.cwd(), "uploads");
-if (!fs.existsSync(UPLOAD_DIR)) {
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-}
-
-const storage: StorageEngine = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname);
-    const name = `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
-    cb(null, name);
-  },
-});
 
 const RESOURCE_TYPE_MIME_RULES: Record<string, string[]> = {
   [ResourceType.DOCUMENT]: [
@@ -75,7 +60,7 @@ export function isMimeAllowedForResourceType(
 }
 
 export const uploadMiddleware = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: {
     fileSize: 75 * 1024 * 1024, // 75 MB hard cap
     files: 1,
@@ -84,14 +69,6 @@ export const uploadMiddleware = multer({
   },
   fileFilter: (_req, file, cb) => {
     const extension = path.extname(file.originalname).toLowerCase();
-    console.log(
-      "[upload] originalname:",
-      file.originalname,
-      "ext:",
-      extension,
-      "mime:",
-      file.mimetype,
-    );
     if (!extension || !ALLOWED_EXTENSIONS.has(extension)) {
       cb(new ValidationError("Unsupported file extension"));
       return;
@@ -107,5 +84,3 @@ export const uploadMiddleware = multer({
     cb(null, true);
   },
 });
-
-export const UPLOAD_DIR_PATH = UPLOAD_DIR;

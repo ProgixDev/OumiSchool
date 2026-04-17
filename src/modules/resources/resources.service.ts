@@ -1,10 +1,15 @@
 import crypto from "crypto";
-import path from "path";
 import {
   ForbiddenError,
   NotFoundError,
   ValidationError,
 } from "../../shared/errors/AppError";
+import {
+  BUCKET_RESOURCES,
+  RESOURCE_DOWNLOAD_TTL_SECONDS,
+  createSignedUrl,
+  downloadObject,
+} from "../../shared/storage/supabase-storage";
 import {
   ActivityType,
   ResourceStatus,
@@ -459,11 +464,17 @@ async function incrementFreeLibraryAddQuota(parentId: string): Promise<void> {
   });
 }
 
+function buildDownloadName(title: string, key: string): string {
+  const ext = key.slice(key.lastIndexOf(".")) || "";
+  const safe = title.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "resource";
+  return `${safe}${ext}`;
+}
+
 /**
- * Validates entitlement for paid resources and returns the absolute file path
- * for streaming. Caller is responsible for res.download() / res.sendFile().
+ * Validates entitlement and returns a short-lived signed URL for downloading
+ * the resource from Supabase Storage. Caller is responsible for res.redirect().
  */
-export async function getSecureDownloadPath(
+export async function getSecureDownloadUrl(
   userId: string,
   resourceId: string,
 ): Promise<string> {
@@ -476,37 +487,24 @@ export async function getSecureDownloadPath(
     throw new NotFoundError("Resource not found");
   }
 
-  // Resource owners (tutors) can always access their own resources
-  if (resource.uploaderId === userId) {
-    await repo.incrementDownloadCount(resourceId);
-    if (resource.fileUrl.startsWith("/uploads/")) {
-      const filename = path.basename(resource.fileUrl);
-      return path.resolve(process.cwd(), "uploads", filename);
+  const isOwner = resource.uploaderId === userId;
+
+  if (!isOwner) {
+    const resolved = await resolveParentForUser(userId);
+    if (!resolved) {
+      throw new ForbiddenError("Accès refusé");
     }
-    return resource.fileUrl;
-  }
+    const parentId = resolved.id;
 
-  const resolved = await resolveParentForUser(userId);
-  if (!resolved) {
-    throw new ForbiddenError("Accès refusé");
-  }
-  const parentId = resolved.id;
-
-  if (!resource.isPaid) {
     const entitlement = await prisma.resourceEntitlement.findUnique({
       where: { parentId_resourceId: { parentId, resourceId } },
     });
     if (!entitlement) {
       throw new ForbiddenError(
-        "Ajoutez cette ressource gratuite à votre bibliothèque avant de la télécharger.",
+        resource.isPaid
+          ? "Purchase required to download this resource"
+          : "Ajoutez cette ressource gratuite à votre bibliothèque avant de la télécharger.",
       );
-    }
-  } else {
-    const entitlement = await prisma.resourceEntitlement.findUnique({
-      where: { parentId_resourceId: { parentId, resourceId } },
-    });
-    if (!entitlement) {
-      throw new ForbiddenError("Purchase required to download this resource");
     }
     if (entitlement.expiresAt && entitlement.expiresAt < new Date()) {
       throw new ForbiddenError("Resource entitlement has expired");
@@ -515,12 +513,12 @@ export async function getSecureDownloadPath(
 
   await repo.incrementDownloadCount(resourceId);
 
-  if (resource.fileUrl.startsWith("/uploads/")) {
-    const filename = path.basename(resource.fileUrl);
-    return path.resolve(process.cwd(), "uploads", filename);
-  }
-
-  return resource.fileUrl;
+  return createSignedUrl(
+    BUCKET_RESOURCES,
+    resource.fileUrl,
+    RESOURCE_DOWNLOAD_TTL_SECONDS,
+    { download: buildDownloadName(resource.title, resource.fileUrl) },
+  );
 }
 
 /**
@@ -705,14 +703,18 @@ export async function generateViewToken(
   return { token, expiresAt };
 }
 
+export type ServeResourceResult =
+  | { kind: "redirect"; url: string }
+  | { kind: "inline"; buffer: Buffer; resourceType: string };
+
 /**
- * Validates a view token and returns the absolute file-system path to the
- * resource file along with its type so the caller can stream it correctly.
+ * Validates a view token and returns either a redirect URL (for downloads/video)
+ * or an inline buffer (for interactive HTML, which needs server-side CSP handling).
  */
 export async function serveResource(
   resourceId: string,
   token: string,
-): Promise<{ filePath: string; resourceType: string }> {
+): Promise<ServeResourceResult> {
   if (!token) {
     throw new ForbiddenError("Token is required");
   }
@@ -767,20 +769,22 @@ export async function serveResource(
     }
   }
 
-  // Increment view count
   await repo.incrementViewCount(resourceId);
 
-  // Resolve the file path
   const resourceType = resource.type;
-  if (resource.fileUrl.startsWith("/uploads/")) {
-    const filename = path.basename(resource.fileUrl);
-    return {
-      filePath: path.resolve(process.cwd(), "uploads", filename),
-      resourceType,
-    };
+
+  if (resourceType === ResourceType.INTERACTIVE) {
+    const buffer = await downloadObject(BUCKET_RESOURCES, resource.fileUrl);
+    return { kind: "inline", buffer, resourceType };
   }
 
-  return { filePath: resource.fileUrl, resourceType };
+  const url = await createSignedUrl(
+    BUCKET_RESOURCES,
+    resource.fileUrl,
+    RESOURCE_DOWNLOAD_TTL_SECONDS,
+    { download: buildDownloadName(resource.title, resource.fileUrl) },
+  );
+  return { kind: "redirect", url };
 }
 
 export async function getResourceActivity(userId: string, resourceId: string) {

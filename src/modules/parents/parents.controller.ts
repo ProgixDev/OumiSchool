@@ -5,6 +5,7 @@ import {
   sendCreated,
   sendNoContent,
 } from "../../shared/utils/response";
+import { uploadAvatar as uploadAvatarObject } from "../../shared/storage/supabase-storage";
 
 export async function getProfile(req: Request, res: Response): Promise<void> {
   const data = await service.getParentProfile(req.user!.userId);
@@ -22,8 +23,12 @@ export async function uploadAvatar(req: Request, res: Response): Promise<void> {
     sendSuccess(res, { message: "No avatar uploaded" });
     return;
   }
-  const avatarUrl = `/uploads/${req.file.filename}`;
-  const data = await service.updateParentAvatar(req.user!.userId, avatarUrl);
+  const key = await uploadAvatarObject(
+    req.user!.userId,
+    req.file,
+    req.user!.userId,
+  );
+  const data = await service.updateParentAvatar(req.user!.userId, key);
   sendSuccess(res, data);
 }
 export async function requestDeletion(
@@ -97,11 +102,15 @@ export async function uploadChildAvatar(
     sendSuccess(res, { message: "No avatar uploaded" });
     return;
   }
-  const avatarUrl = `/uploads/${req.file.filename}`;
+  const key = await uploadAvatarObject(
+    req.user!.userId,
+    req.file,
+    req.params.id,
+  );
   const data = await service.updateChildAvatar(
     req.user!.userId,
     req.params.id,
-    avatarUrl,
+    key,
   );
   sendSuccess(res, data);
 }

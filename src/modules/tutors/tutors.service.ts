@@ -7,6 +7,7 @@ import { TutorApprovalStatus } from "../../shared/constants/enums";
 import { prisma } from "../../shared/db/prisma";
 import * as repo from "./tutors.repo";
 import * as sessionsRepo from "../sessions/sessions.repo";
+import { deletePreviousAvatar } from "../../shared/storage/supabase-storage";
 import {
   AvailabilitySlotInput,
   ListTutorsQuery,
@@ -277,8 +278,11 @@ export async function updateTutorAvatar(
   userId: string,
   avatarUrl: string,
 ): Promise<TutorPublicProfile> {
-  await requireTutorByUserId(userId);
-  return repo.updateTutorByUserId(userId, { avatarUrl });
+  const tutor = await requireTutorByUserId(userId);
+  const previous = tutor.avatarUrl;
+  const updated = await repo.updateTutorByUserId(userId, { avatarUrl });
+  await deletePreviousAvatar(previous);
+  return updated;
 }
 
 export async function addAvailabilitySlot(

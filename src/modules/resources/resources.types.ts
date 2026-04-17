@@ -44,9 +44,9 @@ const FileUrlSchema = z
   .min(1)
   .refine(
     (value) =>
-      value.startsWith("/uploads/") ||
+      value.startsWith("resources/") ||
       z.string().url().safeParse(value).success,
-    "fileUrl must be an absolute URL or an /uploads path",
+    "fileUrl must be an absolute URL or a bucket key under resources/",
   );
 
 export const UploadResourceSchema = z.object({

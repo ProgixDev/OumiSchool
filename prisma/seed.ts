@@ -1,4 +1,6 @@
 import bcrypt from "bcryptjs";
+import fs from "fs";
+import path from "path";
 import { PrismaClient } from "@prisma/client";
 import {
   AccountStatus,
@@ -9,6 +11,13 @@ import {
   TutorApprovalStatus,
   UserRole,
 } from "../src/shared/constants/enums";
+import {
+  BUCKET_RESOURCES,
+  STORAGE_PREFIX_RESOURCES,
+  buildStorageKey,
+  uploadObject,
+} from "../src/shared/storage/supabase-storage";
+import { createClient } from "@supabase/supabase-js";
 
 const prisma = new PrismaClient();
 const BCRYPT_ROUNDS = Number(process.env.BCRYPT_ROUNDS ?? 12);
@@ -35,6 +44,63 @@ const fromNow = (days: number, hours = 0) => {
   d.setHours(d.getHours() + hours);
   return d;
 };
+
+const SEED_ASSETS_DIR = path.resolve(__dirname, "seed-assets");
+
+const MIME_BY_EXT: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".mp4": "video/mp4",
+  ".html": "text/html",
+};
+
+async function wipeResourcesBucket() {
+  console.log("🗑  Wiping Supabase resources bucket...");
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    throw new Error(
+      "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set to seed",
+    );
+  }
+  const client = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await client.storage
+    .from(BUCKET_RESOURCES)
+    .list(STORAGE_PREFIX_RESOURCES, { limit: 1000 });
+  if (error) throw error;
+  if (!data?.length) return;
+  const paths = data.map((f) => `${STORAGE_PREFIX_RESOURCES}/${f.name}`);
+  const { error: removeError } = await client.storage
+    .from(BUCKET_RESOURCES)
+    .remove(paths);
+  if (removeError) throw removeError;
+}
+
+async function uploadSeedAssets(
+  uploaderId: string,
+): Promise<Record<string, string>> {
+  console.log("⬆️  Uploading seed assets to Supabase...");
+  const filenames = fs.readdirSync(SEED_ASSETS_DIR);
+  const keyByFilename: Record<string, string> = {};
+  for (const filename of filenames) {
+    const ext = path.extname(filename).toLowerCase();
+    const contentType = MIME_BY_EXT[ext] ?? "application/octet-stream";
+    const buffer = fs.readFileSync(path.join(SEED_ASSETS_DIR, filename));
+    const key = buildStorageKey(STORAGE_PREFIX_RESOURCES, filename);
+    await uploadObject(BUCKET_RESOURCES, key, buffer, {
+      contentType,
+      metadata: {
+        uploaderId,
+        entityType: "resource",
+        originalName: filename,
+        mimeType: contentType,
+      },
+    });
+    keyByFilename[filename] = key;
+  }
+  return keyByFilename;
+}
 
 // ─── clear ───────────────────────────────────────────────────────────────────
 
@@ -364,6 +430,14 @@ async function seedResources(
   console.log("📄 Resources...");
   const { adminUser, tutorUser } = users;
 
+  await wipeResourcesBucket();
+  const assetKeys = await uploadSeedAssets(adminUser.id);
+  const key = (filename: string): string => {
+    const k = assetKeys[filename];
+    if (!k) throw new Error(`Missing uploaded asset for ${filename}`);
+    return k;
+  };
+
   // Map all 17 upload files to meaningful resources
   const resources = await Promise.all([
     // ── PDFs ──────────────────────────────────────────────────────────────────
@@ -377,7 +451,7 @@ async function seedResources(
         subject: subjects.math.name,
         type: "document",
         status: "PUBLISHED",
-        fileUrl: "uploads/1772926177693-ifidunmpbr.pdf",
+        fileUrl: key("1772926177693-ifidunmpbr.pdf"),
         fileSize: "1.2 MB",
         grade: "CE2",
         isPaid: false,
@@ -397,7 +471,7 @@ async function seedResources(
         subject: subjects.math.name,
         type: "document",
         status: "PUBLISHED",
-        fileUrl: "uploads/1772926207712-m7b32jiwsdg.pdf",
+        fileUrl: key("1772926207712-m7b32jiwsdg.pdf"),
         fileSize: "980 KB",
         grade: "CM1",
         isPaid: false,
@@ -417,7 +491,7 @@ async function seedResources(
         subject: subjects.francais.name,
         type: "document",
         status: "PUBLISHED",
-        fileUrl: "uploads/1773005083664-endwqnsxmsd.pdf",
+        fileUrl: key("1773005083664-endwqnsxmsd.pdf"),
         fileSize: "750 KB",
         grade: "CE2",
         isPaid: false,
@@ -437,7 +511,7 @@ async function seedResources(
         subject: subjects.francais.name,
         type: "document",
         status: "PUBLISHED",
-        fileUrl: "uploads/1773005138836-mgvjtld5mrk.pdf",
+        fileUrl: key("1773005138836-mgvjtld5mrk.pdf"),
         fileSize: "640 KB",
         grade: "CM1",
         isPaid: false,
@@ -457,7 +531,7 @@ async function seedResources(
         subject: subjects.sciences.name,
         type: "document",
         status: "PUBLISHED",
-        fileUrl: "uploads/1773317639441-w1mbkvyyr7.pdf",
+        fileUrl: key("1773317639441-w1mbkvyyr7.pdf"),
         fileSize: "1.8 MB",
         grade: "CM1",
         isPaid: false,
@@ -477,7 +551,7 @@ async function seedResources(
         subject: subjects.anglais.name,
         type: "document",
         status: "PUBLISHED",
-        fileUrl: "uploads/1773323249879-trmohx4fnc.pdf",
+        fileUrl: key("1773323249879-trmohx4fnc.pdf"),
         fileSize: "520 KB",
         grade: "5ème",
         isPaid: false,
@@ -499,7 +573,7 @@ async function seedResources(
         subject: subjects.math.name,
         type: "video",
         status: "PUBLISHED",
-        fileUrl: "uploads/1773006321653-89vi6823cxw.mp4",
+        fileUrl: key("1773006321653-89vi6823cxw.mp4"),
         fileSize: "124 MB",
         grade: "CE2",
         isPaid: false,
@@ -519,7 +593,7 @@ async function seedResources(
         subject: subjects.sciences.name,
         type: "video",
         status: "PUBLISHED",
-        fileUrl: "uploads/1773317754247-o1u3prmfvxd.mp4",
+        fileUrl: key("1773317754247-o1u3prmfvxd.mp4"),
         fileSize: "98 MB",
         grade: "CM2",
         isPaid: false,
@@ -539,7 +613,7 @@ async function seedResources(
         subject: subjects.francais.name,
         type: "video",
         status: "PUBLISHED",
-        fileUrl: "uploads/1773323590477-m7unct5yoq.mp4",
+        fileUrl: key("1773323590477-m7unct5yoq.mp4"),
         fileSize: "87 MB",
         grade: "CM1",
         isPaid: false,
@@ -561,7 +635,7 @@ async function seedResources(
         subject: subjects.math.name,
         type: "interactive",
         status: "PUBLISHED",
-        fileUrl: "uploads/1773262500477-wlqftffipha.html",
+        fileUrl: key("1773262500477-wlqftffipha.html"),
         fileSize: "48 KB",
         grade: "CE2",
         isPaid: false,
@@ -582,7 +656,7 @@ async function seedResources(
         subject: subjects.francais.name,
         type: "interactive",
         status: "PUBLISHED",
-        fileUrl: "uploads/1773317836457-lw273grces.html",
+        fileUrl: key("1773317836457-lw273grces.html"),
         fileSize: "52 KB",
         grade: "CM1",
         isPaid: false,
@@ -603,7 +677,7 @@ async function seedResources(
         subject: subjects.sciences.name,
         type: "interactive",
         status: "PUBLISHED",
-        fileUrl: "uploads/1773870659878-keaqiqfnkr.html",
+        fileUrl: key("1773870659878-keaqiqfnkr.html"),
         fileSize: "61 KB",
         grade: "CM2",
         isPaid: true,

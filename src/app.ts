@@ -1,11 +1,11 @@
 import "dotenv/config";
-import path from "path";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 
 import { errorMiddleware } from "./middleware/error.middleware";
+import { signAvatarsMiddleware } from "./middleware/sign-avatars.middleware";
 
 import authRouter from "./modules/auth/auth.routes";
 import usersRouter from "./modules/users/users.routes";
@@ -57,37 +57,9 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// ─── Static: uploaded files ───────────────────────────────────────────────────
-// Paid resources are blocked from direct /uploads access; use /resources/:id/download-secure instead
-import { prisma as _prisma } from "./shared/db/prisma";
-
-app.use(
-  "/uploads",
-  async (req, res, next) => {
-    const filename = req.path.replace(/^\//, "");
-    if (!filename) return next();
-
-    const fileUrl = `/uploads/${filename}`;
-    const resource = await _prisma.resource
-      .findFirst({ where: { fileUrl, deletedAt: null } })
-      .catch(() => null);
-
-    if (resource) {
-      res.status(403).json({
-        success: false,
-        error: {
-          code: "FORBIDDEN",
-          message:
-            "Resources must be accessed via /resources/:id/view?token=...",
-        },
-      });
-      return;
-    }
-
-    next();
-  },
-  express.static(path.resolve(process.cwd(), "uploads")),
-);
+// ─── Response transforms ─────────────────────────────────────────────────────
+// Rewrites any `avatarUrl` field in JSON responses to a short-lived Supabase signed URL
+app.use(signAvatarsMiddleware);
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get("/health", (_req, res) => {

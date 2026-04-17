@@ -1,0 +1,1619 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Champion des Multiplications ! 🌟</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Comic Sans MS", "Arial", sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 20px;
+      }
+
+      .container {
+        background: white;
+        border-radius: 25px;
+        padding: 40px;
+        max-width: 800px;
+        width: 100%;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        max-height: 90vh;
+        overflow-y: auto;
+      }
+
+      h1 {
+        text-align: center;
+        color: #667eea;
+        margin-bottom: 30px;
+        font-size: 2.5em;
+      }
+
+      h2 {
+        text-align: center;
+        color: #667eea;
+        margin-bottom: 20px;
+        font-size: 1.8em;
+      }
+
+      /* Mode Selection */
+      .mode-selection {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+        margin-bottom: 30px;
+      }
+
+      .mode-btn {
+        padding: 40px 20px;
+        border: none;
+        border-radius: 20px;
+        font-size: 1.5em;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s;
+        color: white;
+        text-align: center;
+      }
+
+      .mode-btn:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 30px rgba(0, 0, 0, 0.3);
+      }
+
+      .mode-training {
+        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      }
+
+      .mode-competition {
+        background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+      }
+
+      /* Level Selection */
+      .level-selection {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 15px;
+        margin-bottom: 30px;
+      }
+
+      .level-btn {
+        padding: 20px;
+        border: none;
+        border-radius: 15px;
+        font-size: 1.2em;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s;
+        color: white;
+      }
+
+      .level-btn:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+      }
+
+      .level-ce1 {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+      }
+      .level-ce2 {
+        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      }
+      .level-cm1 {
+        background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+      }
+      .level-cm2 {
+        background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+      }
+
+      /* Competition Mode Selection */
+      .competition-modes {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 15px;
+        margin-bottom: 30px;
+      }
+
+      .competition-mode-btn {
+        padding: 25px;
+        border: none;
+        border-radius: 15px;
+        font-size: 1.1em;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s;
+        color: white;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      }
+
+      .competition-mode-btn:hover {
+        transform: translateX(10px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+      }
+
+      /* Game Screen */
+      .game-screen {
+        display: none;
+      }
+
+      .timer-display {
+        text-align: center;
+        font-size: 3em;
+        font-weight: bold;
+        color: #667eea;
+        margin-bottom: 20px;
+        padding: 20px;
+        background: #f0f0f0;
+        border-radius: 15px;
+      }
+
+      .timer-warning {
+        color: #f5576c;
+        animation: pulse 1s infinite;
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.1);
+        }
+      }
+
+      .stats {
+        display: flex;
+        justify-content: space-around;
+        margin-bottom: 30px;
+        padding: 15px;
+        background: #f0f0f0;
+        border-radius: 15px;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .stat {
+        text-align: center;
+        min-width: 80px;
+      }
+
+      .stat-label {
+        font-size: 0.9em;
+        color: #666;
+      }
+
+      .stat-value {
+        font-size: 1.8em;
+        font-weight: bold;
+        color: #667eea;
+      }
+
+      .question-box {
+        text-align: center;
+        margin: 40px 0;
+      }
+
+      .question {
+        font-size: 3em;
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 20px;
+      }
+
+      .answer-input {
+        font-size: 2em;
+        padding: 15px;
+        width: 200px;
+        text-align: center;
+        border: 3px solid #667eea;
+        border-radius: 10px;
+        margin-bottom: 20px;
+      }
+
+      .submit-btn {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 15px 40px;
+        font-size: 1.3em;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+
+      .submit-btn:hover {
+        transform: scale(1.05);
+        box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+      }
+
+      .feedback {
+        text-align: center;
+        font-size: 1.5em;
+        font-weight: bold;
+        margin-top: 20px;
+        min-height: 40px;
+      }
+
+      .correct {
+        color: #43e97b;
+        animation: bounce 0.5s;
+      }
+
+      .incorrect {
+        color: #f5576c;
+        animation: shake 0.5s;
+      }
+
+      @keyframes bounce {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-20px);
+        }
+      }
+
+      @keyframes shake {
+        0%,
+        100% {
+          transform: translateX(0);
+        }
+        25% {
+          transform: translateX(-10px);
+        }
+        75% {
+          transform: translateX(10px);
+        }
+      }
+
+      /* Results Screen */
+      .results {
+        display: none;
+        text-align: center;
+      }
+
+      .results h2 {
+        color: #667eea;
+        margin-bottom: 20px;
+        font-size: 2em;
+      }
+
+      .medal-display {
+        font-size: 5em;
+        margin: 20px 0;
+      }
+
+      .final-score {
+        font-size: 3em;
+        font-weight: bold;
+        color: #43e97b;
+        margin: 20px 0;
+      }
+
+      .performance {
+        font-size: 1.3em;
+        margin: 20px 0;
+        color: #666;
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 15px;
+        margin: 20px 0;
+        text-align: left;
+      }
+
+      .stat-item {
+        background: #f0f0f0;
+        padding: 15px;
+        border-radius: 10px;
+      }
+
+      .stat-item strong {
+        color: #667eea;
+      }
+
+      .achievements {
+        margin: 20px 0;
+        padding: 20px;
+        background: #fff9e6;
+        border-radius: 15px;
+        border: 3px dashed #fee140;
+      }
+
+      .achievement-badge {
+        display: inline-block;
+        margin: 5px;
+        padding: 10px 15px;
+        background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+        color: white;
+        border-radius: 20px;
+        font-weight: bold;
+      }
+
+      .restart-btn {
+        background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+        color: white;
+        border: none;
+        padding: 15px 40px;
+        font-size: 1.3em;
+        border-radius: 10px;
+        cursor: pointer;
+        margin-top: 20px;
+        transition: all 0.3s;
+      }
+
+      .restart-btn:hover {
+        transform: scale(1.05);
+      }
+
+      .back-btn {
+        background: #ccc;
+        color: #333;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 8px;
+        cursor: pointer;
+        margin-bottom: 20px;
+      }
+
+      .back-btn:hover {
+        background: #bbb;
+      }
+
+      .progress-bar {
+        width: 100%;
+        height: 20px;
+        background: #e0e0e0;
+        border-radius: 10px;
+        overflow: hidden;
+        margin-bottom: 20px;
+      }
+
+      .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #43e97b 0%, #38f9d7 100%);
+        transition: width 0.3s;
+      }
+
+      /* Leaderboard */
+      .leaderboard {
+        display: none;
+      }
+
+      .leaderboard-table {
+        width: 100%;
+        margin: 20px 0;
+        border-collapse: collapse;
+      }
+
+      .leaderboard-table th {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 15px;
+        text-align: left;
+      }
+
+      .leaderboard-table td {
+        padding: 12px 15px;
+        border-bottom: 1px solid #e0e0e0;
+      }
+
+      .leaderboard-table tr:nth-child(even) {
+        background: #f9f9f9;
+      }
+
+      .rank-medal {
+        font-size: 1.5em;
+        margin-right: 10px;
+      }
+
+      .level-tabs {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+      }
+
+      .level-tab {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: bold;
+        transition: all 0.3s;
+      }
+
+      .level-tab.active {
+        transform: scale(1.1);
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+      }
+
+      /* Stats Dashboard */
+      .stats-dashboard {
+        display: none;
+      }
+
+      .dashboard-card {
+        background: #f9f9f9;
+        padding: 20px;
+        border-radius: 15px;
+        margin-bottom: 20px;
+      }
+
+      .dashboard-card h3 {
+        color: #667eea;
+        margin-bottom: 15px;
+      }
+
+      .progress-chart {
+        width: 100%;
+        height: 200px;
+        background: white;
+        border-radius: 10px;
+        padding: 15px;
+        position: relative;
+      }
+
+      .bar-chart {
+        display: flex;
+        align-items: flex-end;
+        height: 150px;
+        gap: 10px;
+        justify-content: space-around;
+      }
+
+      .bar {
+        background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+        width: 30px;
+        border-radius: 5px 5px 0 0;
+        position: relative;
+        transition: all 0.3s;
+      }
+
+      .bar:hover {
+        opacity: 0.8;
+      }
+
+      .bar-label {
+        position: absolute;
+        bottom: -25px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 0.8em;
+        white-space: nowrap;
+      }
+
+      /* Name Input */
+      .name-input-screen {
+        display: none;
+        text-align: center;
+      }
+
+      .name-input {
+        font-size: 1.5em;
+        padding: 15px;
+        width: 300px;
+        text-align: center;
+        border: 3px solid #667eea;
+        border-radius: 10px;
+        margin: 20px 0;
+      }
+
+      .menu-buttons {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        margin-top: 20px;
+        flex-wrap: wrap;
+      }
+
+      .menu-btn {
+        padding: 15px 30px;
+        border: none;
+        border-radius: 10px;
+        font-size: 1.1em;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+
+      .menu-btn:hover {
+        transform: translateY(-3px);
+      }
+
+      .btn-leaderboard {
+        background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+        color: white;
+      }
+
+      .btn-stats {
+        background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+        color: white;
+      }
+
+      .btn-play {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+      }
+
+      @media (max-width: 600px) {
+        .container {
+          padding: 20px;
+        }
+        h1 {
+          font-size: 1.8em;
+        }
+        .question {
+          font-size: 2em;
+        }
+        .mode-selection,
+        .level-selection {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🌟 Champion des Multiplications 🌟</h1>
+
+      <!-- Main Menu -->
+      <div id="mainMenu">
+        <div class="menu-buttons">
+          <button class="menu-btn btn-play" onclick="showModeSelection()">
+            🎮 Jouer
+          </button>
+          <button class="menu-btn btn-leaderboard" onclick="showLeaderboard()">
+            🏆 Classement
+          </button>
+          <button class="menu-btn btn-stats" onclick="showStatsDashboard()">
+            📊 Statistiques
+          </button>
+        </div>
+      </div>
+
+      <!-- Mode Selection -->
+      <div id="modeSelection" style="display: none">
+        <button class="back-btn" onclick="showMainMenu()">← Menu</button>
+        <h2>Choisis ton mode</h2>
+        <div class="mode-selection">
+          <button
+            class="mode-btn mode-training"
+            onclick="selectMode('training')"
+          >
+            📚 Entraînement<br />
+            <small style="font-size: 0.6em">Apprends à ton rythme</small>
+          </button>
+          <button
+            class="mode-btn mode-competition"
+            onclick="selectMode('competition')"
+          >
+            ⚡ Compétition<br />
+            <small style="font-size: 0.6em">Défie le chronomètre !</small>
+          </button>
+        </div>
+      </div>
+
+      <!-- Level Selection -->
+      <div id="levelSelection" style="display: none">
+        <button class="back-btn" onclick="showModeSelection()">← Retour</button>
+        <h2>Choisis ton niveau</h2>
+        <div class="level-selection">
+          <button class="level-btn level-ce1" onclick="startGame('CE1')">
+            CE1<br />
+            <small>Tables 2 à 5</small>
+          </button>
+          <button class="level-btn level-ce2" onclick="startGame('CE2')">
+            CE2<br />
+            <small>Tables 2 à 9</small>
+          </button>
+          <button class="level-btn level-cm1" onclick="startGame('CM1')">
+            CM1<br />
+            <small>Toutes les tables</small>
+          </button>
+          <button class="level-btn level-cm2" onclick="startGame('CM2')">
+            CM2<br />
+            <small>Défis extrêmes !</small>
+          </button>
+        </div>
+      </div>
+
+      <!-- Competition Mode Selection -->
+      <div id="competitionModeSelection" style="display: none">
+        <button class="back-btn" onclick="showLevelSelection()">
+          ← Retour
+        </button>
+        <h2>Type de compétition</h2>
+        <div class="competition-modes">
+          <button
+            class="competition-mode-btn"
+            onclick="startCompetitionMode('sprint')"
+          >
+            ⚡ Sprint (60 secondes)<br />
+            <small>Réponds au maximum de questions en 60 secondes !</small>
+          </button>
+          <button
+            class="competition-mode-btn"
+            onclick="startCompetitionMode('challenge')"
+          >
+            🎯 Défi (10 questions)<br />
+            <small>Complète 10 questions le plus vite possible !</small>
+          </button>
+        </div>
+      </div>
+
+      <!-- Name Input -->
+      <div id="nameInputScreen" class="name-input-screen">
+        <h2>Entre ton prénom</h2>
+        <p>Pour sauvegarder ton score !</p>
+        <input
+          type="text"
+          id="playerName"
+          class="name-input"
+          placeholder="Ton prénom"
+          maxlength="20"
+        />
+        <br />
+        <button class="submit-btn" onclick="saveNameAndContinue()">
+          C'est parti ! 🚀
+        </button>
+      </div>
+
+      <!-- Game Screen -->
+      <div id="gameScreen" class="game-screen">
+        <button class="back-btn" onclick="confirmQuit()">← Quitter</button>
+
+        <div id="timerDisplay" class="timer-display" style="display: none">
+          ⏱️ <span id="timer">60</span>s
+        </div>
+
+        <div class="progress-bar">
+          <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-label">Question</div>
+            <div id="currentQuestion" class="stat-value">1</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Score</div>
+            <div id="score" class="stat-value">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Points</div>
+            <div id="points" class="stat-value">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Série</div>
+            <div id="streak" class="stat-value">0</div>
+          </div>
+        </div>
+
+        <div class="question-box">
+          <div id="question" class="question">2 × 3 = ?</div>
+          <input
+            type="number"
+            id="answerInput"
+            class="answer-input"
+            placeholder="?"
+            autocomplete="off"
+          />
+          <br />
+          <button class="submit-btn" onclick="checkAnswer()">Valider ✓</button>
+        </div>
+
+        <div id="feedback" class="feedback"></div>
+      </div>
+
+      <!-- Results Screen -->
+      <div id="results" class="results">
+        <h2>🎉 Résultats 🎉</h2>
+        <div id="medalDisplay" class="medal-display"></div>
+        <div class="final-score"><span id="finalScore">0</span> points</div>
+
+        <div class="stats-grid">
+          <div class="stat-item">
+            <strong>Bonnes réponses :</strong><br />
+            <span id="correctAnswers">0</span>/<span id="totalAnswers">0</span>
+          </div>
+          <div class="stat-item">
+            <strong>Temps total :</strong><br />
+            <span id="totalTime">0</span>s
+          </div>
+          <div class="stat-item">
+            <strong>Temps moyen :</strong><br />
+            <span id="avgTime">0</span>s
+          </div>
+          <div class="stat-item">
+            <strong>Série max :</strong><br />
+            <span id="maxStreakDisplay">0</span> 🔥
+          </div>
+        </div>
+
+        <div id="achievements" class="achievements" style="display: none">
+          <h3>🏅 Badges débloqués !</h3>
+          <div id="achievementsList"></div>
+        </div>
+
+        <div class="performance" id="performance"></div>
+
+        <button class="restart-btn" onclick="showMainMenu()">
+          Menu principal
+        </button>
+        <button class="restart-btn" onclick="playAgain()">Rejouer</button>
+      </div>
+
+      <!-- Leaderboard -->
+      <div id="leaderboard" class="leaderboard">
+        <button class="back-btn" onclick="showMainMenu()">← Menu</button>
+        <h2>🏆 Classement des Champions</h2>
+
+        <div class="level-tabs" id="leaderboardTabs"></div>
+
+        <div id="leaderboardContent"></div>
+      </div>
+
+      <!-- Stats Dashboard -->
+      <div id="statsDashboard" class="stats-dashboard">
+        <button class="back-btn" onclick="showMainMenu()">← Menu</button>
+        <h2>📊 Tes Statistiques</h2>
+
+        <div class="dashboard-card">
+          <h3>Performance Globale</h3>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <strong>Parties jouées :</strong><br />
+              <span id="totalGames">0</span>
+            </div>
+            <div class="stat-item">
+              <strong>Taux de réussite :</strong><br />
+              <span id="successRate">0</span>%
+            </div>
+            <div class="stat-item">
+              <strong>Meilleur score :</strong><br />
+              <span id="bestScore">0</span> pts
+            </div>
+            <div class="stat-item">
+              <strong>Badges :</strong><br />
+              <span id="totalBadges">0</span> 🏅
+            </div>
+          </div>
+        </div>
+
+        <div class="dashboard-card">
+          <h3>Progression par Niveau</h3>
+          <div id="levelProgress"></div>
+        </div>
+
+        <div class="dashboard-card">
+          <h3>Historique des 10 dernières parties</h3>
+          <div class="progress-chart">
+            <div class="bar-chart" id="historyChart"></div>
+          </div>
+        </div>
+
+        <button class="restart-btn" onclick="confirmResetStats()">
+          🗑️ Réinitialiser les statistiques
+        </button>
+      </div>
+    </div>
+
+    <script>
+      // Game State
+      let gameMode = "training"; // 'training' or 'competition'
+      let competitionType = ""; // 'sprint' or 'challenge'
+      let currentLevel = "";
+      let currentQuestion = 0;
+      let score = 0;
+      let points = 0;
+      let streak = 0;
+      let maxStreak = 0;
+      let totalQuestions = 10;
+      let correctAnswer = 0;
+      let num1 = 0;
+      let num2 = 0;
+      let playerName = "";
+      let startTime = 0;
+      let questionStartTime = 0;
+      let totalTime = 0;
+      let answerTimes = [];
+      let timerInterval = null;
+      let timeRemaining = 60;
+      let correctAnswersCount = 0;
+      let totalAnswersCount = 0;
+
+      const levelRanges = {
+        CE1: { min: 2, max: 5, challenge: false },
+        CE2: { min: 2, max: 9, challenge: false },
+        CM1: { min: 2, max: 10, challenge: false },
+        CM2: { min: 2, max: 15, challenge: true, hardChallenge: 0.4 }, // 40% de questions très difficiles
+      };
+
+      // Badge definitions
+      const badges = {
+        perfect: { name: "Perfection", icon: "💎", desc: "10/10 correct" },
+        speed_demon: {
+          name: "Éclair",
+          icon: "⚡",
+          desc: "Moins de 3s de moyenne",
+        },
+        combo_master: { name: "Combo Master", icon: "🔥", desc: "Série de 5+" },
+        quick_finish: {
+          name: "Rapide",
+          icon: "🚀",
+          desc: "Fini en moins de 60s",
+        },
+        marathon: {
+          name: "Marathon",
+          icon: "🏃",
+          desc: "20+ questions (sprint)",
+        },
+        first_try: {
+          name: "Premier essai",
+          icon: "🎯",
+          desc: "Première partie",
+        },
+      };
+
+      // Initialize
+      loadPlayerName();
+      initializeStats();
+
+      // Navigation Functions
+      function showMainMenu() {
+        hideAllScreens();
+        document.getElementById("mainMenu").style.display = "block";
+      }
+
+      function showModeSelection() {
+        hideAllScreens();
+        document.getElementById("modeSelection").style.display = "block";
+      }
+
+      function showLevelSelection() {
+        hideAllScreens();
+        document.getElementById("levelSelection").style.display = "block";
+      }
+
+      function showCompetitionModeSelection() {
+        hideAllScreens();
+        document.getElementById("competitionModeSelection").style.display =
+          "block";
+      }
+
+      function hideAllScreens() {
+        document.getElementById("mainMenu").style.display = "none";
+        document.getElementById("modeSelection").style.display = "none";
+        document.getElementById("levelSelection").style.display = "none";
+        document.getElementById("competitionModeSelection").style.display =
+          "none";
+        document.getElementById("nameInputScreen").style.display = "none";
+        document.getElementById("gameScreen").style.display = "none";
+        document.getElementById("results").style.display = "none";
+        document.getElementById("leaderboard").style.display = "none";
+        document.getElementById("statsDashboard").style.display = "none";
+      }
+
+      function selectMode(mode) {
+        gameMode = mode;
+        showLevelSelection();
+      }
+
+      function startGame(level) {
+        currentLevel = level;
+
+        if (gameMode === "competition" && !playerName) {
+          hideAllScreens();
+          document.getElementById("nameInputScreen").style.display = "block";
+          return;
+        }
+
+        if (gameMode === "competition") {
+          showCompetitionModeSelection();
+        } else {
+          initializeTrainingGame();
+        }
+      }
+
+      function startCompetitionMode(type) {
+        competitionType = type;
+        initializeCompetitionGame();
+      }
+
+      // Name Management
+      function loadPlayerName() {
+        playerName = localStorage.getItem("multiplicationGamePlayerName") || "";
+        if (playerName) {
+          document.getElementById("playerName").value = playerName;
+        }
+      }
+
+      function saveNameAndContinue() {
+        const nameInput = document.getElementById("playerName").value.trim();
+        if (nameInput) {
+          playerName = nameInput;
+          localStorage.setItem("multiplicationGamePlayerName", playerName);
+          showCompetitionModeSelection();
+        } else {
+          alert("Entre ton prénom pour continuer !");
+        }
+      }
+
+      // Game Initialization
+      function initializeTrainingGame() {
+        resetGameState();
+        totalQuestions = 10;
+        hideAllScreens();
+        document.getElementById("gameScreen").style.display = "block";
+        document.getElementById("timerDisplay").style.display = "none";
+        document.getElementById("points").parentElement.style.display = "none";
+        nextQuestion();
+      }
+
+      function initializeCompetitionGame() {
+        resetGameState();
+        startTime = Date.now();
+        hideAllScreens();
+        document.getElementById("gameScreen").style.display = "block";
+        document.getElementById("timerDisplay").style.display = "block";
+        document.getElementById("points").parentElement.style.display = "block";
+
+        if (competitionType === "sprint") {
+          totalQuestions = 999; // Unlimited in sprint mode
+          timeRemaining = 60;
+          startTimer();
+        } else {
+          totalQuestions = 10;
+          timeRemaining = 0;
+        }
+
+        nextQuestion();
+      }
+
+      function resetGameState() {
+        currentQuestion = 0;
+        score = 0;
+        points = 0;
+        streak = 0;
+        maxStreak = 0;
+        correctAnswersCount = 0;
+        totalAnswersCount = 0;
+        answerTimes = [];
+        totalTime = 0;
+
+        document.getElementById("score").textContent = "0";
+        document.getElementById("points").textContent = "0";
+        document.getElementById("streak").textContent = "0";
+        document.getElementById("feedback").textContent = "";
+      }
+
+      // Timer Management
+      function startTimer() {
+        if (timerInterval) clearInterval(timerInterval);
+
+        timerInterval = setInterval(() => {
+          timeRemaining--;
+          const timerElement = document.getElementById("timer");
+          timerElement.textContent = timeRemaining;
+
+          if (timeRemaining <= 10) {
+            document
+              .getElementById("timerDisplay")
+              .classList.add("timer-warning");
+          }
+
+          if (timeRemaining <= 0) {
+            clearInterval(timerInterval);
+            showResults();
+          }
+        }, 1000);
+      }
+
+      // Question Management
+      function nextQuestion() {
+        currentQuestion++;
+
+        if (gameMode === "training" && currentQuestion > totalQuestions) {
+          showResults();
+          return;
+        }
+
+        if (
+          gameMode === "competition" &&
+          competitionType === "challenge" &&
+          currentQuestion > totalQuestions
+        ) {
+          if (timerInterval) clearInterval(timerInterval);
+          totalTime = Math.round((Date.now() - startTime) / 1000);
+          showResults();
+          return;
+        }
+
+        document.getElementById("currentQuestion").textContent =
+          currentQuestion;
+        document.getElementById("answerInput").value = "";
+        document.getElementById("feedback").textContent = "";
+        document.getElementById("answerInput").focus();
+
+        questionStartTime = Date.now();
+        updateProgress();
+        generateQuestion();
+      }
+
+      function generateQuestion() {
+        const range = levelRanges[currentLevel];
+
+        if (currentLevel === "CM2") {
+          // Pour CM2, questions beaucoup plus corsées et variées
+          const rand = Math.random();
+
+          if (rand < 0.25) {
+            // 25% : Multiplications avec nombres à 2 chiffres (11-25)
+            num1 = Math.floor(Math.random() * 15) + 11; // 11-25
+            num2 = Math.floor(Math.random() * 8) + 2; // 2-9
+          } else if (rand < 0.4) {
+            // 15% : Multiplications avec dizaines (10, 20, 30...)
+            const dizaines = [10, 20, 30, 40, 50];
+            num1 = dizaines[Math.floor(Math.random() * dizaines.length)];
+            num2 = Math.floor(Math.random() * 12) + 3; // 3-14
+          } else if (rand < 0.55) {
+            // 15% : Grands nombres × petits nombres (12-20 × 2-6)
+            num1 = Math.floor(Math.random() * 9) + 12; // 12-20
+            num2 = Math.floor(Math.random() * 5) + 2; // 2-6
+          } else if (rand < 0.65) {
+            // 10% : Défis extrêmes (deux nombres à 2 chiffres)
+            num1 = Math.floor(Math.random() * 8) + 12; // 12-19
+            num2 = Math.floor(Math.random() * 8) + 11; // 11-18
+          } else {
+            // 35% : Tables classiques mais étendues (jusqu'à 15)
+            num1 =
+              Math.floor(Math.random() * (range.max - range.min + 1)) +
+              range.min;
+            num2 =
+              Math.floor(Math.random() * (range.max - range.min + 1)) +
+              range.min;
+          }
+        } else if (range.challenge && Math.random() < 0.2) {
+          // Pour CM1, 20% de questions défis
+          num1 = Math.floor(Math.random() * 9) + 11;
+          num2 =
+            Math.floor(Math.random() * (range.max - range.min + 1)) + range.min;
+        } else {
+          // Pour CE1, CE2, CM1 : questions standards
+          num1 =
+            Math.floor(Math.random() * (range.max - range.min + 1)) + range.min;
+          num2 =
+            Math.floor(Math.random() * (range.max - range.min + 1)) + range.min;
+        }
+
+        correctAnswer = num1 * num2;
+        document.getElementById("question").textContent =
+          `${num1} × ${num2} = ?`;
+      }
+
+      function checkAnswer() {
+        const userAnswer = parseInt(
+          document.getElementById("answerInput").value,
+        );
+        const feedback = document.getElementById("feedback");
+
+        if (isNaN(userAnswer)) {
+          feedback.textContent = "⚠️ Entre un nombre !";
+          feedback.className = "feedback incorrect";
+          return;
+        }
+
+        totalAnswersCount++;
+        const answerTime = (Date.now() - questionStartTime) / 1000;
+        answerTimes.push(answerTime);
+
+        if (userAnswer === correctAnswer) {
+          correctAnswersCount++;
+          score++;
+          streak++;
+          maxStreak = Math.max(maxStreak, streak);
+
+          // Calculate points based on speed
+          let earnedPoints = 10;
+          if (answerTime < 2) earnedPoints = 50;
+          else if (answerTime < 3) earnedPoints = 30;
+          else if (answerTime < 5) earnedPoints = 20;
+
+          // Streak bonus
+          if (streak >= 3) earnedPoints *= 1.5;
+          if (streak >= 5) earnedPoints *= 2;
+
+          points += Math.round(earnedPoints);
+
+          feedback.textContent = `✨ Bravo ! +${Math.round(earnedPoints)} pts ✨`;
+          feedback.className = "feedback correct";
+          document.getElementById("score").textContent = score;
+          document.getElementById("points").textContent = points;
+          document.getElementById("streak").textContent = streak;
+        } else {
+          streak = 0;
+          feedback.textContent = `❌ Non, c'était ${correctAnswer}`;
+          feedback.className = "feedback incorrect";
+          document.getElementById("streak").textContent = streak;
+        }
+
+        setTimeout(() => {
+          nextQuestion();
+        }, 1500);
+      }
+
+      function updateProgress() {
+        if (gameMode === "training" || competitionType === "challenge") {
+          const progress = ((currentQuestion - 1) / totalQuestions) * 100;
+          document.getElementById("progressFill").style.width = progress + "%";
+        } else {
+          const progress = ((60 - timeRemaining) / 60) * 100;
+          document.getElementById("progressFill").style.width = progress + "%";
+        }
+      }
+
+      // Results
+      function showResults() {
+        if (timerInterval) clearInterval(timerInterval);
+
+        if (gameMode === "training" || competitionType === "challenge") {
+          totalTime = Math.round((Date.now() - startTime) / 1000);
+        } else {
+          totalTime = 60 - timeRemaining;
+        }
+
+        hideAllScreens();
+        document.getElementById("results").style.display = "block";
+
+        // Display scores
+        document.getElementById("finalScore").textContent = points || score;
+        document.getElementById("correctAnswers").textContent =
+          correctAnswersCount;
+        document.getElementById("totalAnswers").textContent = totalAnswersCount;
+        document.getElementById("totalTime").textContent = totalTime;
+        document.getElementById("maxStreakDisplay").textContent = maxStreak;
+
+        const avgTime =
+          answerTimes.length > 0
+            ? (
+                answerTimes.reduce((a, b) => a + b, 0) / answerTimes.length
+              ).toFixed(1)
+            : 0;
+        document.getElementById("avgTime").textContent = avgTime;
+
+        // Medal
+        const medal = getMedal();
+        document.getElementById("medalDisplay").textContent = medal.icon;
+
+        // Performance message
+        const performance = getPerformanceMessage();
+        document.getElementById("performance").textContent = performance;
+
+        // Check and display achievements
+        const earnedBadges = checkAchievements();
+        if (earnedBadges.length > 0) {
+          document.getElementById("achievements").style.display = "block";
+          document.getElementById("achievementsList").innerHTML = earnedBadges
+            .map(
+              (b) =>
+                `<span class="achievement-badge">${b.icon} ${b.name}</span>`,
+            )
+            .join("");
+        } else {
+          document.getElementById("achievements").style.display = "none";
+        }
+
+        // Save statistics
+        saveGameStats();
+      }
+
+      function getMedal() {
+        if (gameMode === "competition") {
+          if (competitionType === "sprint") {
+            if (correctAnswersCount >= 30)
+              return { icon: "🥇", name: "Platine" };
+            if (correctAnswersCount >= 20) return { icon: "🥇", name: "Or" };
+            if (correctAnswersCount >= 15)
+              return { icon: "🥈", name: "Argent" };
+            return { icon: "🥉", name: "Bronze" };
+          } else {
+            if (totalTime <= 40 && score >= 9)
+              return { icon: "🥇", name: "Platine" };
+            if (totalTime <= 60 && score >= 8)
+              return { icon: "🥇", name: "Or" };
+            if (totalTime <= 90 && score >= 7)
+              return { icon: "🥈", name: "Argent" };
+            return { icon: "🥉", name: "Bronze" };
+          }
+        } else {
+          if (score === 10) return { icon: "⭐⭐⭐", name: "Parfait" };
+          if (score >= 8) return { icon: "⭐⭐", name: "Excellent" };
+          if (score >= 6) return { icon: "⭐", name: "Bien" };
+          return { icon: "👍", name: "Continue" };
+        }
+      }
+
+      function getPerformanceMessage() {
+        const successRate =
+          totalAnswersCount > 0
+            ? Math.round((correctAnswersCount / totalAnswersCount) * 100)
+            : 0;
+
+        if (successRate === 100) return "PARFAIT ! Tu es un champion ! 🏆";
+        if (successRate >= 90) return "Excellent ! Presque parfait ! 🌟";
+        if (successRate >= 75) return "Très bien ! Continue comme ça ! 👍";
+        if (successRate >= 60) return "Bien ! Tu progresses ! 💪";
+        return "Continue à t'entraîner ! 📚";
+      }
+
+      function checkAchievements() {
+        const earned = [];
+        const stats = getStats();
+
+        // Perfect
+        if (
+          correctAnswersCount === totalAnswersCount &&
+          totalAnswersCount >= 10
+        ) {
+          earned.push(badges.perfect);
+          addBadge("perfect");
+        }
+
+        // Speed demon
+        const avgTime =
+          answerTimes.length > 0
+            ? answerTimes.reduce((a, b) => a + b, 0) / answerTimes.length
+            : 999;
+        if (avgTime < 3 && answerTimes.length >= 10) {
+          earned.push(badges.speed_demon);
+          addBadge("speed_demon");
+        }
+
+        // Combo master
+        if (maxStreak >= 5) {
+          earned.push(badges.combo_master);
+          addBadge("combo_master");
+        }
+
+        // Quick finish
+        if (
+          gameMode === "competition" &&
+          competitionType === "challenge" &&
+          totalTime < 60 &&
+          score >= 8
+        ) {
+          earned.push(badges.quick_finish);
+          addBadge("quick_finish");
+        }
+
+        // Marathon
+        if (competitionType === "sprint" && correctAnswersCount >= 20) {
+          earned.push(badges.marathon);
+          addBadge("marathon");
+        }
+
+        // First try
+        if (stats.totalGames === 0) {
+          earned.push(badges.first_try);
+          addBadge("first_try");
+        }
+
+        return earned;
+      }
+
+      // Statistics Management
+      function initializeStats() {
+        if (!localStorage.getItem("multiplicationGameStats")) {
+          const stats = {
+            totalGames: 0,
+            totalCorrect: 0,
+            totalQuestions: 0,
+            bestScore: 0,
+            badges: {},
+            history: [],
+            levelStats: {
+              CE1: { games: 0, correct: 0, total: 0 },
+              CE2: { games: 0, correct: 0, total: 0 },
+              CM1: { games: 0, correct: 0, total: 0 },
+              CM2: { games: 0, correct: 0, total: 0 },
+            },
+          };
+          localStorage.setItem(
+            "multiplicationGameStats",
+            JSON.stringify(stats),
+          );
+        }
+      }
+
+      function getStats() {
+        return JSON.parse(localStorage.getItem("multiplicationGameStats"));
+      }
+
+      function saveGameStats() {
+        const stats = getStats();
+
+        stats.totalGames++;
+        stats.totalCorrect += correctAnswersCount;
+        stats.totalQuestions += totalAnswersCount;
+        stats.bestScore = Math.max(stats.bestScore, points || score);
+
+        // Level stats
+        stats.levelStats[currentLevel].games++;
+        stats.levelStats[currentLevel].correct += correctAnswersCount;
+        stats.levelStats[currentLevel].total += totalAnswersCount;
+
+        // History (keep last 10)
+        stats.history.unshift({
+          date: Date.now(),
+          level: currentLevel,
+          mode: gameMode,
+          score: score,
+          points: points,
+          correct: correctAnswersCount,
+          total: totalAnswersCount,
+          time: totalTime,
+        });
+        if (stats.history.length > 10)
+          stats.history = stats.history.slice(0, 10);
+
+        localStorage.setItem("multiplicationGameStats", JSON.stringify(stats));
+
+        // Save leaderboard entry if competition mode
+        if (gameMode === "competition" && playerName) {
+          saveLeaderboardEntry();
+        }
+      }
+
+      function addBadge(badgeId) {
+        const stats = getStats();
+        if (!stats.badges[badgeId]) {
+          stats.badges[badgeId] = {
+            unlocked: Date.now(),
+            count: 1,
+          };
+        } else {
+          stats.badges[badgeId].count++;
+        }
+        localStorage.setItem("multiplicationGameStats", JSON.stringify(stats));
+      }
+
+      // Leaderboard Management
+      function saveLeaderboardEntry() {
+        const leaderboardKey = `multiplicationLeaderboard_${currentLevel}_${competitionType}`;
+        let leaderboard = JSON.parse(
+          localStorage.getItem(leaderboardKey) || "[]",
+        );
+
+        leaderboard.push({
+          name: playerName,
+          score: points || score,
+          correct: correctAnswersCount,
+          total: totalAnswersCount,
+          time: totalTime,
+          date: Date.now(),
+        });
+
+        // Sort by score (descending) then by time (ascending)
+        leaderboard.sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          return a.time - b.time;
+        });
+
+        // Keep top 10
+        leaderboard = leaderboard.slice(0, 10);
+
+        localStorage.setItem(leaderboardKey, JSON.stringify(leaderboard));
+      }
+
+      function showLeaderboard() {
+        hideAllScreens();
+        document.getElementById("leaderboard").style.display = "block";
+
+        // Create tabs
+        const tabsHtml = ["CE1", "CE2", "CM1", "CM2"]
+          .map(
+            (level, i) =>
+              `<button class="level-tab level-${level.toLowerCase()} ${i === 0 ? "active" : ""}" 
+                        onclick="showLeaderboardLevel('${level}')">${level}</button>`,
+          )
+          .join("");
+        document.getElementById("leaderboardTabs").innerHTML = tabsHtml;
+
+        showLeaderboardLevel("CE1");
+      }
+
+      function showLeaderboardLevel(level) {
+        // Update active tab
+        document.querySelectorAll(".level-tab").forEach((tab) => {
+          tab.classList.remove("active");
+        });
+        event.target.classList.add("active");
+
+        const content = document.getElementById("leaderboardContent");
+        let html = "";
+
+        // Sprint mode
+        const sprintKey = `multiplicationLeaderboard_${level}_sprint`;
+        const sprintData = JSON.parse(localStorage.getItem(sprintKey) || "[]");
+
+        html += '<h3 style="margin-top: 20px;">⚡ Mode Sprint (60s)</h3>';
+        if (sprintData.length > 0) {
+          html +=
+            '<table class="leaderboard-table"><thead><tr><th>Rang</th><th>Nom</th><th>Bonnes réponses</th><th>Points</th></tr></thead><tbody>';
+          sprintData.forEach((entry, i) => {
+            const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : "";
+            html += `<tr>
+                        <td><span class="rank-medal">${medal}</span>${i + 1}</td>
+                        <td>${entry.name}</td>
+                        <td>${entry.correct}/${entry.total}</td>
+                        <td><strong>${entry.score}</strong> pts</td>
+                    </tr>`;
+          });
+          html += "</tbody></table>";
+        } else {
+          html +=
+            '<p style="text-align: center; color: #999; padding: 20px;">Aucun score enregistré</p>';
+        }
+
+        // Challenge mode
+        const challengeKey = `multiplicationLeaderboard_${level}_challenge`;
+        const challengeData = JSON.parse(
+          localStorage.getItem(challengeKey) || "[]",
+        );
+
+        html +=
+          '<h3 style="margin-top: 30px;">🎯 Mode Défi (10 questions)</h3>';
+        if (challengeData.length > 0) {
+          html +=
+            '<table class="leaderboard-table"><thead><tr><th>Rang</th><th>Nom</th><th>Score</th><th>Temps</th></tr></thead><tbody>';
+          challengeData.forEach((entry, i) => {
+            const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : "";
+            html += `<tr>
+                        <td><span class="rank-medal">${medal}</span>${i + 1}</td>
+                        <td>${entry.name}</td>
+                        <td>${entry.correct}/${entry.total}</td>
+                        <td><strong>${entry.time}s</strong></td>
+                    </tr>`;
+          });
+          html += "</tbody></table>";
+        } else {
+          html +=
+            '<p style="text-align: center; color: #999; padding: 20px;">Aucun score enregistré</p>';
+        }
+
+        content.innerHTML = html;
+      }
+
+      // Stats Dashboard
+      function showStatsDashboard() {
+        hideAllScreens();
+        document.getElementById("statsDashboard").style.display = "block";
+
+        const stats = getStats();
+
+        // Global stats
+        document.getElementById("totalGames").textContent = stats.totalGames;
+        const successRate =
+          stats.totalQuestions > 0
+            ? Math.round((stats.totalCorrect / stats.totalQuestions) * 100)
+            : 0;
+        document.getElementById("successRate").textContent = successRate;
+        document.getElementById("bestScore").textContent = stats.bestScore;
+        document.getElementById("totalBadges").textContent = Object.keys(
+          stats.badges,
+        ).length;
+
+        // Level progress
+        let levelProgressHtml = '<div class="stats-grid">';
+        for (const [level, data] of Object.entries(stats.levelStats)) {
+          const rate =
+            data.total > 0 ? Math.round((data.correct / data.total) * 100) : 0;
+          levelProgressHtml += `
+                    <div class="stat-item">
+                        <strong>${level}</strong><br>
+                        ${data.games} parties<br>
+                        Réussite: ${rate}%
+                    </div>
+                `;
+        }
+        levelProgressHtml += "</div>";
+        document.getElementById("levelProgress").innerHTML = levelProgressHtml;
+
+        // History chart
+        const historyHtml = stats.history
+          .slice(0, 10)
+          .map((game, i) => {
+            const rate = game.total > 0 ? (game.correct / game.total) * 100 : 0;
+            const height = rate * 1.5; // max 150px for 100%
+            return `
+                    <div class="bar" style="height: ${height}px" title="${game.level} - ${game.correct}/${game.total}">
+                        <div class="bar-label">#${stats.history.length - i}</div>
+                    </div>
+                `;
+          })
+          .reverse()
+          .join("");
+        document.getElementById("historyChart").innerHTML = historyHtml;
+      }
+
+      function confirmResetStats() {
+        if (
+          confirm(
+            "Veux-tu vraiment réinitialiser toutes tes statistiques ? Cette action est irréversible !",
+          )
+        ) {
+          localStorage.removeItem("multiplicationGameStats");
+          // Clear leaderboards
+          for (const level of ["CE1", "CE2", "CM1", "CM2"]) {
+            for (const mode of ["sprint", "challenge"]) {
+              localStorage.removeItem(
+                `multiplicationLeaderboard_${level}_${mode}`,
+              );
+            }
+          }
+          initializeStats();
+          showStatsDashboard();
+          alert("Statistiques réinitialisées !");
+        }
+      }
+
+      // Utility Functions
+      function confirmQuit() {
+        if (
+          confirm(
+            "Veux-tu vraiment quitter ? Ta progression ne sera pas sauvegardée.",
+          )
+        ) {
+          if (timerInterval) clearInterval(timerInterval);
+          showMainMenu();
+        }
+      }
+
+      function playAgain() {
+        if (gameMode === "training") {
+          initializeTrainingGame();
+        } else {
+          if (competitionType === "sprint") {
+            initializeCompetitionGame();
+          } else {
+            initializeCompetitionGame();
+          }
+        }
+      }
+
+      // Enter key to submit
+      document.addEventListener("DOMContentLoaded", function () {
+        document
+          .getElementById("answerInput")
+          .addEventListener("keypress", function (e) {
+            if (e.key === "Enter") {
+              checkAnswer();
+            }
+          });
+
+        document
+          .getElementById("playerName")
+          .addEventListener("keypress", function (e) {
+            if (e.key === "Enter") {
+              saveNameAndContinue();
+            }
+          });
+      });
+    </script>
+  </body>
+</html>

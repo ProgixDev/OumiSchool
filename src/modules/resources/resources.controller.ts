@@ -1,5 +1,3 @@
-import path from "path";
-import fs from "fs/promises";
 import { Request, Response } from "express";
 import * as service from "./resources.service";
 import {
@@ -10,6 +8,14 @@ import {
 import { ValidationError } from "../../shared/errors/AppError";
 import { UploadResourceMultipartSchema } from "./resources.types";
 import { isMimeAllowedForResourceType } from "../../shared/utils/upload";
+import {
+  BUCKET_RESOURCES,
+  STORAGE_PREFIX_RESOURCES,
+  buildStorageKey,
+  deleteObjectSafe,
+  updateObjectMetadata,
+  uploadObject,
+} from "../../shared/storage/supabase-storage";
 
 export async function generateViewToken(
   req: Request,
@@ -35,25 +41,17 @@ export async function serveResource(
     return;
   }
 
-  const { filePath, resourceType } = await service.serveResource(
-    req.params.id,
-    token,
-  );
+  const result = await service.serveResource(req.params.id, token);
 
-  if (filePath.startsWith("http://") || filePath.startsWith("https://")) {
-    res.redirect(filePath);
+  if (result.kind === "redirect") {
+    res.redirect(result.url);
     return;
   }
 
-  if (resourceType === "interactive") {
-    const content = await fs.readFile(filePath, "utf-8");
-    res.removeHeader("Content-Security-Policy");
-    res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.setHeader("Cache-Control", "no-store");
-    res.send(content);
-  } else {
-    res.download(filePath);
-  }
+  res.removeHeader("Content-Security-Policy");
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.send(result.buffer);
 }
 
 export async function listResources(
@@ -158,26 +156,11 @@ export async function downloadSecure(
   req: Request,
   res: Response,
 ): Promise<void> {
-  const filePath = await service.getSecureDownloadPath(
+  const url = await service.getSecureDownloadUrl(
     req.user!.userId,
     req.params.id,
   );
-
-  if (filePath.startsWith("http://") || filePath.startsWith("https://")) {
-    res.redirect(filePath);
-    return;
-  }
-
-  res.download(filePath);
-}
-
-async function cleanupFile(filePath?: string): Promise<void> {
-  if (!filePath) return;
-  try {
-    await fs.unlink(filePath);
-  } catch {
-    // Ignore cleanup errors.
-  }
+  res.redirect(url);
 }
 
 export async function uploadResourceFile(
@@ -188,29 +171,42 @@ export async function uploadResourceFile(
     throw new ValidationError("No file uploaded");
   }
 
+  const payload = UploadResourceMultipartSchema.parse(req.body);
+  if (!isMimeAllowedForResourceType(payload.type, req.file.mimetype)) {
+    throw new ValidationError(
+      `Uploaded file MIME type "${req.file.mimetype}" is not allowed for type "${payload.type}"`,
+    );
+  }
+  if (req.file.size <= 0) {
+    throw new ValidationError("Uploaded file is empty");
+  }
+
+  const key = buildStorageKey(STORAGE_PREFIX_RESOURCES, req.file.originalname);
+  await uploadObject(BUCKET_RESOURCES, key, req.file.buffer, {
+    contentType: req.file.mimetype,
+    metadata: {
+      uploaderId: req.user!.userId,
+      entityType: "resource",
+      originalName: req.file.originalname,
+      mimeType: req.file.mimetype,
+    },
+  });
+
   try {
-    const payload = UploadResourceMultipartSchema.parse(req.body);
-    if (!isMimeAllowedForResourceType(payload.type, req.file.mimetype)) {
-      throw new ValidationError(
-        `Uploaded file MIME type "${req.file.mimetype}" is not allowed for type "${payload.type}"`,
-      );
-    }
-    if (req.file.size <= 0) {
-      throw new ValidationError("Uploaded file is empty");
-    }
-
-    const fileUrl = `/uploads/${path.basename(req.file.path)}`;
-    const fileSize = String(req.file.size);
-
     const resource = await service.uploadResource(req.user!.userId, {
       ...payload,
-      fileUrl,
-      fileSize,
+      fileUrl: key,
+      fileSize: String(req.file.size),
+    });
+
+    // Best-effort: patch metadata with the resource id now that we have it
+    await updateObjectMetadata(BUCKET_RESOURCES, key, {
+      entityId: resource.id,
     });
 
     sendCreated(res, resource);
   } catch (error) {
-    await cleanupFile(req.file.path);
+    await deleteObjectSafe(BUCKET_RESOURCES, key);
     throw error;
   }
 }
