@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-04-18
+
 ### Added
 
 - **Grade-Aware Lesson Picker (V3-P4b):** `LessonPickerSheet` now accepts a `childGrade` prop and filters platform lessons to the child's grade — `useAllLessons`, `lessonsApi.listAll`, and `lessonKeys.listAll` gained an optional `grade` parameter. `CreateSelfDirectedSessionSheet` passes the resolved `selectedChildGrade` so CE2 children no longer see CM1/6ème lessons
