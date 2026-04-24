@@ -25,6 +25,7 @@ const payoutInclude = {
       user: true,
     },
   },
+  method: true,
 } satisfies Prisma.PayoutInclude;
 
 export function createRevenue(

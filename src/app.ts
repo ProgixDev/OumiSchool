@@ -33,6 +33,14 @@ import {
   paymentsRouter,
   webhookRouter,
 } from "./modules/payments/payments.routes";
+import {
+  tutorPayoutRouter,
+  adminPayoutRouter,
+} from "./modules/payouts/payouts.routes";
+import {
+  stripeWebhookRouter,
+  paypalWebhookRouter,
+} from "./modules/payouts/webhooks";
 import { authenticate } from "./middleware/auth.middleware";
 
 const app = express();
@@ -53,6 +61,16 @@ app.use(
   express.raw({ type: "application/json" }),
   webhookRouter,
 );
+app.use(
+  "/webhooks/stripe",
+  express.raw({ type: "application/json" }),
+  stripeWebhookRouter,
+);
+app.use(
+  "/webhooks/paypal",
+  express.raw({ type: "application/json" }),
+  paypalWebhookRouter,
+);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -70,6 +88,8 @@ app.get("/health", (_req, res) => {
 app.use("/auth", authRouter);
 app.use("/users", usersRouter);
 app.use("/parents", parentsRouter);
+// Payout routes must mount BEFORE /tutors so they match first.
+app.use("/tutors/me", tutorPayoutRouter);
 app.use("/tutors", tutorsRouter);
 app.use("/sessions", sessionsRouter);
 app.use("/subscriptions", subscriptionsRouter);
@@ -89,6 +109,7 @@ app.use("/payment-methods", paymentMethodsRouter);
 app.use("/lesson-series", seriesRouter);
 app.use("/lessons", lessonsRouter);
 app.use("/ai", aiRouter);
+app.use("/admin/payouts", adminPayoutRouter);
 
 // ─── 404 ──────────────────────────────────────────────────────────────────────
 app.use((_req, res) => {

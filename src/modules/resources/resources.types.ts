@@ -82,6 +82,7 @@ export const UploadResourceMultipartSchema = z.object({
     )
     .optional(),
   isPaid: z.preprocess((value) => value === "true", z.boolean()).optional(),
+  isGame: z.preprocess((value) => value === "true", z.boolean()).optional(),
   price: z.preprocess((value) => {
     if (typeof value === "string" && value) {
       const parsed = parseInt(value, 10);

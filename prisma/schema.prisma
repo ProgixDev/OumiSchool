@@ -151,6 +151,10 @@ model Tutor {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
+  stripeConnectAccountId   String?   @unique
+  stripeConnectStatus      String? // pending | active | rejected | restricted
+  stripeConnectOnboardedAt DateTime?
+
   availability   AvailabilitySlot[]
   sessions       Session[]
   revenues       Revenue[]
@@ -405,25 +409,49 @@ model Revenue {
   net        Float
   createdAt  DateTime  @default(now())
 
+  payoutLink PayoutRevenue?
+
   @@index([tutorId])
 }
 
 model Payout {
-  id          String    @id @default(uuid())
-  tutorId     String
-  tutor       Tutor     @relation(fields: [tutorId], references: [id])
-  amount      Float
-  method      String?
-  reference   String?
-  periodStart DateTime?
-  periodEnd   DateTime?
-  paidAt      DateTime?
-  status      String    @default("RECORDED") // PayoutStatus: RECORDED | PAID | FAILED
-  createdAt   DateTime  @default(now())
+  id            String             @id @default(uuid())
+  tutorId       String
+  tutor         Tutor              @relation(fields: [tutorId], references: [id])
+  methodId      String?
+  method        TutorPayoutMethod? @relation(fields: [methodId], references: [id])
+  provider      String             @default("manual") // stripe | paypal | manual
+  providerRef   String?
+  providerFee   Int? // cents, tutor-absorbed
+  amount        Float
+  reference     String?
+  periodStart   DateTime?
+  periodEnd     DateTime?
+  status        String             @default("RECORDED") // RECORDED | PENDING | PROCESSING | PAID | FAILED | CANCELLED
+  failureReason String?
+  requestedAt   DateTime?
+  approvedAt    DateTime?
+  paidAt        DateTime?
+  failedAt      DateTime?
+  createdAt     DateTime           @default(now())
+
+  revenues PayoutRevenue[]
 
   @@index([tutorId])
   @@index([status])
+  @@index([provider])
   @@index([createdAt])
+}
+
+model PayoutRevenue {
+  id        String   @id @default(uuid())
+  payoutId  String
+  payout    Payout   @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  revenueId String   @unique
+  revenue   Revenue  @relation(fields: [revenueId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([payoutId])
 }
 
 ///////////////////////////
@@ -520,11 +548,11 @@ model Resource {
 ///////////////////////////
 
 model Notification {
-  id        String   @id @default(uuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  type      String // NotificationType: SESSION_ACCEPTED | SESSION_CANCELLED | SESSION_COMPLETED | PAYMENT_RECEIVED | SUBSCRIPTION_EXPIRING | NEW_MESSAGE
-  payload   Json
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  type        String // NotificationType: SESSION_ACCEPTED | SESSION_CANCELLED | SESSION_COMPLETED | PAYMENT_RECEIVED | SUBSCRIPTION_EXPIRING | NEW_MESSAGE
+  payload     Json
   read        Boolean   @default(false)
   dismissedAt DateTime?
   createdAt   DateTime  @default(now())
@@ -558,11 +586,13 @@ model TutorPayoutMethod {
   id             String   @id @default(uuid())
   tutorId        String
   tutor          Tutor    @relation(fields: [tutorId], references: [id])
-  type           String   // bank_transfer | paypal | mobile_money
+  type           String // stripe_connect | paypal
   label          String
-  accountDetails Json?
+  accountDetails Json? // encrypted per-type blob (PayPal: { emailCiphertext }); null for stripe_connect
   isDefault      Boolean  @default(false)
   createdAt      DateTime @default(now())
+
+  payouts Payout[]
 
   @@index([tutorId])
 }
@@ -662,9 +692,11 @@ model EmailOtp {
 ///////////////////////////
 
 model PlatformSetting {
-  id            String   @id @default(uuid())
-  commissionPct Float
-  updatedAt     DateTime @updatedAt
+  id              String   @id @default(uuid())
+  commissionPct   Float
+  minPayoutAmount Int      @default(5000) // cents — €50
+  holdPeriodDays  Int      @default(7)
+  updatedAt       DateTime @updatedAt
 }
 
 model MonthlyDownloadQuota {
@@ -743,16 +775,16 @@ model StripeEventLog {
 ///////////////////////////
 
 model ChatSession {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
   title     String?
   role      String // child | parent | tutor
-  status    String   @default("active") // active | archived | deleted
+  status    String    @default("active") // active | archived | deleted
   childId   String? // for parent sessions — which child is the context
   deletedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   messages ChatMessage[]
 
@@ -761,13 +793,13 @@ model ChatSession {
 }
 
 model ChatMessage {
-  id        String   @id @default(uuid())
+  id        String      @id @default(uuid())
   sessionId String
   session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   role      String // user | assistant | system
   content   String
-  tokens    Int?   // total tokens used (for assistant messages)
-  createdAt DateTime @default(now())
+  tokens    Int? // total tokens used (for assistant messages)
+  createdAt DateTime    @default(now())
 
   @@index([sessionId, createdAt])
 }

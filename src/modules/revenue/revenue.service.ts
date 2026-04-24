@@ -194,8 +194,9 @@ export async function createTutorPayout(
   return repo.createPayout({
     tutorId,
     amount: data.amount,
-    method: data.method,
-    reference: data.reference,
+    reference: data.reference
+      ? `${data.method} · ${data.reference}`
+      : data.method,
     periodStart: data.periodStart ? new Date(data.periodStart) : undefined,
     periodEnd: data.periodEnd ? new Date(data.periodEnd) : undefined,
     paidAt: data.paidAt ? new Date(data.paidAt) : undefined,

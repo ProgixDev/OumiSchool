@@ -305,15 +305,8 @@ async function seedUsers(
       },
     },
   });
-  await prisma.tutorPayoutMethod.create({
-    data: {
-      tutorId: tutor.id,
-      type: "bank_transfer",
-      label: "CIH Bank – Casablanca",
-      accountDetails: { iban: "MA64 0000 0000 0000 0000 0000 00" },
-      isDefault: true,
-    },
-  });
+  // No payout methods seeded. Tutor completes real Stripe Connect onboarding
+  // via mobile flow on first use.
 
   // Parent — Yasmine Cheddadi (Starter plan)
   const parentUser = await prisma.user.create({
@@ -1684,28 +1677,30 @@ async function seedPayouts(users: Awaited<ReturnType<typeof seedUsers>>) {
   console.log("🏦 Payouts...");
   const { tutor } = users;
 
+  // Historical manual records so UI has content before first Stripe payout.
   await prisma.payout.createMany({
     data: [
       {
         tutorId: tutor.id,
-        amount: 40,
-        method: "bank_transfer",
-        reference: "PAYOUT-2024-001",
-        periodStart: ago(21),
-        periodEnd: ago(7),
-        paidAt: ago(5),
+        provider: "manual",
+        reference: "Virement manuel · INIT-002",
+        amount: 120,
+        periodStart: ago(45),
+        periodEnd: ago(20),
+        paidAt: ago(16),
         status: "PAID",
-        createdAt: ago(6),
+        createdAt: ago(18),
       },
       {
         tutorId: tutor.id,
-        amount: 20,
-        method: "bank_transfer",
-        reference: "PAYOUT-2024-002",
-        periodStart: ago(7),
-        periodEnd: ago(0),
-        status: "RECORDED",
-        createdAt: ago(1),
+        provider: "manual",
+        reference: "Virement manuel · INIT-001",
+        amount: 40,
+        periodStart: ago(90),
+        periodEnd: ago(75),
+        paidAt: ago(74),
+        status: "PAID",
+        createdAt: ago(75),
       },
     ],
   });

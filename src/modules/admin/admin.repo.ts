@@ -435,8 +435,13 @@ export function createTutorPayout(data: {
   paidAt?: Date;
   status: string;
 }) {
+  const { method, ...rest } = data;
   return prisma.payout.create({
-    data,
+    data: {
+      ...rest,
+      provider: "manual",
+      reference: rest.reference ? `${method} · ${rest.reference}` : method,
+    },
     include: { tutor: { include: { user: true } } },
   });
 }

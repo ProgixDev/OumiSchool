@@ -1,6 +1,12 @@
 import { Prisma } from "@prisma/client";
-import { ForbiddenError, NotFoundError } from "../../shared/errors/AppError";
+import {
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../../shared/errors/AppError";
 import { prisma } from "../../shared/db/prisma";
+import { encryptField } from "../../shared/crypto/field-encryption";
+import { isPaypalEnabled } from "../payouts/payouts.types";
 import type { CreateTutorPayoutMethodInput } from "./tutor-payout-methods.types";
 
 async function requireTutorId(userId: string): Promise<string> {
@@ -21,22 +27,43 @@ export async function createPayoutMethod(
   userId: string,
   data: CreateTutorPayoutMethodInput,
 ) {
-  const tutorId = await requireTutorId(userId);
+  const tutor = await prisma.tutor.findUnique({ where: { userId } });
+  if (!tutor) throw new ForbiddenError("Tutor profile not found");
+
+  let accountDetails: Prisma.InputJsonValue | typeof Prisma.JsonNull =
+    Prisma.JsonNull;
+
+  if (data.type === "stripe_connect") {
+    if (tutor.stripeConnectStatus !== "active") {
+      throw new ValidationError(
+        "Terminez l'intégration Stripe avant d'ajouter ce moyen de versement",
+      );
+    }
+  } else {
+    // paypal
+    if (!isPaypalEnabled()) {
+      throw new ValidationError(
+        "Les versements PayPal sont temporairement désactivés",
+      );
+    }
+    accountDetails = {
+      emailCiphertext: encryptField(data.accountDetails.email),
+    };
+  }
+
   return prisma.$transaction(async (tx) => {
     if (data.isDefault) {
       await tx.tutorPayoutMethod.updateMany({
-        where: { tutorId, isDefault: true },
+        where: { tutorId: tutor.id, isDefault: true },
         data: { isDefault: false },
       });
     }
     return tx.tutorPayoutMethod.create({
       data: {
-        tutorId,
+        tutorId: tutor.id,
         type: data.type,
         label: data.label,
-        accountDetails: data.accountDetails
-          ? (data.accountDetails as Prisma.InputJsonValue)
-          : Prisma.JsonNull,
+        accountDetails,
         isDefault: data.isDefault,
       },
     });

@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-04-24
+
+### Added
+
+- **Tutor payout system — Stripe Connect Express + PayPal Payouts foundation:** End-to-end rewrite of the payout flow. Tutor-requested + admin-approved, €50 minimum, 7-day hold, tutor absorbs provider fees, EUR only.
+  - Prisma schema — `Tutor.stripeConnectAccountId` / `stripeConnectStatus` / `stripeConnectOnboardedAt`; `TutorPayoutMethod.type` narrowed to `stripe_connect` | `paypal` with encrypted `accountDetails` JSON; `Payout` gained `provider`, `providerRef`, `providerFee`, `methodId`, `requestedAt`, `approvedAt`, `failedAt`, `failureReason` and `PENDING` / `PROCESSING` / `CANCELLED` statuses; new `PayoutRevenue` join table (`revenueId @unique`) enforces each `Revenue` row consumed by ≤1 `Payout`; `PlatformSetting.minPayoutAmount` (5000 cents) + `holdPeriodDays` (7).
+  - New `src/modules/payouts/` module — `payouts.service.ts` orchestrator (`computeAvailableBalance`, `requestPayout` with atomic tx locking eligible revenue, `approvePayout` provider dispatch, `cancelPayout` releasing locks, `markPaid`, `markFailed`, `retryPayout`); Stripe Connect provider (`createConnectAccount` with `transfers` + `card_payments` capabilities required for FR, `createOnboardingLink`, `executeTransfer`, `syncAccountStatus` with `resource_missing` recovery); PayPal Payouts provider (OAuth2 token cache, `createBatchPayout`, `getBatchStatus`, webhook signature verification).
+  - Webhook endpoints — `/webhooks/stripe` (account.updated, transfer.paid/failed/reversed) and `/webhooks/paypal` (PAYOUTS-ITEM.SUCCEEDED/FAILED/BLOCKED/RETURNED, PAYOUTSBATCH.DENIED) mounted with raw body before `express.json()`.
+  - Tutor routes — `POST /tutors/me/stripe-connect/onboarding`, `GET /tutors/me/stripe-connect/status`, `GET /tutors/me/payouts/balance`, `POST /tutors/me/payouts/request`, `POST /tutors/me/payouts/:id/cancel` — mounted **before** `/tutors` router to avoid prefix collision.
+  - Admin routes — `GET /admin/payouts`, `GET /admin/payouts/:id`, `POST /admin/payouts/:id/approve`, `POST /admin/payouts/:id/cancel`, `POST /admin/payouts/:id/retry`, `POST /admin/payouts/:id/mark-paid` (manual reconciliation when webhook missed).
+  - `PAYPAL_PAYOUTS_ENABLED` kill switch — rejects PayPal method creation, payout request, and payout approval when `false`. `balance` response exposes `paypalEnabled` so clients can gate UI.
+- **AES-256-GCM field encryption:** New `src/shared/crypto/field-encryption.ts` — `encryptField`/`decryptField` using `FIELD_ENCRYPTION_KEY` (base64 32 bytes). PayPal email encrypted at rest in `TutorPayoutMethod.accountDetails`; decrypted only during provider dispatch.
+- **Admin can tag resources as games at create time (V3-C5):** `UploadResourceMultipartSchema` gained `isGame: z.boolean().optional()`; `uploadResource` service enforces admin-only + interactive-only (mirrors update-flow guard); existing edit flow untouched.
+
+### Changed
+
+- **Admin-created legacy payouts** — `admin.repo.createTutorPayout` no longer writes the removed `Payout.method` string column; the free-form method label is folded into `reference` and `provider` is set to `manual`. Existing `POST /admin/tutors/:id/payouts` endpoint kept for now (deprecation scheduled).
+- **Revenue repo** — `payoutInclude` now includes the `method` relation so client UI can render the method label without extra queries.
+- **Seed** — no payout method, no Stripe Connect account, and no fake `acct_test_*` id are seeded anymore; tutor completes real Stripe Connect onboarding in test mode on first use. Two historical `provider: "manual"` payout records preserved so the history UI has content.
+
+### Environment
+
+- `FIELD_ENCRYPTION_KEY` (required) — base64-encoded 32-byte key for PayPal email encryption.
+- `STRIPE_WEBHOOK_SECRET` — CLI-issued in dev (`stripe listen`), dashboard-issued in prod.
+- `STRIPE_CONNECT_COUNTRY` (default `FR`), `STRIPE_CONNECT_REFRESH_URL`, `STRIPE_CONNECT_RETURN_URL`.
+- `PAYPAL_PAYOUTS_ENABLED` (default `true`; set `false` to disable entirely).
+- `PAYPAL_BASE_URL`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID`.
+
 ## [0.4.0] - 2026-04-18
 
 ### Added

@@ -283,6 +283,17 @@ export async function uploadResource(
     data.price = undefined;
   }
 
+  if (data.isGame) {
+    if (user.role !== UserRole.ADMIN) {
+      throw new ForbiddenError("Only admins can tag resources as games");
+    }
+    if (data.type !== ResourceType.INTERACTIVE) {
+      throw new ValidationError(
+        "Only interactive resources can be tagged as games",
+      );
+    }
+  }
+
   return repo.createResource({
     title: data.title.trim(),
     description: data.description,
@@ -294,6 +305,7 @@ export async function uploadResource(
     tags: Array.from(new Set(data.tags)),
     status: data.status ?? ResourceStatus.DRAFT,
     isPaid: data.isPaid ?? false,
+    isGame: data.isGame ?? false,
     price: data.isPaid ? data.price : undefined,
     grade: data.grade,
   });
