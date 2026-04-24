@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -24,6 +24,8 @@ export function WebViewViewer({
   onClose,
 }: ResourceViewerProps) {
   const [webViewLoading, setWebViewLoading] = useState(true);
+  const [webViewTimedOut, setWebViewTimedOut] = useState(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { handleShare, handleDownload, isBusy } = useResourceActions(
     resourceId,
@@ -36,8 +38,47 @@ export function WebViewViewer({
     buildUrl: buildViewUrl,
   });
 
-  const handleLoadEnd = useCallback(() => setWebViewLoading(false), []);
-  const handleLoadStart = useCallback(() => setWebViewLoading(true), []);
+  const clearLoadTimer = useCallback(() => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+  }, []);
+
+  const handleLoadEnd = useCallback(() => {
+    clearLoadTimer();
+    setWebViewLoading(false);
+  }, [clearLoadTimer]);
+
+  const handleLoadStart = useCallback(() => {
+    clearLoadTimer();
+    setWebViewLoading(true);
+    setWebViewTimedOut(false);
+    timeoutRef.current = setTimeout(() => {
+      setWebViewLoading(false);
+      setWebViewTimedOut(true);
+    }, 20000);
+  }, [clearLoadTimer]);
+
+  const handleWebViewError = useCallback(() => {
+    clearLoadTimer();
+    setWebViewLoading(false);
+  }, [clearLoadTimer]);
+
+  const handleRetry = useCallback(() => {
+    clearLoadTimer();
+    setWebViewTimedOut(false);
+    retry();
+  }, [clearLoadTimer, retry]);
+
+  useEffect(() => {
+    if (!visible) {
+      clearLoadTimer();
+      setWebViewTimedOut(false);
+      setWebViewLoading(true);
+    }
+    return clearLoadTimer;
+  }, [visible, clearLoadTimer]);
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -68,21 +109,34 @@ export function WebViewViewer({
           {error && (
             <View style={styles.centered}>
               <Text style={styles.errorText}>{error}</Text>
-              <TouchableOpacity style={styles.retryBtn} onPress={retry}>
+              <TouchableOpacity style={styles.retryBtn} onPress={handleRetry}>
                 <RefreshCw size={18} color={THEME.colors.white} />
                 <Text style={styles.retryText}>Réessayer</Text>
               </TouchableOpacity>
             </View>
           )}
 
-          {url && (
+          {url && webViewTimedOut && (
+            <View style={styles.centered}>
+              <Text style={styles.errorText}>
+                La ressource met trop de temps à charger. Vérifiez votre
+                connexion.
+              </Text>
+              <TouchableOpacity style={styles.retryBtn} onPress={handleRetry}>
+                <RefreshCw size={18} color={THEME.colors.white} />
+                <Text style={styles.retryText}>Réessayer</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {url && !webViewTimedOut && (
             <>
               <WebView
                 source={{ uri: url }}
                 style={styles.webview}
                 onLoadStart={handleLoadStart}
                 onLoadEnd={handleLoadEnd}
-                onError={() => setWebViewLoading(false)}
+                onError={handleWebViewError}
                 javaScriptEnabled
                 domStorageEnabled
                 startInLoadingState={false}

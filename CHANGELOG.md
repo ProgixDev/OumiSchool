@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-04-24
+
+### Added
+
+- **Tutor payout UX overhaul (`app/tutor/profile/payments.tsx`):**
+  - New "Demander un versement" section — shows available balance / pending / minimum threshold / hold period from `GET /tutors/me/payouts/balance`; method picker filtered to active non-deprecated methods; "Demander" button disabled below threshold with `Solde minimum : N €` hint; on success invalidates balance + tutor query keys.
+  - New "Compte Stripe" card with `useStripeConnectStatus` — shows "Vérifié" badge when active, otherwise "Configurer Stripe" CTA opens the onboarding URL via `expo-web-browser.openAuthSessionAsync(url, "oumischool://tutor/profile/payments")` and refreshes status on return.
+  - Payout history renders new statuses (`PENDING` orange, `PROCESSING` blue, `CANCELLED` gray) with failure-reason caption and per-row **Annuler** action for PENDING payouts.
+- **New `hooks/api/payouts/`:** `useMyBalance`, `useStripeConnectStatus`, `useStartStripeOnboarding`, `useRequestPayout`, `useCancelMyPayout`.
+- **Library viewer hardening (V3-P9 follow-up):** `useResourceViewerToken` gained a 15-second abort timeout via `Promise.race` with a distinct "trop de temps" error message; in-flight requests are invalidated via a `requestIdRef` guard when the sheet closes mid-load. `WebViewViewer` adds a 20-second page-load watchdog cleared on `onLoadEnd` / `onError` / modal close, surfacing a dedicated timeout card with `Réessayer` that fully resets token + overlay state.
+
+### Changed
+
+- **Payout method types & create form:** `TutorPayoutMethodType` narrowed to `stripe_connect` | `paypal` on the client. Add-method form is now Stripe-only in the UI — no type selector, no PayPal email input (PayPal integration stays server-side behind `PAYPAL_PAYOUTS_ENABLED` for future re-enablement). Submit hardcodes `type: "stripe_connect"` and is disabled until `stripeStatus === "active"`.
+- **`PayoutRecord` shape** — added `provider`, `providerRef`, `providerFee`, `methodId`, `method: { id, type, label } | null`, `requestedAt`, `approvedAt`, `failedAt`, `failureReason` and the new status literals.
+
 ## [0.4.0] - 2026-04-18
 
 ### Added

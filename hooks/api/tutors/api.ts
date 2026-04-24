@@ -100,12 +100,30 @@ export interface RevenueEntry {
 export interface PayoutRecord {
   id: string;
   amount: number;
-  method?: string;
-  reference?: string;
-  periodStart?: string;
-  periodEnd?: string;
-  paidAt?: string;
-  status: "RECORDED" | "PAID" | "FAILED";
+  provider?: "stripe" | "paypal" | "manual";
+  providerRef?: string | null;
+  providerFee?: number | null;
+  reference?: string | null;
+  methodId?: string | null;
+  method?: {
+    id: string;
+    type: string;
+    label: string;
+  } | null;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  requestedAt?: string | null;
+  approvedAt?: string | null;
+  paidAt?: string | null;
+  failedAt?: string | null;
+  failureReason?: string | null;
+  status:
+    | "RECORDED"
+    | "PENDING"
+    | "PROCESSING"
+    | "PAID"
+    | "FAILED"
+    | "CANCELLED";
   tutor?: {
     id: string;
     firstName?: string;
@@ -146,22 +164,30 @@ export interface TutorSessionRow {
   } | null;
 }
 
+export type TutorPayoutMethodType = "stripe_connect" | "paypal";
+
 export interface TutorPayoutMethod {
   id: string;
   tutorId: string;
-  type: "bank_transfer" | "paypal" | "mobile_money";
+  type: TutorPayoutMethodType;
   label: string;
   accountDetails: Record<string, unknown> | null;
   isDefault: boolean;
   createdAt: string;
 }
 
-export interface CreateTutorPayoutMethodPayload {
-  type: "bank_transfer" | "paypal" | "mobile_money";
-  label: string;
-  accountDetails?: Record<string, unknown>;
-  isDefault?: boolean;
-}
+export type CreateTutorPayoutMethodPayload =
+  | {
+      type: "stripe_connect";
+      label: string;
+      isDefault?: boolean;
+    }
+  | {
+      type: "paypal";
+      label: string;
+      accountDetails: { email: string };
+      isDefault?: boolean;
+    };
 
 export interface BookedSlot {
   startTime: string;

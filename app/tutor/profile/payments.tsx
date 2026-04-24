@@ -21,10 +21,15 @@ import {
   Banknote,
   Plus,
   Trash2,
+  Check,
+  AlertCircle,
+  ExternalLink,
+  Send,
 } from "lucide-react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
+import * as WebBrowser from "expo-web-browser";
 
 import { FONTS } from "@/config/fonts";
 import {
@@ -35,8 +40,18 @@ import {
   useCreatePayoutMethod,
   useDeletePayoutMethod,
 } from "@/hooks/api/tutors";
+import {
+  useMyBalance,
+  useStripeConnectStatus,
+  useStartStripeOnboarding,
+  useRequestPayout,
+  useCancelMyPayout,
+} from "@/hooks/api/payouts";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
+import { tutorKeys } from "@/hooks/api/tutors/keys";
+import { payoutsKeys } from "@/hooks/api/payouts/keys";
+import { useQueryClient } from "@tanstack/react-query";
 
 const STATUS_CONFIG: Record<
   string,
@@ -45,21 +60,15 @@ const STATUS_CONFIG: Record<
   PAID: { label: "Payé", color: "#10B981", bg: "#10B98115" },
   FAILED: { label: "Échoué", color: "#EF4444", bg: "#EF444415" },
   RECORDED: { label: "Enregistré", color: "#F59E0B", bg: "#F59E0B15" },
+  PENDING: { label: "En attente", color: "#F97316", bg: "#F9731615" },
+  PROCESSING: { label: "En cours", color: "#3B82F6", bg: "#3B82F615" },
+  CANCELLED: { label: "Annulé", color: "#6B7280", bg: "#6B728015" },
 };
 
-const PAYOUT_TYPE_OPTIONS = [
-  {
-    id: "bank_transfer" as const,
-    label: "Virement bancaire",
-    short: "Virement",
-  },
-  { id: "paypal" as const, label: "PayPal", short: "PayPal" },
-  { id: "mobile_money" as const, label: "Mobile Money", short: "Mobile" },
-];
-
-const PAYOUT_TYPE_LABELS: Record<string, string> = Object.fromEntries(
-  PAYOUT_TYPE_OPTIONS.map((t) => [t.id, t.label]),
-);
+const PAYOUT_TYPE_LABELS: Record<string, string> = {
+  stripe_connect: "Stripe Connect",
+  paypal: "PayPal",
+};
 
 function formatDate(dateStr: string): string {
   const d = new Date(dateStr);
@@ -84,18 +93,24 @@ export default function TutorPaymentsScreen() {
   >("month");
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [addPayoutForm, setAddPayoutForm] = useState<{
-    type: "bank_transfer" | "paypal" | "mobile_money";
     label: string;
     isDefault: boolean;
   } | null>(null);
+  const [requestMethodId, setRequestMethodId] = useState<string | null>(null);
 
+  const qc = useQueryClient();
   const { data: earningsData } = useMyEarnings();
   const { data: revenueData = [], isLoading: revenueLoading } = useMyRevenue();
   const { data: payoutsData = [], isLoading: payoutsLoading } = useMyPayouts();
   const { data: payoutMethods = [], isLoading: payoutMethodsLoading } =
     useMyPayoutMethods();
+  const { data: balance } = useMyBalance();
+  const { data: stripeStatus } = useStripeConnectStatus();
   const createPayoutMethod = useCreatePayoutMethod();
   const deletePayoutMethod = useDeletePayoutMethod();
+  const startStripeOnboarding = useStartStripeOnboarding();
+  const requestPayout = useRequestPayout();
+  const cancelMyPayout = useCancelMyPayout();
 
   const weekStart = useMemo(() => {
     const d = new Date();
@@ -343,17 +358,36 @@ export default function TutorPaymentsScreen() {
                   STATUS_CONFIG[payout.status] || STATUS_CONFIG.RECORDED;
                 const dateDisplay = payout.paidAt
                   ? formatDate(payout.paidAt)
-                  : payout.periodStart && payout.periodEnd
-                    ? `${formatDate(payout.periodStart)} - ${formatDate(payout.periodEnd)}`
-                    : "—";
+                  : payout.requestedAt
+                    ? formatDate(payout.requestedAt)
+                    : payout.periodStart && payout.periodEnd
+                      ? `${formatDate(payout.periodStart)} - ${formatDate(payout.periodEnd)}`
+                      : "—";
+                const providerLabel =
+                  payout.method?.label ??
+                  (payout.provider === "stripe"
+                    ? "Stripe Connect"
+                    : payout.provider === "paypal"
+                      ? "PayPal"
+                      : (payout.reference ?? "Versement"));
+                const canCancel = payout.status === "PENDING";
 
                 return (
                   <View key={payout.id ?? index} style={styles.payoutRow}>
                     <View style={styles.payoutInfo}>
-                      <Text style={styles.payoutMethod}>
-                        {payout.method || "Virement bancaire"}
-                      </Text>
+                      <Text style={styles.payoutMethod}>{providerLabel}</Text>
                       <Text style={styles.payoutDate}>{dateDisplay}</Text>
+                      {payout.failureReason ? (
+                        <Text
+                          style={[
+                            styles.payoutDate,
+                            { color: "#EF4444", marginTop: 2 },
+                          ]}
+                          numberOfLines={2}
+                        >
+                          {payout.failureReason}
+                        </Text>
+                      ) : null}
                     </View>
                     <View style={styles.payoutRight}>
                       <Text style={styles.payoutAmount}>
@@ -374,10 +408,193 @@ export default function TutorPaymentsScreen() {
                           {statusConf.label}
                         </Text>
                       </View>
+                      {canCancel ? (
+                        <TouchableOpacity
+                          onPress={() => cancelMyPayout.mutate(payout.id)}
+                          style={{ marginTop: 6 }}
+                        >
+                          <Text
+                            style={{
+                              color: "#EF4444",
+                              fontSize: 11,
+                              fontFamily: FONTS.secondary,
+                            }}
+                          >
+                            Annuler
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
                     </View>
                   </View>
                 );
               })
+            )}
+          </View>
+        </Animated.View>
+
+        {/* Stripe Connect + Request Payout */}
+        <Animated.View entering={FadeInDown.delay(320).duration(400)}>
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleContainer}>
+                <Send size={16} color={colors.accent} />
+                <Text style={styles.sectionTitle}>Demander un versement</Text>
+              </View>
+            </View>
+
+            {/* Stripe Connect status card */}
+            <View style={styles.connectCard}>
+              <View style={styles.connectCardHeader}>
+                <Text style={styles.connectCardTitle}>Compte Stripe</Text>
+                {stripeStatus?.status === "active" ? (
+                  <View
+                    style={[
+                      styles.defaultBadge,
+                      { backgroundColor: "#10B98120" },
+                    ]}
+                  >
+                    <Check size={12} color="#10B981" />
+                    <Text
+                      style={[styles.defaultBadgeText, { color: "#10B981" }]}
+                    >
+                      Vérifié
+                    </Text>
+                  </View>
+                ) : stripeStatus?.status ? (
+                  <View
+                    style={[
+                      styles.defaultBadge,
+                      { backgroundColor: "#F9731620" },
+                    ]}
+                  >
+                    <AlertCircle size={12} color="#F97316" />
+                    <Text
+                      style={[styles.defaultBadgeText, { color: "#F97316" }]}
+                    >
+                      {stripeStatus.status === "pending"
+                        ? "Incomplet"
+                        : stripeStatus.status === "restricted"
+                          ? "Restreint"
+                          : "Rejeté"}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text style={styles.connectCardHint}>
+                {stripeStatus?.status === "active"
+                  ? "Votre compte est prêt à recevoir des virements."
+                  : "Terminez l'intégration pour activer les versements via Stripe."}
+              </Text>
+              {stripeStatus?.status !== "active" ? (
+                <TouchableOpacity
+                  style={styles.submitButton}
+                  disabled={startStripeOnboarding.isPending}
+                  onPress={async () => {
+                    try {
+                      const { url } = await startStripeOnboarding.mutateAsync();
+                      await WebBrowser.openAuthSessionAsync(
+                        url,
+                        "oumischool://tutor/profile/payments",
+                      );
+                      qc.invalidateQueries({
+                        queryKey: payoutsKeys.stripeStatus(),
+                      });
+                      qc.invalidateQueries({ queryKey: tutorKeys.all });
+                    } catch {
+                      /* noop */
+                    }
+                  }}
+                >
+                  <ExternalLink size={14} color="#fff" />
+                  <Text style={styles.submitButtonText}>
+                    {startStripeOnboarding.isPending
+                      ? "Ouverture..."
+                      : "Configurer Stripe"}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            {/* Balance */}
+            <View style={styles.balanceCard}>
+              <View style={styles.balanceRow}>
+                <Text style={styles.balanceLabel}>Solde disponible</Text>
+                <Text style={styles.balanceValue}>
+                  {balance ? `${(balance.available / 100).toFixed(2)} €` : "—"}
+                </Text>
+              </View>
+              {balance && balance.pending > 0 ? (
+                <View style={styles.balanceRow}>
+                  <Text style={styles.balanceHint}>En cours de versement</Text>
+                  <Text style={styles.balanceHint}>
+                    {(balance.pending / 100).toFixed(2)} €
+                  </Text>
+                </View>
+              ) : null}
+              <Text style={styles.balanceHint}>
+                Minimum :{" "}
+                {balance
+                  ? `${(balance.minThreshold / 100).toFixed(0)} €`
+                  : "50 €"}{" "}
+                · Délai de rétention : {balance?.holdDays ?? 7} jours
+              </Text>
+            </View>
+
+            {/* Method picker + request button */}
+            {payoutMethods.length === 0 ? (
+              <Text style={styles.emptyText}>
+                Ajoutez d&apos;abord un moyen de versement ci-dessous.
+              </Text>
+            ) : (
+              <>
+                <View style={styles.typeSelector}>
+                  {payoutMethods.map((m) => (
+                    <TouchableOpacity
+                      key={m.id}
+                      style={[
+                        styles.typeOption,
+                        requestMethodId === m.id && styles.typeOptionActive,
+                      ]}
+                      onPress={() => setRequestMethodId(m.id)}
+                    >
+                      <Text
+                        style={[
+                          styles.typeOptionText,
+                          requestMethodId === m.id &&
+                            styles.typeOptionTextActive,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {m.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TouchableOpacity
+                  style={styles.submitButton}
+                  disabled={
+                    !requestMethodId ||
+                    !balance ||
+                    balance.available < balance.minThreshold ||
+                    requestPayout.isPending
+                  }
+                  onPress={() => {
+                    if (!requestMethodId) return;
+                    requestPayout.mutate(requestMethodId, {
+                      onSuccess: () => setRequestMethodId(null),
+                    });
+                  }}
+                >
+                  <Send size={14} color="#fff" />
+                  <Text style={styles.submitButtonText}>
+                    {requestPayout.isPending
+                      ? "Envoi..."
+                      : balance && balance.available < balance.minThreshold
+                        ? `Solde minimum : ${(balance.minThreshold / 100).toFixed(0)} €`
+                        : "Demander le versement"}
+                  </Text>
+                </TouchableOpacity>
+              </>
             )}
           </View>
         </Animated.View>
@@ -397,7 +614,6 @@ export default function TutorPaymentsScreen() {
                     f
                       ? null
                       : {
-                          type: "bank_transfer",
                           label: "",
                           isDefault: false,
                         },
@@ -448,31 +664,6 @@ export default function TutorPaymentsScreen() {
 
             {addPayoutForm && (
               <View style={styles.addForm}>
-                <Text style={styles.addFormLabel}>Type</Text>
-                <View style={styles.typeSelector}>
-                  {PAYOUT_TYPE_OPTIONS.map((t) => (
-                    <TouchableOpacity
-                      key={t.id}
-                      style={[
-                        styles.typeOption,
-                        addPayoutForm.type === t.id && styles.typeOptionActive,
-                      ]}
-                      onPress={() =>
-                        setAddPayoutForm((f) => f && { ...f, type: t.id })
-                      }
-                    >
-                      <Text
-                        style={[
-                          styles.typeOptionText,
-                          addPayoutForm.type === t.id &&
-                            styles.typeOptionTextActive,
-                        ]}
-                      >
-                        {t.short}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
                 <Text style={styles.addFormLabel}>Libellé</Text>
                 <TextInput
                   style={styles.textInput}
@@ -480,9 +671,16 @@ export default function TutorPaymentsScreen() {
                   onChangeText={(text) =>
                     setAddPayoutForm((f) => f && { ...f, label: text })
                   }
-                  placeholder="Ex: Mon compte BNP"
+                  placeholder="Ex: Compte principal"
                   placeholderTextColor={colors.textMuted}
                 />
+                <Text
+                  style={[styles.addFormLabel, { color: colors.textMuted }]}
+                >
+                  {stripeStatus?.status === "active"
+                    ? "Votre compte Stripe vérifié sera utilisé."
+                    : "Terminez d'abord l'intégration Stripe ci-dessus."}
+                </Text>
                 <View style={styles.defaultRow}>
                   <Text style={styles.addFormLabel}>Par défaut</Text>
                   <Switch
@@ -496,13 +694,15 @@ export default function TutorPaymentsScreen() {
                 <TouchableOpacity
                   style={styles.submitButton}
                   disabled={
-                    !addPayoutForm.label.trim() || createPayoutMethod.isPending
+                    !addPayoutForm.label.trim() ||
+                    createPayoutMethod.isPending ||
+                    stripeStatus?.status !== "active"
                   }
                   onPress={() => {
                     if (!addPayoutForm.label.trim()) return;
                     createPayoutMethod.mutate(
                       {
-                        type: addPayoutForm.type,
+                        type: "stripe_connect",
                         label: addPayoutForm.label.trim(),
                         isDefault: addPayoutForm.isDefault,
                       },
@@ -924,5 +1124,60 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
       textAlign: "center",
       marginTop: 8,
+    },
+    connectCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      gap: 8,
+      marginBottom: 12,
+    },
+    connectCardHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    connectCardTitle: {
+      fontSize: 14,
+      fontFamily: FONTS.secondary,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    connectCardHint: {
+      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      color: colors.textSecondary,
+      lineHeight: 16,
+    },
+    balanceCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      gap: 6,
+      marginBottom: 12,
+    },
+    balanceRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    balanceLabel: {
+      fontSize: 13,
+      fontFamily: FONTS.secondary,
+      color: colors.textSecondary,
+    },
+    balanceValue: {
+      fontSize: 18,
+      fontFamily: FONTS.fredoka,
+      color: colors.textPrimary,
+    },
+    balanceHint: {
+      fontSize: 11,
+      fontFamily: FONTS.secondary,
+      color: colors.textMuted,
     },
   });
