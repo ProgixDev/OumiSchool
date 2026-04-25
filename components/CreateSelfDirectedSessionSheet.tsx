@@ -223,7 +223,7 @@ export default function CreateSelfDirectedSessionSheet({
       setLessonName("");
       setFormError(null);
     }
-  }, [visible, editEvent?.id, childId, children]);
+  }, [visible, editEvent, childId, children]);
 
   const selectedSubject = useMemo(
     () => subjects.find((s) => s.id === selectedSubjectId),

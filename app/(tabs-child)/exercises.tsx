@@ -24,6 +24,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
 import { useGameResources } from "@/hooks/api/resources";
 import { WebViewViewer } from "@/components/resource-viewers";
+import { colorForSubject } from "@/utils/subjectColor";
 import Animated, {
   FadeInUp,
   useSharedValue,
@@ -93,8 +94,6 @@ const LESSONS = [
 ];
 
 const springConfig = { damping: 12, stiffness: 150 };
-
-import { colorForSubject } from "@/utils/subjectColor";
 
 function BouncyCard({ children, onPress, delay, style }: any) {
   const scale = useSharedValue(1);

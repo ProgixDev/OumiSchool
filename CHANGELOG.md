@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Theme Transition System:** Added `ThemeTransitionProvider` to the root layout and implemented color interpolation in `BlobBackground`, `Input`, and screen containers for seamless light/dark mode transitions.
 - **New UI Components:** Introduced `BrandingLogo` and `ThemeSelector` for consistent branding and user-controlled theming.
 - **Immersive Mode:** Configured `expo-navigation-bar` in `app.json` for a sticky-immersive UI experience.
+- **Lottie Animation Bundle:** Added `lottie-react-native`, registered new animation assets in `config/assets.ts`, and imported a full onboarding/auth animation set (`Parent`, `teacher`, `onlineClassroom`, `onlineTutoring`, `community`, etc.).
 
 ### Changed
 
@@ -23,6 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Enhanced `ErrorAlert` with a redesigned layout and a new "shake" entry animation on error.
 - **Zod Validation Integration:** Centralized auth form validation using Zod schemas in `utils/validation.ts`, replacing manual validation logic in `forgot-password.tsx`.
 - **Touch Target Optimization:** Increased back button size to 44x44px across all auth screens to meet mobile accessibility standards.
+- **Onboarding Experience Overhaul:** Rebuilt `app/onboarding.tsx` as a 6-step, Lottie-driven product tour with animated transitions, progress stepper, skip/back controls, and direct handoff to `/(auth)/sign-in`.
+- **App Entry Flow:** Simplified `app/index.tsx` to redirect to `/onboarding` and updated root stack registration to make onboarding the primary first-run path.
+- **Auth Visual Polish:** Updated auth layout animation (`fade`), refined sign-in/sign-up/forgot-password motion timing, added role-specific Lottie cards in sign-up, and extended `BrandingLogo` with icon-only mode via `showName`.
+- **Hook Dependency Hardening:** Fixed effect dependency arrays in auth and shared components (`ThemeTransitionProvider`, `BlobBackground`, `ErrorAlert`, `CreateSelfDirectedSessionSheet`, `ResourcePickerSheet`) to prevent stale closures and lint regressions.
+
+### Removed
+
+- **Legacy Welcome Screen:** Deleted `app/welcome.tsx` and removed its root stack route in favor of the new unified onboarding flow.
 
 ## [0.4.1] - 2026-04-24
 

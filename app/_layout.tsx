@@ -11,7 +11,6 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import * as NavigationBar from "expo-navigation-bar";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { BackHandler, Platform } from "react-native";
@@ -60,10 +59,6 @@ const queryClient = new QueryClient({
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
-
-export const unstable_settings = {
-  anchor: "(tabs)",
-};
 
 export default function RootLayout() {
   const [loaded] = useFonts({
@@ -138,7 +133,6 @@ function RootLayoutWithTheme() {
       <ThemeTransitionProvider>
         <StackWithBackHandler>
           <Stack.Screen name="index" />
-          <Stack.Screen name="welcome" />
           <Stack.Screen name="(auth)" />
           <Stack.Screen name="onboarding" />
           <Stack.Screen name="(tabs)" />

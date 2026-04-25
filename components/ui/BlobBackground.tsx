@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect } from "react";
+import React, { useEffect } from "react";
 import { View, StyleSheet, Dimensions } from "react-native";
 import Animated, {
   useSharedValue,
@@ -9,13 +9,11 @@ import Animated, {
   Easing,
   interpolateColor,
 } from "react-native-reanimated";
-import { useTheme } from "@/hooks/use-theme";
 import { useThemeTransition } from "@/components/providers/ThemeTransitionProvider";
 
 const { width, height } = Dimensions.get("window");
 
 export const BlobBackground = () => {
-  const { colors, isDark } = useTheme();
   const { progress } = useThemeTransition();
 
   return (
@@ -100,27 +98,8 @@ const Blob = ({
         false,
       ),
     );
-  }, []);
+  }, [delay, duration, rotation, translationX, translationY]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(
-      progress.value,
-      [0, 1],
-      [lightColor, darkColor],
-    ),
-    opacity: interpolateColor(
-      progress.value,
-      [0, 1],
-      [0.7, 0.3],
-    ) as unknown as number, // Small hack for opacity interpolation
-    transform: [
-      { translateX: translationX.value },
-      { translateY: translationY.value },
-      { rotate: `${rotation.value}deg` },
-    ],
-  }));
-
-  // Re-adjust opacity interpolation properly
   const finalStyle = useAnimatedStyle(() => {
     const backgroundColor = interpolateColor(
       progress.value,

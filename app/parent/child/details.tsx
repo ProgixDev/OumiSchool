@@ -364,7 +364,6 @@ export default function ChildDetailsScreen() {
   }, [
     editedEmail,
     editedPassword,
-    confirmPassword,
     childId,
     child?.user?.email,
     hasCredentials,

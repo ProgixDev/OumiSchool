@@ -6,4 +6,14 @@ export const ASSETS = {
   welcome1: require("../assets/images/welcome1.svg"),
   welcome2: require("../assets/images/welcome2.svg"),
   welcome3: require("../assets/images/welcome3.svg"),
+
+  // Animations
+  parent: require("../assets/animations/Parent.json"),
+  teacher: require("../assets/animations/teacher.json"),
+  boyStudyDesk: require("../assets/animations/boyStudyDesk.json"),
+  girlWithLaptop: require("../assets/animations/girlWithLaptop.json"),
+  onlineTutoring: require("../assets/animations/onlineTutoring.json"),
+  onlineClassroom: require("../assets/animations/onlineClassroom.json"),
+  schedulingCalenderWoman: require("../assets/animations/schedulingCalenderWoman.json"),
+  community: require("../assets/animations/community.json"),
 } as const;

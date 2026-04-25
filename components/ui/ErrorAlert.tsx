@@ -7,7 +7,6 @@ import Animated, {
   withTiming,
   withRepeat,
 } from "react-native-reanimated";
-import { AlertCircle } from "lucide-react-native";
 import { useTheme } from "@/hooks/use-theme";
 import { FONTS } from "@/config/fonts";
 import { RADIUS } from "@/constants/tokens";
@@ -29,7 +28,7 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({ message }) => {
         withTiming(0, { duration: 40 }),
       );
     }
-  }, [message]);
+  }, [message, shakeOffset]);
 
   const shakeStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: shakeOffset.value }],

@@ -100,7 +100,7 @@ export default function SignInScreen() {
     } else {
       pulse.value = 1;
     }
-  }, [serverStatus]);
+  }, [serverStatus, pulse]);
 
   useEffect(() => {
     let cancelled = false;
@@ -200,13 +200,14 @@ export default function SignInScreen() {
           >
             <View style={styles.mainContent}>
               {/* Logo */}
-              <Animated.View
-                entering={FadeInUp.delay(100).duration(800)}
-                style={styles.logoHeader}
-                accessibilityRole="header"
-              >
-                <BrandingLogo size={100} />
-                <View style={styles.headerTextContainer}>
+              <View style={styles.logoHeader} accessibilityRole="header">
+                <Animated.View>
+                  <BrandingLogo size={100} />
+                </Animated.View>
+                <Animated.View
+                  entering={FadeInUp.delay(100).springify()}
+                  style={styles.headerTextContainer}
+                >
                   <Text
                     style={[styles.headerTitle, { color: colors.textPrimary }]}
                   >
@@ -220,11 +221,11 @@ export default function SignInScreen() {
                   >
                     Connectez-vous pour continuer votre apprentissage
                   </Text>
-                </View>
-              </Animated.View>
+                </Animated.View>
+              </View>
               {/* Form */}
               <Animated.View
-                entering={FadeInDown.delay(300).duration(800)}
+                entering={FadeInDown.delay(200).springify()}
                 style={styles.formContainer}
               >
                 <Input
@@ -290,6 +291,15 @@ export default function SignInScreen() {
                     busy: loginMutation.isPending,
                   }}
                 />
+
+                {__DEV__ && (
+                  <TouchableOpacity
+                    style={styles.devButton}
+                    onPress={() => router.push("/onboarding")}
+                  >
+                    <Text style={styles.devButtonText}>Debug: Onboarding</Text>
+                  </TouchableOpacity>
+                )}
               </Animated.View>
               {/* Footer */}
               <Animated.View
@@ -465,6 +475,20 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 14,
       fontWeight: "800",
       color: colors.accent,
+    },
+    devButton: {
+      marginTop: 20,
+      alignSelf: "center",
+      padding: 10,
+      borderWidth: 1,
+      borderColor: colors.textMuted,
+      borderStyle: "dashed",
+      borderRadius: RADIUS.sm,
+    },
+    devButtonText: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "600",
     },
     statusPill: {
       flexDirection: "row",

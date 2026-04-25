@@ -72,7 +72,7 @@ export default function ResourcePickerSheet({
   // Sync localSelected when sheet opens
   React.useEffect(() => {
     if (visible) setLocalSelected(selectedIds);
-  }, [visible]);
+  }, [visible, selectedIds]);
 
   const subjectOptions = useMemo(() => {
     const ids = Array.from(new Set(resources.map((r) => r.subject)));

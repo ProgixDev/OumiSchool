@@ -1,17 +1,16 @@
-import React, { createContext, useContext, useEffect, useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import React, { createContext, useContext, useEffect } from "react";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   interpolateColor,
-  useDerivedValue,
+  type SharedValue,
 } from "react-native-reanimated";
 import { Colors } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
 const ThemeTransitionContext = createContext<{
-  progress: Animated.SharedValue<number>;
+  progress: SharedValue<number>;
 } | null>(null);
 
 export function ThemeTransitionProvider({
@@ -28,7 +27,7 @@ export function ThemeTransitionProvider({
     progress.value = withTiming(activeColorScheme === "dark" ? 1 : 0, {
       duration: 500, // Smooth 500ms transition
     });
-  }, [activeColorScheme]);
+  }, [activeColorScheme, progress]);
 
   const animatedStyle = useAnimatedStyle(() => {
     const backgroundColor = interpolateColor(

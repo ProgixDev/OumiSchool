@@ -13,9 +13,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Pdf from "react-native-pdf";
 import * as Sharing from "expo-sharing";
 import { ArrowLeft, Share2 } from "lucide-react-native";
+import { FONTS } from "@/config/fonts";
 
 let _sharingAvailable: boolean | null = null;
-import { FONTS } from "@/config/fonts";
 
 interface GeneratedPdfViewerProps {
   visible: boolean;

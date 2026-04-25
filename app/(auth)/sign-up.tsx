@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   View,
   Text,
@@ -14,8 +14,6 @@ import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   ArrowLeft,
-  Users,
-  GraduationCap,
   ChevronRight,
   Check,
   Info,
@@ -26,9 +24,13 @@ import Animated, {
   FadeInUp,
   FadeInRight,
   FadeOutLeft,
+  FadeOutUp,
   Layout,
   useAnimatedStyle,
   interpolateColor,
+  useSharedValue,
+  withSpring,
+  interpolate,
 } from "react-native-reanimated";
 import DateTimePicker from "@react-native-community/datetimepicker";
 
@@ -41,6 +43,8 @@ import { ErrorAlert } from "@/components/ui";
 import { BlobBackground } from "@/components/ui/BlobBackground";
 import { ThemeSelector } from "@/components/ThemeSelector";
 import { BrandingLogo } from "@/components/BrandingLogo";
+import { ASSETS } from "@/config/assets";
+import LottieView from "lottie-react-native";
 import { useRegister } from "@/hooks/api/auth";
 import { useAppDispatch } from "@/store/hooks";
 import { saveAuthState } from "@/store/slices/authSlice";
@@ -129,6 +133,47 @@ export default function SignUpScreen() {
   const [currentStep, setCurrentStep] = useState(0);
   const [role, setRole] = useState<Role | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const transitionProgress = useSharedValue(0);
+
+  useEffect(() => {
+    transitionProgress.value = withSpring(currentStep > 0 ? 1 : 0, {
+      damping: 20,
+      stiffness: 90,
+      mass: 1,
+    });
+  }, [currentStep, transitionProgress]);
+
+  const logoStyle = useAnimatedStyle(() => {
+    return {
+      opacity: interpolate(transitionProgress.value, [0, 0.3], [1, 0]),
+      transform: [
+        {
+          translateY: interpolate(transitionProgress.value, [0, 1], [0, -100]),
+        },
+        { scale: interpolate(transitionProgress.value, [0, 1], [1, 0.4]) },
+      ],
+    };
+  });
+
+  const heroLottieStyle = useAnimatedStyle(() => {
+    return {
+      opacity: interpolate(transitionProgress.value, [0.1, 0.5], [0, 1]),
+      transform: [
+        { scale: interpolate(transitionProgress.value, [0, 1], [0.8, 1.1]) },
+        { translateY: interpolate(transitionProgress.value, [0, 1], [20, 0]) },
+      ],
+    };
+  });
+
+  const headerTextStyle = useAnimatedStyle(() => {
+    return {
+      opacity: interpolate(transitionProgress.value, [0, 0.5], [1, 1]), // Keep visible
+      transform: [
+        { translateY: interpolate(transitionProgress.value, [0, 1], [0, 10]) }, // Subtle downward push
+      ],
+    };
+  });
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -430,14 +475,43 @@ export default function SignUpScreen() {
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
           >
-            <Animated.View
-              entering={FadeInUp.delay(100).duration(800)}
-              style={styles.logoHeader}
-              accessibilityRole="header"
-            >
-              <BrandingLogo size={80} />
-              <View style={styles.headerTextContainer}>
-                <Text
+            <View style={styles.logoHeader} accessibilityRole="header">
+              <View
+                style={{
+                  height: 180,
+                  width: "100%",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Animated.View style={[styles.logoWrapper, logoStyle]}>
+                  <BrandingLogo size={80} />
+                </Animated.View>
+
+                {role && (
+                  <Animated.View
+                    style={[styles.heroLottieContainer, heroLottieStyle]}
+                  >
+                    <LottieView
+                      source={
+                        role === "parent" ? ASSETS.parent : ASSETS.teacher
+                      }
+                      autoPlay
+                      loop
+                      style={styles.heroLottie}
+                      resizeMode="contain"
+                    />
+                  </Animated.View>
+                )}
+              </View>
+
+              <Animated.View
+                style={[styles.headerTextContainer, headerTextStyle]}
+              >
+                <Animated.Text
+                  key={`title-${currentStepId}`}
+                  entering={FadeInUp.duration(400)}
+                  exiting={FadeOutUp.duration(300)}
                   style={[
                     styles.headerTitle,
                     { color: themeColors.textPrimary },
@@ -449,8 +523,11 @@ export default function SignUpScreen() {
                   {currentStepId === "tutor-prefs" ? "Vos préférences" : null}
                   {currentStepId === "child" ? "Votre enfant" : null}
                   {currentStepId === "tutor-summary" ? "Félicitations !" : null}
-                </Text>
-                <Text
+                </Animated.Text>
+                <Animated.Text
+                  key={`subtitle-${currentStepId}`}
+                  entering={FadeInUp.delay(50).duration(400)}
+                  exiting={FadeOutUp.duration(300)}
                   style={[
                     styles.headerSubtitle,
                     { color: themeColors.textSecondary },
@@ -474,9 +551,9 @@ export default function SignUpScreen() {
                   {currentStepId === "tutor-summary"
                     ? "Vérifiez vos informations une dernière fois"
                     : null}
-                </Text>
-              </View>
-            </Animated.View>
+                </Animated.Text>
+              </Animated.View>
+            </View>
 
             {renderStepContent()}
 
@@ -515,7 +592,7 @@ function RoleStep({ onSelect }: { onSelect: (role: Role) => void }) {
         <RoleCard
           title="Je suis Parent"
           description="Trouvez des tuteurs qualifiés"
-          icon={Users}
+          lottie={ASSETS.parent}
           color={ROLE_COLORS.parent.main}
           onPress={() => onSelect("parent")}
           delay={100}
@@ -524,7 +601,7 @@ function RoleStep({ onSelect }: { onSelect: (role: Role) => void }) {
         <RoleCard
           title="Je suis Tuteur"
           description="Proposez vos cours"
-          icon={GraduationCap}
+          lottie={ASSETS.teacher}
           color={ROLE_COLORS.tutor.main}
           onPress={() => onSelect("tutor")}
           delay={200}
@@ -548,14 +625,7 @@ function RoleStep({ onSelect }: { onSelect: (role: Role) => void }) {
   );
 }
 
-function RoleCard({
-  title,
-  description,
-  icon: Icon,
-  color,
-  onPress,
-  delay,
-}: any) {
+function RoleCard({ title, description, lottie, color, onPress, delay }: any) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
@@ -568,8 +638,14 @@ function RoleCard({
         accessibilityLabel={title}
         accessibilityHint={description}
       >
-        <View style={[styles.roleIconContainer, { backgroundColor: color }]}>
-          <Icon size={24} color="white" />
+        <View style={styles.roleLottieContainer}>
+          <LottieView
+            source={lottie}
+            autoPlay
+            loop
+            style={styles.roleLottie}
+            resizeMode="contain"
+          />
         </View>
         <View style={styles.roleCardContent}>
           <Text style={[styles.roleCardTitle, { color: colors.textPrimary }]}>
@@ -713,7 +789,7 @@ function AccountStep({
             {acceptedTerms && <Check size={12} color="white" />}
           </View>
           <Text style={styles.termsText}>
-            J'accepte les{" "}
+            J&apos;accepte les{" "}
             <Text style={[styles.termsLink, { color: colors.main }]}>
               conditions
             </Text>
@@ -1320,6 +1396,22 @@ const createStyles = (colors: ThemeColors) =>
       width: 100,
       height: 100,
     },
+    logoWrapper: {
+      position: "absolute",
+      top: 40,
+      alignItems: "center",
+      width: "100%",
+    },
+    heroLottieContainer: {
+      width: 200,
+      height: 200,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    heroLottie: {
+      width: "100%",
+      height: "100%",
+    },
     formContainer: {
       width: "100%",
     },
@@ -1392,13 +1484,16 @@ const createStyles = (colors: ThemeColors) =>
       padding: SPACING.md,
       borderWidth: 1,
     },
-    roleIconContainer: {
-      width: 44,
-      height: 44,
+    roleLottieContainer: {
+      width: 60,
+      height: 60,
       borderRadius: RADIUS.md,
-      justifyContent: "center",
-      alignItems: "center",
       marginRight: SPACING.md,
+      overflow: "hidden",
+    },
+    roleLottie: {
+      width: "100%",
+      height: "100%",
     },
     roleCardContent: {
       flex: 1,

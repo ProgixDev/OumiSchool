@@ -26,6 +26,7 @@ import { FONTS } from "@/config/fonts";
 import { useAcceptSession, useRejectSession } from "@/hooks/api/sessions";
 import { useMySessions } from "@/hooks/api/tutors";
 import { resolveSubjectDisplayName } from "@/utils/sessionDisplay";
+import { colorForSubject } from "@/utils/subjectColor";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
 
@@ -64,8 +65,6 @@ function asString(value: unknown, fallback = ""): string {
 function asNumber(value: unknown, fallback = 0): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
-
-import { colorForSubject } from "@/utils/subjectColor";
 
 function statusFromApi(status: string): TabType {
   const key = status.toUpperCase();

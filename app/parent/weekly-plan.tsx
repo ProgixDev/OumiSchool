@@ -36,6 +36,7 @@ import {
   resolveSubjectDisplayName,
   resolveTutorDisplayName,
 } from "@/utils/sessionDisplay";
+import { colorForSubject } from "@/utils/subjectColor";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
 
@@ -87,8 +88,6 @@ interface PlanItem {
   hasLesson?: boolean;
   calendarEvent?: CalendarEvent;
 }
-
-import { colorForSubject } from "@/utils/subjectColor";
 
 function formatDateStr(date: Date): string {
   return date.toISOString().split("T")[0];

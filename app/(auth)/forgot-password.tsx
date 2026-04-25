@@ -253,13 +253,14 @@ export default function ForgotPasswordScreen() {
           >
             <View style={styles.mainContent}>
               {/* Logo */}
-              <Animated.View
-                entering={FadeInUp.delay(100).duration(800)}
-                style={styles.logoHeader}
-                accessibilityRole="header"
-              >
-                <BrandingLogo size={100} />
-                <View style={styles.headerTextContainer}>
+              <View style={styles.logoHeader} accessibilityRole="header">
+                <Animated.View>
+                  <BrandingLogo size={100} />
+                </Animated.View>
+                <Animated.View
+                  entering={FadeInUp.delay(100).springify()}
+                  style={styles.headerTextContainer}
+                >
                   <Text
                     style={[styles.headerTitle, { color: colors.textPrimary }]}
                   >
@@ -281,11 +282,11 @@ export default function ForgotPasswordScreen() {
                         ? `Entrez le code envoyé à ${email}`
                         : "Créez un nouveau mot de passe sécurisé"}
                   </Text>
-                </View>
-              </Animated.View>
+                </Animated.View>
+              </View>
               {/* Form Content */}
               <Animated.View
-                entering={FadeInDown.delay(300).duration(800)}
+                entering={FadeInDown.delay(200).springify()}
                 style={styles.formContainer}
               >
                 {step === 1 && (
@@ -342,7 +343,9 @@ export default function ForgotPasswordScreen() {
                       {otp.map((digit, index) => (
                         <TextInput
                           key={index}
-                          ref={(el) => (otpRefs.current[index] = el)}
+                          ref={(el) => {
+                            otpRefs.current[index] = el;
+                          }}
                           style={[
                             styles.otpInput,
                             { color: colors.textPrimary },

@@ -5,7 +5,6 @@ import Animated, {
   FadeInRight,
   useAnimatedStyle,
   withSpring,
-  withTiming,
   useSharedValue,
   interpolateColor,
 } from "react-native-reanimated";
@@ -53,7 +52,7 @@ function ThemeOption({ option, isActive, onPress, colors }: any) {
       damping: 15,
       stiffness: 120,
     });
-  }, [isActive]);
+  }, [isActive, activeValue]);
 
   const animatedStyle = useAnimatedStyle(() => {
     return {
