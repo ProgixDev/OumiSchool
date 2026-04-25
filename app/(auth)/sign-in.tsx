@@ -5,11 +5,11 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Image,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Mail, Lock, ArrowRight } from "lucide-react-native";
 import Animated, {
   FadeInDown,
   FadeInUp,
@@ -18,13 +18,16 @@ import Animated, {
   withRepeat,
   withTiming,
   withSequence,
+  interpolate,
+  interpolateColor,
 } from "react-native-reanimated";
 
-import { FONTS } from "@/config/fonts";
-import { ASSETS } from "@/config/assets";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { ErrorAlert } from "@/components/ui";
+import { BlobBackground } from "@/components/ui/BlobBackground";
+import { ThemeSelector } from "@/components/ThemeSelector";
+import { BrandingLogo } from "@/components/BrandingLogo";
 import { useAppDispatch } from "@/store/hooks";
 import { saveAuthState } from "@/store/slices/authSlice";
 import {
@@ -35,6 +38,11 @@ import {
 import { setToken, setRefreshToken } from "@/hooks/api/client";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
+import { Colors } from "@/constants/theme";
+import { RADIUS, SPACING } from "@/constants/tokens";
+import { signInSchema } from "@/utils/validation";
+import { useThemeTransition } from "@/components/providers/ThemeTransitionProvider";
+import { FONTS } from "@/config/fonts";
 
 type ServerStatus = "checking" | "online" | "offline";
 
@@ -45,25 +53,46 @@ export default function SignInScreen() {
   const dispatch = useAppDispatch();
   const loginMutation = useLogin();
   const { colors } = useTheme();
+  const { progress } = useThemeTransition();
   const styles = useMemo(() => createStyles(colors), [colors]);
+
+  const animatedContainerStyle = useAnimatedStyle(() => {
+    return {
+      backgroundColor: interpolateColor(
+        progress.value,
+        [0, 1],
+        [Colors.light.surface, Colors.dark.surface],
+      ),
+    };
+  });
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [serverStatus, setServerStatus] = useState<ServerStatus>("checking");
 
+  // Validation
+  const validation = useMemo(() => {
+    const result = signInSchema.safeParse({ email, password });
+    return {
+      success: result.success,
+      errors: !result.success ? result.error.flatten().fieldErrors : {},
+    };
+  }, [email, password]);
+
   // Pulse animation for the online dot
   const pulse = useSharedValue(1);
   const pulseStyle = useAnimatedStyle(() => ({
     transform: [{ scale: pulse.value }],
-    opacity: pulse.value,
+    opacity: interpolate(pulse.value, [0.4, 1], [0.3, 0.6]),
   }));
 
   useEffect(() => {
     if (serverStatus === "online") {
       pulse.value = withRepeat(
         withSequence(
-          withTiming(0.4, { duration: 800 }),
-          withTiming(1, { duration: 800 }),
+          withTiming(0.6, { duration: 1000 }),
+          withTiming(1, { duration: 1000 }),
         ),
         -1,
         false,
@@ -104,7 +133,7 @@ export default function SignInScreen() {
   }, []);
 
   const handleSignIn = async () => {
-    if (!email || !password) return;
+    if (!validation.success) return;
     setError(null);
     try {
       const data = await loginMutation.mutateAsync({ email, password });
@@ -121,8 +150,6 @@ export default function SignInScreen() {
           "Ce rôle n'est pas supporté dans l'application mobile.",
         );
       }
-      // Write tokens to AsyncStorage before navigating.
-      // mutateAsync resolves before onSuccess, so we write here explicitly.
       await setToken(data.tokens.accessToken);
       await setRefreshToken(data.tokens.refreshToken);
       await dispatch(
@@ -152,185 +179,188 @@ export default function SignInScreen() {
     }
   };
 
-  // Arrière-plan décoré avec points
-  const BackgroundDecorations = () => (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <View
-        style={[
-          styles.dot,
-          {
-            top: "15%",
-            left: "10%",
-            backgroundColor: "#6366F1",
-            width: 16,
-            height: 16,
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.dot,
-          {
-            top: "25%",
-            right: "15%",
-            backgroundColor: "#F59E0B",
-            width: 20,
-            height: 20,
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.dot,
-          {
-            bottom: "30%",
-            left: "20%",
-            backgroundColor: "#10B981",
-            width: 12,
-            height: 12,
-            opacity: 0.6,
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.dot,
-          {
-            bottom: "20%",
-            right: "25%",
-            backgroundColor: "#EF4444",
-            width: 14,
-            height: 14,
-          },
-        ]}
-      />
-      <View style={[styles.ring, { top: "10%", right: "-10%" }]} />
-      <View style={[styles.ring, { bottom: "5%", left: "-15%" }]} />
-    </View>
-  );
-
   return (
-    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-      <BackgroundDecorations />
+    <Animated.View style={[styles.container, animatedContainerStyle]}>
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
+        <BlobBackground />
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {/* Logo et Header */}
-        <Animated.View
-          entering={FadeInUp.delay(200).duration(600)}
-          style={styles.header}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{ flex: 1 }}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
         >
-          <View style={styles.logoContainer}>
-            <Image
-              source={ASSETS.logo}
-              style={styles.logo}
-              resizeMode="contain"
-            />
+          <View style={styles.topBar}>
+            <ThemeSelector />
           </View>
-          <Text style={styles.title}>Bienvenue !</Text>
-          <Text style={styles.subtitle}>
-            Connectez-vous à votre espace Oumi&apos;School
-          </Text>
-        </Animated.View>
 
-        {/* Formulaire */}
-        <Animated.View
-          entering={FadeInDown.delay(400).duration(600)}
-          style={styles.formCard}
-        >
-          <Input
-            label="Email"
-            placeholder="votre@email.com"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            icon={<Mail size={18} color={colors.textMuted} />}
-            containerStyle={styles.inputContainer}
-          />
-
-          <Input
-            label="Mot de passe"
-            placeholder="••••••••"
-            value={password}
-            onChangeText={setPassword}
-            isPassword
-            icon={<Lock size={18} color={colors.textMuted} />}
-            containerStyle={styles.inputContainer}
-          />
-
-          <TouchableOpacity
-            style={styles.forgotPassword}
-            onPress={() => router.push("/forgot-password")}
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
           >
-            <Text style={styles.forgotPasswordText}>Mot de passe oublié ?</Text>
-          </TouchableOpacity>
+            <View style={styles.mainContent}>
+              {/* Logo */}
+              <Animated.View
+                entering={FadeInUp.delay(100).duration(800)}
+                style={styles.logoHeader}
+                accessibilityRole="header"
+              >
+                <BrandingLogo size={100} />
+                <View style={styles.headerTextContainer}>
+                  <Text
+                    style={[styles.headerTitle, { color: colors.textPrimary }]}
+                  >
+                    Ravi de vous revoir !
+                  </Text>
+                  <Text
+                    style={[
+                      styles.headerSubtitle,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    Connectez-vous pour continuer votre apprentissage
+                  </Text>
+                </View>
+              </Animated.View>
+              {/* Form */}
+              <Animated.View
+                entering={FadeInDown.delay(300).duration(800)}
+                style={styles.formContainer}
+              >
+                <Input
+                  placeholder="Email"
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  containerStyle={styles.inputContainer}
+                  style={styles.input}
+                  error={
+                    email.length > 0 ? validation.errors.email?.[0] : undefined
+                  }
+                />
 
-          {error && (
-            <ErrorAlert message={error} onDismiss={() => setError(null)} />
-          )}
+                <Input
+                  placeholder="Mot de passe"
+                  value={password}
+                  onChangeText={setPassword}
+                  isPassword
+                  containerStyle={styles.inputContainer}
+                  style={styles.input}
+                  error={
+                    password.length > 0
+                      ? validation.errors.password?.[0]
+                      : undefined
+                  }
+                />
 
-          <Button
-            title="Se connecter"
-            onPress={handleSignIn}
-            isLoading={loginMutation.isPending}
-            fullWidth
-            style={styles.signInButton}
-            icon={<ArrowRight size={18} color="white" />}
-          />
-        </Animated.View>
+                <TouchableOpacity
+                  style={styles.forgotPassword}
+                  onPress={() => router.push("/forgot-password")}
+                  activeOpacity={0.6}
+                  accessibilityRole="link"
+                  accessibilityLabel="Mot de passe oublié ?"
+                  accessibilityHint="Navigue vers l'écran de récupération de mot de passe"
+                >
+                  <Text style={styles.forgotPasswordText}>
+                    Mot de passe oublié ?
+                  </Text>
+                </TouchableOpacity>
 
-        {/* Footer */}
-        <Animated.View
-          entering={FadeInDown.delay(600).duration(600)}
-          style={styles.footer}
-        >
-          <Text style={styles.footerText}>Pas encore membre ? </Text>
-          <TouchableOpacity onPress={() => router.push("/sign-up")}>
-            <Text style={styles.signUpText}>Créer un compte</Text>
-          </TouchableOpacity>
-        </Animated.View>
+                {error && (
+                  <View style={styles.errorWrapper}>
+                    <ErrorAlert
+                      message={error}
+                      onDismiss={() => setError(null)}
+                    />
+                  </View>
+                )}
 
-        {/* Server Status */}
-        <Animated.View
-          entering={FadeInDown.delay(800).duration(500)}
-          style={[
-            styles.statusPill,
-            serverStatus === "online" && styles.statusPillOnline,
-            serverStatus === "offline" && styles.statusPillOffline,
-            serverStatus === "checking" && styles.statusPillChecking,
-          ]}
-        >
-          <View style={styles.statusDotWrapper}>
-            {serverStatus === "online" && (
-              <Animated.View style={[styles.statusDotPulse, pulseStyle]} />
-            )}
-            <View
+                <Button
+                  title="Se connecter"
+                  onPress={handleSignIn}
+                  isLoading={loginMutation.isPending}
+                  disabled={!validation.success}
+                  fullWidth
+                  style={styles.signInButton}
+                  textStyle={styles.signInButtonText}
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    disabled: !validation.success,
+                    busy: loginMutation.isPending,
+                  }}
+                />
+              </Animated.View>
+              {/* Footer */}
+              <Animated.View
+                entering={FadeInDown.delay(500).duration(800)}
+                style={styles.footer}
+              >
+                <Text style={styles.footerText}>Pas encore membre ? </Text>
+                <TouchableOpacity
+                  onPress={() => router.push("/sign-up")}
+                  activeOpacity={0.6}
+                  accessibilityRole="link"
+                  accessibilityLabel="Créer un compte"
+                >
+                  <Text style={styles.signUpText}>Créer un compte</Text>
+                </TouchableOpacity>
+              </Animated.View>
+            </View>
+
+            {/* Server Status */}
+            <Animated.View
+              entering={FadeInDown.delay(800).duration(500)}
               style={[
-                styles.statusDot,
-                serverStatus === "online" && styles.statusDotOnline,
-                serverStatus === "offline" && styles.statusDotOffline,
-                serverStatus === "checking" && styles.statusDotChecking,
+                styles.statusPill,
+                serverStatus === "online" && styles.statusPillOnline,
+                serverStatus === "offline" && styles.statusPillOffline,
+                serverStatus === "checking" && styles.statusPillChecking,
               ]}
-            />
-          </View>
-          <Text
-            style={[
-              styles.statusText,
-              serverStatus === "online" && styles.statusTextOnline,
-              serverStatus === "offline" && styles.statusTextOffline,
-              serverStatus === "checking" && styles.statusTextChecking,
-            ]}
-          >
-            {serverStatus === "online" && "Serveur en ligne"}
-            {serverStatus === "offline" && "Serveur hors ligne"}
-            {serverStatus === "checking" && "Connexion…"}
-          </Text>
-        </Animated.View>
-      </ScrollView>
-    </SafeAreaView>
+              accessibilityLabel={`Statut du serveur: ${
+                serverStatus === "online"
+                  ? "en ligne"
+                  : serverStatus === "offline"
+                    ? "hors ligne"
+                    : "connexion en cours"
+              }`}
+              accessibilityLiveRegion="polite"
+            >
+              <View style={styles.statusDotWrapper}>
+                {serverStatus === "online" && (
+                  <Animated.View style={[styles.statusDotPulse, pulseStyle]} />
+                )}
+                <View
+                  style={[
+                    styles.statusDot,
+                    serverStatus === "online" && styles.statusDotOnline,
+                    serverStatus === "offline" && styles.statusDotOffline,
+                    serverStatus === "checking" && styles.statusDotChecking,
+                  ]}
+                />
+              </View>
+              <Text
+                style={[
+                  styles.statusText,
+                  {
+                    color:
+                      serverStatus === "online"
+                        ? colors.success
+                        : serverStatus === "offline"
+                          ? colors.error
+                          : colors.textMuted,
+                  },
+                ]}
+              >
+                {serverStatus === "online" && "Serveur en ligne"}
+                {serverStatus === "offline" && "Serveur hors ligne"}
+                {serverStatus === "checking" && "Connexion…"}
+              </Text>
+            </Animated.View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </Animated.View>
   );
 }
 
@@ -338,106 +368,94 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: colors.surfaceSecondary,
     },
-    // Décorations
-    dot: {
-      position: "absolute",
-      borderRadius: 999,
-      opacity: 0.5,
-    },
-    ring: {
-      position: "absolute",
-      width: 200,
-      height: 200,
-      borderRadius: 100,
-      borderWidth: 1,
-      borderColor: colors.border,
-      opacity: 0.3,
+    topBar: {
+      paddingHorizontal: 24,
+      paddingTop: 12,
+      alignItems: "flex-end",
+      zIndex: 10,
     },
     scrollContent: {
       flexGrow: 1,
-      paddingHorizontal: 24,
+      paddingHorizontal: SPACING.lg,
       paddingTop: 40,
       paddingBottom: 40,
     },
-
-    // Header avec logo
-    header: {
-      alignItems: "center",
-      marginBottom: 32,
-    },
-    logoContainer: {
-      width: 90,
-      height: 90,
-      backgroundColor: colors.surface,
-      borderRadius: 28,
+    mainContent: {
+      flex: 1,
       justifyContent: "center",
+      paddingBottom: 40,
+    },
+    logoHeader: {
       alignItems: "center",
-      marginBottom: 20,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.05,
-      shadowRadius: 10,
-      elevation: 3,
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
+      marginBottom: SPACING.xl,
     },
-    logo: {
-      width: 60,
-      height: 60,
+    headerTextContainer: {
+      alignItems: "center",
+      marginTop: SPACING.lg,
+      paddingHorizontal: SPACING.md,
     },
-    title: {
+    headerTitle: {
       fontFamily: FONTS.fredoka,
-      fontSize: 28,
-      color: colors.textPrimary,
+      fontSize: 22,
+      fontWeight: "700",
       marginBottom: 8,
-    },
-    subtitle: {
-      fontSize: 15,
-      color: colors.textSecondary,
       textAlign: "center",
     },
-
-    // Formulaire
-    formCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 28,
-      padding: 24,
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
-      marginBottom: 24,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.04,
-      shadowRadius: 16,
-      elevation: 4,
+    headerSubtitle: {
+      fontSize: 14,
+      textAlign: "center",
+      lineHeight: 20,
+    },
+    logo: {
+      width: 120,
+      height: 120,
+    },
+    formContainer: {
+      width: "100%",
     },
     inputContainer: {
-      marginBottom: 16,
+      marginBottom: SPACING.md,
+    },
+    input: {
+      backgroundColor: colors.surfaceSecondary + "80",
+      borderColor: colors.border + "40",
+      height: 52,
+      borderRadius: RADIUS.md,
     },
     forgotPassword: {
       alignSelf: "flex-end",
-      marginBottom: 20,
+      marginTop: 4,
+      marginBottom: SPACING.lg,
     },
     forgotPasswordText: {
       fontSize: 13,
       color: colors.accent,
-      fontWeight: "600",
+      fontWeight: "700",
+    },
+    errorWrapper: {
+      marginBottom: SPACING.md,
     },
     signInButton: {
       height: 52,
-      borderRadius: 30,
+      borderRadius: RADIUS.md,
       backgroundColor: colors.accent,
-      marginBottom: 16,
+      shadowColor: colors.accent,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
+      elevation: 4,
     },
-
-    // Footer
+    signInButtonText: {
+      fontSize: 15,
+      fontWeight: "800",
+      color: "#FFFFFF",
+    },
     footer: {
       flexDirection: "row",
       justifyContent: "center",
       alignItems: "center",
-      marginBottom: 16,
+      marginTop: 40,
     },
     footerText: {
       fontSize: 14,
@@ -445,91 +463,64 @@ const createStyles = (colors: ThemeColors) =>
     },
     signUpText: {
       fontSize: 14,
-      fontWeight: "700",
+      fontWeight: "800",
       color: colors.accent,
     },
-
-    // Server status pill
     statusPill: {
       flexDirection: "row",
       alignItems: "center",
       alignSelf: "center",
-      paddingHorizontal: 14,
-      paddingVertical: 7,
-      borderRadius: 20,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: RADIUS.full,
       borderWidth: 1,
-      marginBottom: 8,
-      gap: 7,
+      gap: 6,
+      marginTop: 20,
     },
     statusPillOnline: {
-      backgroundColor: "#F0FDF4",
-      borderColor: "#BBF7D0",
+      backgroundColor: colors.success + "10",
+      borderColor: colors.success + "20",
     },
     statusPillOffline: {
-      backgroundColor: "#FEF2F2",
-      borderColor: "#FECACA",
+      backgroundColor: colors.error + "10",
+      borderColor: colors.error + "20",
     },
     statusPillChecking: {
-      backgroundColor: colors.surfaceTertiary,
+      backgroundColor: colors.surfaceSecondary,
       borderColor: colors.border,
     },
     statusDotWrapper: {
-      width: 10,
-      height: 10,
+      width: 8,
+      height: 8,
       alignItems: "center",
       justifyContent: "center",
     },
     statusDot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
+      width: 6,
+      height: 6,
+      borderRadius: 3,
       position: "absolute",
     },
     statusDotOnline: {
-      backgroundColor: "#22C55E",
+      backgroundColor: colors.success,
     },
     statusDotOffline: {
-      backgroundColor: "#EF4444",
+      backgroundColor: colors.error,
     },
     statusDotChecking: {
       backgroundColor: colors.textMuted,
     },
     statusDotPulse: {
-      width: 14,
-      height: 14,
-      borderRadius: 7,
-      backgroundColor: "#22C55E",
+      width: 12,
+      height: 12,
+      borderRadius: 6,
+      backgroundColor: colors.success,
       position: "absolute",
-      opacity: 0.3,
     },
     statusText: {
-      fontSize: 12,
-      fontWeight: "600",
-    },
-    statusTextOnline: {
-      color: "#16A34A",
-    },
-    statusTextOffline: {
-      color: "#DC2626",
-    },
-    statusTextChecking: {
-      color: colors.textMuted,
-    },
-
-    // Dev button
-    devButton: {
-      marginTop: 8,
-      paddingVertical: 14,
-      alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderStyle: "dashed",
-      borderRadius: 30,
-      backgroundColor: colors.surface,
-    },
-    devButtonText: {
-      fontSize: 13,
-      color: colors.textSecondary,
-      fontWeight: "600",
+      fontSize: 11,
+      fontWeight: "700",
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
     },
   });

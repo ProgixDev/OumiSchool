@@ -11,23 +11,31 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import {
-  Mail,
-  ArrowLeft,
-  CheckCircle,
-  Sparkles,
-  Lock,
-  ArrowRight,
-} from "lucide-react-native";
-import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
+import { ArrowLeft, CheckCircle } from "lucide-react-native";
+import Animated, {
+  FadeInDown,
+  FadeInUp,
+  useAnimatedStyle,
+  interpolateColor,
+} from "react-native-reanimated";
 
 import { FONTS } from "@/config/fonts";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { ErrorAlert } from "@/components/ui";
+import { BlobBackground } from "@/components/ui/BlobBackground";
+import { ThemeSelector } from "@/components/ThemeSelector";
+import { BrandingLogo } from "@/components/BrandingLogo";
 import { useForgotPassword, useResetPassword } from "@/hooks/api/auth";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
+import { Colors } from "@/constants/theme";
+import { RADIUS, SPACING } from "@/constants/tokens";
+import {
+  forgotPasswordStep1Schema,
+  forgotPasswordStep3Schema,
+} from "@/utils/validation";
+import { useThemeTransition } from "@/components/providers/ThemeTransitionProvider";
 
 type Step = 1 | 2 | 3 | 4;
 
@@ -36,7 +44,18 @@ export default function ForgotPasswordScreen() {
   const forgotMutation = useForgotPassword();
   const resetMutation = useResetPassword();
   const { colors } = useTheme();
+  const { progress } = useThemeTransition();
   const styles = useMemo(() => createStyles(colors), [colors]);
+
+  const animatedContainerStyle = useAnimatedStyle(() => {
+    return {
+      backgroundColor: interpolateColor(
+        progress.value,
+        [0, 1],
+        [Colors.light.surface, Colors.dark.surface],
+      ),
+    };
+  });
 
   const [step, setStep] = useState<Step>(1);
   const [email, setEmail] = useState("");
@@ -51,6 +70,26 @@ export default function ForgotPasswordScreen() {
   // Password state
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+
+  // Validation
+  const validationStep1 = useMemo(() => {
+    const result = forgotPasswordStep1Schema.safeParse({ email });
+    return {
+      success: result.success,
+      errors: !result.success ? result.error.flatten().fieldErrors : {},
+    };
+  }, [email]);
+
+  const validationStep3 = useMemo(() => {
+    const result = forgotPasswordStep3Schema.safeParse({
+      password,
+      confirmPassword,
+    });
+    return {
+      success: result.success,
+      errors: !result.success ? result.error.flatten().fieldErrors : {},
+    };
+  }, [password, confirmPassword]);
 
   // Timer for OTP
   useEffect(() => {
@@ -69,9 +108,8 @@ export default function ForgotPasswordScreen() {
     return `${m}:${s.toString().padStart(2, "0")}`;
   };
 
-  // Step 1: Send reset code
   const handleSendCode = async () => {
-    if (!email) return;
+    if (!validationStep1.success) return;
     setError(null);
     try {
       await forgotMutation.mutateAsync(email);
@@ -83,7 +121,6 @@ export default function ForgotPasswordScreen() {
     }
   };
 
-  // OTP input handlers
   const handleOtpChange = (text: string, index: number) => {
     const newOtp = [...otp];
     newOtp[index] = text;
@@ -112,7 +149,6 @@ export default function ForgotPasswordScreen() {
     }
   };
 
-  // Step 2: Verify OTP → go to step 3
   const handleVerifyOtp = () => {
     const code = otp.join("");
     if (code.length !== 6) {
@@ -123,17 +159,9 @@ export default function ForgotPasswordScreen() {
     setStep(3);
   };
 
-  // Step 3: Reset password
   const handleResetPassword = async () => {
+    if (!validationStep3.success) return;
     setError(null);
-    if (password.length < 6) {
-      setError("Le mot de passe doit contenir au moins 6 caractères");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Les mots de passe ne correspondent pas");
-      return;
-    }
     try {
       await resetMutation.mutateAsync({
         token: "",
@@ -162,286 +190,296 @@ export default function ForgotPasswordScreen() {
     }
   };
 
-  // Step 4: Success
   if (step === 4) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.successContainer}>
-          <Animated.View
-            entering={FadeInDown.delay(200).duration(600)}
-            style={styles.successCard}
-          >
-            <View style={styles.successIcon}>
-              <CheckCircle size={48} color={colors.accent} />
-            </View>
-            <Text style={styles.successTitle}>Mot de passe modifié !</Text>
-            <Text style={styles.successMessage}>
-              Votre mot de passe a été réinitialisé avec succès.
-            </Text>
-            <Button
-              title="Se connecter"
-              onPress={() => router.replace("/sign-in")}
-              fullWidth
-              style={styles.successButton}
-            />
-          </Animated.View>
-        </View>
-      </SafeAreaView>
+      <Animated.View style={[styles.container, animatedContainerStyle]}>
+        <SafeAreaView style={{ flex: 1 }}>
+          <BlobBackground />
+          <View style={styles.successContainer}>
+            <Animated.View
+              entering={FadeInDown.delay(200).duration(800)}
+              style={styles.successContent}
+            >
+              <CheckCircle size={64} color={colors.accent} />
+              <Text
+                style={[styles.successTitle, { color: colors.textPrimary }]}
+              >
+                Succès !
+              </Text>
+              <Text
+                style={[styles.successMessage, { color: colors.textSecondary }]}
+              >
+                Votre mot de passe a été réinitialisé.
+              </Text>
+              <Button
+                title="Se connecter"
+                onPress={() => router.replace("/sign-in")}
+                fullWidth
+                style={styles.mainButton}
+              />
+            </Animated.View>
+          </View>
+        </SafeAreaView>
+      </Animated.View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={{ flex: 1 }}
-      >
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
+    <Animated.View style={[styles.container, animatedContainerStyle]}>
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
+        <BlobBackground />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{ flex: 1 }}
         >
-          {/* Back button */}
-          <Animated.View entering={FadeInUp.delay(200).duration(600)}>
-            <TouchableOpacity style={styles.backButton} onPress={handleBack}>
+          <View style={styles.topBar}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={handleBack}
+              activeOpacity={0.7}
+              accessibilityLabel="Retour"
+              accessibilityRole="button"
+              accessibilityHint="Retourne à l'écran précédent"
+            >
               <ArrowLeft size={22} color={colors.textPrimary} />
             </TouchableOpacity>
-          </Animated.View>
+            <ThemeSelector />
+          </View>
 
-          {/* Header */}
-          <Animated.View
-            entering={FadeInUp.delay(300).duration(600)}
-            style={styles.header}
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
           >
-            <Text style={styles.headerLabel}>MOT DE PASSE OUBLIÉ</Text>
-            <Text style={styles.headerTitle}>
-              {step === 1
-                ? "Réinitialisation"
-                : step === 2
-                  ? "Vérification"
-                  : "Nouveau mot de passe"}
-            </Text>
-            <Text style={styles.headerSubtitle}>
-              {step === 1
-                ? "Entrez votre email pour recevoir un code de vérification"
-                : step === 2
-                  ? `Entrez le code envoyé à ${email}`
-                  : "Créez un nouveau mot de passe sécurisé"}
-            </Text>
-          </Animated.View>
-
-          {/* Step 1: Email */}
-          {step === 1 && (
-            <Animated.View
-              entering={FadeInDown.delay(400).duration(600)}
-              style={styles.formCard}
-            >
-              <Input
-                label="Email"
-                placeholder="votre@email.com"
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                icon={<Mail size={18} color={colors.textMuted} />}
-                containerStyle={styles.inputContainer}
-              />
-
-              {error && (
-                <ErrorAlert message={error} onDismiss={() => setError(null)} />
-              )}
-
-              <Button
-                title="Envoyer le code"
-                onPress={handleSendCode}
-                isLoading={forgotMutation.isPending}
-                disabled={!email}
-                fullWidth
-                style={[styles.sendButton, !email && styles.sendButtonDisabled]}
-                icon={<ArrowRight size={18} color="white" />}
-              />
-
+            <View style={styles.mainContent}>
+              {/* Logo */}
               <Animated.View
-                entering={FadeInUp.delay(500).duration(600)}
-                style={styles.tipCard}
+                entering={FadeInUp.delay(100).duration(800)}
+                style={styles.logoHeader}
+                accessibilityRole="header"
               >
-                <Sparkles size={14} color={colors.accent} />
-                <Text style={styles.tipText}>
-                  Vérifiez vos spams si vous ne trouvez pas l&apos;email
-                </Text>
-              </Animated.View>
-            </Animated.View>
-          )}
-
-          {/* Step 2: OTP */}
-          {step === 2 && (
-            <Animated.View
-              entering={FadeInDown.delay(400).duration(600)}
-              style={styles.formCard}
-            >
-              <Text style={styles.otpLabel}>Code de vérification</Text>
-              <View style={styles.otpRow}>
-                {otp.map((digit, index) => (
-                  <TextInput
-                    key={index}
-                    ref={(ref) => {
-                      otpRefs.current[index] = ref;
-                    }}
-                    style={[
-                      styles.otpInput,
-                      digit ? styles.otpInputFilled : null,
-                    ]}
-                    value={digit}
-                    onChangeText={(text) =>
-                      handleOtpChange(text.replace(/[^0-9]/g, ""), index)
-                    }
-                    onKeyPress={({ nativeEvent }) =>
-                      handleOtpKeyPress(nativeEvent.key, index)
-                    }
-                    keyboardType="number-pad"
-                    maxLength={1}
-                    selectTextOnFocus
-                  />
-                ))}
-              </View>
-
-              <View style={styles.timerRow}>
-                {canResend ? (
-                  <TouchableOpacity onPress={handleResend}>
-                    <Text style={styles.resendActiveText}>
-                      Renvoyer le code
-                    </Text>
-                  </TouchableOpacity>
-                ) : (
-                  <Text style={styles.timerText}>
-                    Renvoyer dans {formatTime(timer)}
+                <BrandingLogo size={100} />
+                <View style={styles.headerTextContainer}>
+                  <Text
+                    style={[styles.headerTitle, { color: colors.textPrimary }]}
+                  >
+                    {step === 1
+                      ? "Mot de passe oublié ?"
+                      : step === 2
+                        ? "Vérification"
+                        : "Nouveau mot de passe"}
                   </Text>
-                )}
-              </View>
-
-              {error && (
-                <ErrorAlert message={error} onDismiss={() => setError(null)} />
-              )}
-
-              <Button
-                title="Vérifier"
-                onPress={handleVerifyOtp}
-                disabled={otp.join("").length !== 6}
-                fullWidth
-                style={[
-                  styles.sendButton,
-                  otp.join("").length !== 6 && styles.sendButtonDisabled,
-                ]}
-                icon={<ArrowRight size={18} color="white" />}
-              />
-            </Animated.View>
-          )}
-
-          {/* Step 3: New password */}
-          {step === 3 && (
-            <Animated.View
-              entering={FadeInDown.delay(400).duration(600)}
-              style={styles.formCard}
-            >
-              <Input
-                label="Nouveau mot de passe"
-                placeholder="••••••••"
-                value={password}
-                onChangeText={(text) => {
-                  setPassword(text);
-                  setError(null);
-                }}
-                isPassword
-                icon={<Lock size={18} color={colors.textMuted} />}
-                containerStyle={styles.inputContainer}
-              />
-
-              <Input
-                label="Confirmer le mot de passe"
-                placeholder="••••••••"
-                value={confirmPassword}
-                onChangeText={(text) => {
-                  setConfirmPassword(text);
-                  setError(null);
-                }}
-                isPassword
-                icon={<Lock size={18} color={colors.textMuted} />}
-                containerStyle={styles.inputContainer}
-              />
-
-              {/* Strength indicator */}
-              {password.length > 0 && (
-                <View style={styles.strengthContainer}>
-                  <Text style={styles.strengthLabel}>
-                    Force du mot de passe:
-                  </Text>
-                  <View style={styles.strengthBar}>
-                    <View
-                      style={[
-                        styles.strengthFill,
-                        {
-                          width:
-                            password.length < 6
-                              ? "33%"
-                              : password.length < 10
-                                ? "66%"
-                                : "100%",
-                          backgroundColor:
-                            password.length < 6
-                              ? "#EF4444"
-                              : password.length < 10
-                                ? "#F59E0B"
-                                : "#10B981",
-                        },
-                      ]}
-                    />
-                  </View>
                   <Text
                     style={[
-                      styles.strengthText,
-                      {
-                        color:
-                          password.length < 6
-                            ? "#EF4444"
-                            : password.length < 10
-                              ? "#F59E0B"
-                              : "#10B981",
-                      },
+                      styles.headerSubtitle,
+                      { color: colors.textSecondary },
                     ]}
                   >
-                    {password.length < 6
-                      ? "Faible"
-                      : password.length < 10
-                        ? "Moyen"
-                        : "Fort"}
+                    {step === 1
+                      ? "Entrez votre email pour recevoir un code de vérification"
+                      : step === 2
+                        ? `Entrez le code envoyé à ${email}`
+                        : "Créez un nouveau mot de passe sécurisé"}
                   </Text>
                 </View>
-              )}
+              </Animated.View>
+              {/* Form Content */}
+              <Animated.View
+                entering={FadeInDown.delay(300).duration(800)}
+                style={styles.formContainer}
+              >
+                {step === 1 && (
+                  <>
+                    <Input
+                      placeholder="Email"
+                      value={email}
+                      onChangeText={setEmail}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      containerStyle={styles.inputContainer}
+                      style={styles.input}
+                      error={
+                        email.length > 0
+                          ? validationStep1.errors.email?.[0]
+                          : undefined
+                      }
+                    />
 
-              {error && (
-                <ErrorAlert message={error} onDismiss={() => setError(null)} />
-              )}
+                    {error && (
+                      <ErrorAlert
+                        message={error}
+                        onDismiss={() => setError(null)}
+                      />
+                    )}
 
-              <Button
-                title="Réinitialiser"
-                onPress={handleResetPassword}
-                isLoading={resetMutation.isPending}
-                disabled={!password || !confirmPassword}
-                fullWidth
-                style={[
-                  styles.sendButton,
-                  (!password || !confirmPassword) && styles.sendButtonDisabled,
-                ]}
-                icon={<ArrowRight size={18} color="white" />}
-              />
+                    <Button
+                      title="Envoyer le code"
+                      onPress={handleSendCode}
+                      isLoading={forgotMutation.isPending}
+                      disabled={!validationStep1.success}
+                      fullWidth
+                      style={styles.mainButton}
+                      accessibilityRole="button"
+                      accessibilityState={{
+                        disabled: !validationStep1.success,
+                        busy: forgotMutation.isPending,
+                      }}
+                    />
+                  </>
+                )}
 
-              <Text style={styles.helpText}>
-                Minimum 6 caractères recommandé
-              </Text>
-            </Animated.View>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+                {step === 2 && (
+                  <>
+                    <Text
+                      style={[styles.stepTitle, { color: colors.textPrimary }]}
+                    >
+                      Code de vérification
+                    </Text>
+                    <View
+                      style={styles.otpRow}
+                      accessibilityLabel="Entrée du code de vérification à 6 chiffres"
+                    >
+                      {otp.map((digit, index) => (
+                        <TextInput
+                          key={index}
+                          ref={(el) => (otpRefs.current[index] = el)}
+                          style={[
+                            styles.otpInput,
+                            { color: colors.textPrimary },
+                            digit ? styles.otpInputFilled : null,
+                          ]}
+                          value={digit}
+                          onChangeText={(text) =>
+                            handleOtpChange(text.replace(/[^0-9]/g, ""), index)
+                          }
+                          onKeyPress={({ nativeEvent }) =>
+                            handleOtpKeyPress(nativeEvent.key, index)
+                          }
+                          keyboardType="number-pad"
+                          maxLength={1}
+                          selectTextOnFocus
+                          placeholder="•"
+                          placeholderTextColor={colors.textMuted}
+                          accessibilityLabel={`Chiffre ${index + 1}`}
+                        />
+                      ))}
+                    </View>
+
+                    <View style={styles.timerRow}>
+                      {canResend ? (
+                        <TouchableOpacity
+                          onPress={handleResend}
+                          activeOpacity={0.6}
+                          accessibilityRole="button"
+                          accessibilityLabel="Renvoyer le code"
+                        >
+                          <Text
+                            style={[
+                              styles.resendActiveText,
+                              { color: colors.accent },
+                            ]}
+                          >
+                            Renvoyer le code
+                          </Text>
+                        </TouchableOpacity>
+                      ) : (
+                        <Text
+                          style={[
+                            styles.timerText,
+                            { color: colors.textMuted },
+                          ]}
+                          accessibilityLabel={`Renvoyer le code possible dans ${formatTime(timer)}`}
+                        >
+                          Renvoyer dans {formatTime(timer)}
+                        </Text>
+                      )}
+                    </View>
+
+                    {error && (
+                      <ErrorAlert
+                        message={error}
+                        onDismiss={() => setError(null)}
+                      />
+                    )}
+
+                    <Button
+                      title="Vérifier le code"
+                      onPress={handleVerifyOtp}
+                      disabled={otp.join("").length !== 6}
+                      fullWidth
+                      style={styles.mainButton}
+                      accessibilityRole="button"
+                      accessibilityState={{
+                        disabled: otp.join("").length !== 6,
+                      }}
+                    />
+                  </>
+                )}
+
+                {step === 3 && (
+                  <>
+                    <Input
+                      placeholder="Nouveau mot de passe"
+                      value={password}
+                      onChangeText={(text) => {
+                        setPassword(text);
+                        setError(null);
+                      }}
+                      isPassword
+                      containerStyle={styles.inputContainer}
+                      style={styles.input}
+                      error={
+                        password.length > 0
+                          ? validationStep3.errors.password?.[0]
+                          : undefined
+                      }
+                    />
+
+                    <Input
+                      placeholder="Confirmer"
+                      value={confirmPassword}
+                      onChangeText={(text) => {
+                        setConfirmPassword(text);
+                        setError(null);
+                      }}
+                      isPassword
+                      containerStyle={styles.inputContainer}
+                      style={styles.input}
+                      error={
+                        confirmPassword.length > 0
+                          ? validationStep3.errors.confirmPassword?.[0]
+                          : undefined
+                      }
+                    />
+
+                    {error && (
+                      <ErrorAlert
+                        message={error}
+                        onDismiss={() => setError(null)}
+                      />
+                    )}
+
+                    <Button
+                      title="Réinitialiser"
+                      onPress={handleResetPassword}
+                      isLoading={resetMutation.isPending}
+                      disabled={!validationStep3.success}
+                      fullWidth
+                      style={styles.mainButton}
+                      accessibilityRole="button"
+                      accessibilityState={{
+                        disabled: !validationStep3.success,
+                        busy: resetMutation.isPending,
+                      }}
+                    />
+                  </>
+                )}
+              </Animated.View>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </Animated.View>
   );
 }
 
@@ -449,194 +487,149 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: colors.surface,
     },
-    scrollContent: {
-      flexGrow: 1,
-      paddingHorizontal: 24,
-      paddingTop: 20,
-      paddingBottom: 40,
+    topBar: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      zIndex: 10,
     },
     backButton: {
       width: 44,
       height: 44,
-      borderRadius: 12,
-      backgroundColor: colors.surfaceSecondary,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.surfaceSecondary + "80",
       justifyContent: "center",
       alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
-      marginBottom: 24,
     },
-    header: {
-      marginBottom: 24,
+    scrollContent: {
+      flexGrow: 1,
+      paddingHorizontal: SPACING.lg,
+      paddingTop: 40,
+      paddingBottom: 40,
     },
-    headerLabel: {
-      fontFamily: FONTS.secondary,
-      fontSize: 12,
-      color: colors.accent,
-      letterSpacing: 1.2,
-      fontWeight: "700",
-      marginBottom: 8,
+    mainContent: {
+      flex: 1,
+      justifyContent: "center",
+    },
+    logoHeader: {
+      alignItems: "center",
+      marginBottom: SPACING.xl,
+    },
+    headerTextContainer: {
+      alignItems: "center",
+      marginTop: SPACING.lg,
+      paddingHorizontal: SPACING.md,
     },
     headerTitle: {
       fontFamily: FONTS.fredoka,
-      fontSize: 28,
-      color: colors.textPrimary,
+      fontSize: 22,
+      fontWeight: "700",
       marginBottom: 8,
-    },
-    headerSubtitle: {
-      fontSize: 15,
-      color: colors.textSecondary,
-      lineHeight: 22,
-    },
-    formCard: {
-      backgroundColor: colors.surfaceSecondary,
-      borderRadius: 24,
-      padding: 20,
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
-      marginBottom: 16,
-    },
-    inputContainer: {
-      marginBottom: 20,
-    },
-    sendButton: {
-      height: 52,
-      borderRadius: 30,
-      backgroundColor: colors.accent,
-      marginBottom: 16,
-    },
-    sendButtonDisabled: {
-      backgroundColor: colors.divider,
-    },
-    helpText: {
-      fontSize: 13,
-      color: colors.textSecondary,
       textAlign: "center",
     },
-    tipCard: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      backgroundColor: colors.accentLight,
-      padding: 14,
-      borderRadius: 16,
-      marginTop: 8,
-    },
-    tipText: {
-      flex: 1,
-      fontSize: 13,
-      color: colors.textPrimary,
-    },
-
-    // OTP
-    otpLabel: {
+    headerSubtitle: {
       fontSize: 14,
-      fontWeight: "600",
+      textAlign: "center",
+      lineHeight: 20,
+    },
+    logo: {
+      width: 100,
+      height: 100,
+    },
+    formContainer: {
+      width: "100%",
+    },
+    inputContainer: {
+      marginBottom: SPACING.md,
+    },
+    input: {
+      backgroundColor: colors.surfaceSecondary + "80",
+      borderColor: colors.border + "40",
+      height: 52,
+      borderRadius: RADIUS.md,
+    },
+    mainButton: {
+      height: 52,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.accent,
+      marginTop: SPACING.md,
+      shadowColor: colors.accent,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    stepTitle: {
+      fontSize: 14,
+      fontWeight: "700",
       color: colors.textPrimary,
-      marginBottom: 16,
+      marginBottom: SPACING.lg,
+      textAlign: "center",
     },
     otpRow: {
       flexDirection: "row",
       justifyContent: "space-between",
-      gap: 8,
-      marginBottom: 20,
+      gap: SPACING.sm,
+      marginBottom: SPACING.lg,
     },
     otpInput: {
       flex: 1,
-      height: 56,
-      borderRadius: 16,
+      height: 52,
+      borderRadius: RADIUS.md,
       borderWidth: 1.5,
-      borderColor: colors.surfaceTertiary,
-      backgroundColor: colors.surface,
+      borderColor: colors.border + "60",
+      backgroundColor: colors.surfaceSecondary + "90",
       textAlign: "center",
-      fontSize: 22,
+      fontSize: 20,
       fontFamily: FONTS.fredoka,
       color: colors.textPrimary,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 4,
+      elevation: 2,
     },
     otpInputFilled: {
       borderColor: colors.accent,
-      backgroundColor: colors.accentLight,
+      backgroundColor: colors.surfaceSecondary,
     },
     timerRow: {
       alignItems: "center",
-      marginBottom: 20,
+      marginBottom: SPACING.lg,
     },
     timerText: {
-      fontSize: 14,
+      fontSize: 13,
       color: colors.textMuted,
     },
     resendActiveText: {
       fontSize: 14,
       color: colors.accent,
-      fontWeight: "600",
+      fontWeight: "700",
     },
-
-    // Strength
-    strengthContainer: {
-      marginBottom: 16,
-    },
-    strengthLabel: {
-      fontSize: 12,
-      color: colors.textSecondary,
-      marginBottom: 8,
-    },
-    strengthBar: {
-      height: 4,
-      backgroundColor: colors.surfaceTertiary,
-      borderRadius: 2,
-      overflow: "hidden",
-      marginBottom: 4,
-    },
-    strengthFill: {
-      height: "100%",
-      borderRadius: 2,
-    },
-    strengthText: {
-      fontSize: 12,
-      fontWeight: "600",
-    },
-
-    // Success
     successContainer: {
       flex: 1,
       justifyContent: "center",
-      paddingHorizontal: 24,
-    },
-    successCard: {
-      backgroundColor: colors.surfaceSecondary,
-      borderRadius: 24,
-      padding: 24,
       alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
+      paddingHorizontal: SPACING.xxl,
     },
-    successIcon: {
-      width: 80,
-      height: 80,
-      borderRadius: 24,
-      backgroundColor: colors.accentLight,
-      justifyContent: "center",
+    successContent: {
       alignItems: "center",
-      marginBottom: 20,
+      width: "100%",
     },
     successTitle: {
       fontFamily: FONTS.fredoka,
       fontSize: 24,
       color: colors.textPrimary,
-      marginBottom: 12,
-      textAlign: "center",
+      marginTop: SPACING.lg,
+      marginBottom: SPACING.sm,
     },
     successMessage: {
       fontSize: 15,
       color: colors.textSecondary,
       textAlign: "center",
-      marginBottom: 24,
-    },
-    successButton: {
-      height: 52,
-      borderRadius: 30,
-      backgroundColor: colors.accent,
+      marginBottom: SPACING.xl,
     },
   });

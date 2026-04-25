@@ -7,31 +7,18 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  Image,
   ActivityIndicator,
   TextInput,
-  useWindowDimensions,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  Mail,
-  Lock,
-  User,
   ArrowLeft,
   Users,
   GraduationCap,
-  Sparkles,
   ChevronRight,
   Check,
-  Monitor,
-  MapPin,
-  UserPlus,
-  Baby,
-  BookOpen,
-  Clock,
   Info,
-  Crown,
   Calendar,
 } from "lucide-react-native";
 import Animated, {
@@ -39,16 +26,21 @@ import Animated, {
   FadeInUp,
   FadeInRight,
   FadeOutLeft,
+  Layout,
+  useAnimatedStyle,
+  interpolateColor,
 } from "react-native-reanimated";
 import DateTimePicker from "@react-native-community/datetimepicker";
 
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
-import { ASSETS } from "@/config/assets";
 import { SPACING, RADIUS } from "@/constants/tokens";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { ErrorAlert } from "@/components/ui";
+import { BlobBackground } from "@/components/ui/BlobBackground";
+import { ThemeSelector } from "@/components/ThemeSelector";
+import { BrandingLogo } from "@/components/BrandingLogo";
 import { useRegister } from "@/hooks/api/auth";
 import { useAppDispatch } from "@/store/hooks";
 import { saveAuthState } from "@/store/slices/authSlice";
@@ -56,16 +48,30 @@ import {
   useSubscriptionPlans,
   useCreateSubscription,
 } from "@/hooks/api/subscriptions";
-import type { SubscriptionPlan } from "@/hooks/api/subscriptions";
 import { useSubjects } from "@/hooks/api/subjects";
 import { useUpdateTutorProfile } from "@/hooks/api/tutors";
 import { useCreateChild } from "@/hooks/api/parent";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
+import { Colors } from "@/constants/theme";
+import {
+  signUpAccountSchema,
+  tutorPrefsSchema,
+  childSchema,
+} from "@/utils/validation";
+import { useThemeTransition } from "@/components/providers/ThemeTransitionProvider";
 
 const ROLE_COLORS = {
-  parent: { main: "#6366F1", light: "#EEF2FF", dark: "#4338CA" },
-  tutor: { main: "#10B981", light: "#D1FAE5", dark: "#059669" },
+  parent: {
+    main: COLORS.purple[600],
+    light: COLORS.purple[50],
+    dark: COLORS.purple[900],
+  },
+  tutor: {
+    main: COLORS.green[600],
+    light: COLORS.green[50],
+    dark: COLORS.green[900],
+  },
 };
 
 const GRADES = [
@@ -106,8 +112,19 @@ export default function SignUpScreen() {
   const createSubscriptionMutation = useCreateSubscription();
   const updateTutorMutation = useUpdateTutorProfile();
   const createChildMutation = useCreateChild();
-  const { colors: themeColors } = useTheme();
+  const { colors: themeColors, isDark } = useTheme();
+  const { progress } = useThemeTransition();
   const styles = useMemo(() => createStyles(themeColors), [themeColors]);
+
+  const animatedContainerStyle = useAnimatedStyle(() => {
+    return {
+      backgroundColor: interpolateColor(
+        progress.value,
+        [0, 1],
+        [Colors.light.surface, Colors.dark.surface],
+      ),
+    };
+  });
 
   const [currentStep, setCurrentStep] = useState(0);
   const [role, setRole] = useState<Role | null>(null);
@@ -141,7 +158,17 @@ export default function SignUpScreen() {
   const steps = getSteps(role);
   const totalSteps = getTotalSteps(role);
   const currentStepId = steps[currentStep] ?? "role";
-  const colors = role ? ROLE_COLORS[role] : ROLE_COLORS.parent;
+
+  const colors = useMemo(() => {
+    const base = role ? ROLE_COLORS[role] : ROLE_COLORS.parent;
+    if (isDark) {
+      return {
+        ...base,
+        light: base.main + "20",
+      };
+    }
+    return base;
+  }, [role, isDark]);
 
   const handleBack = () => {
     if (currentStep > 0) {
@@ -160,22 +187,6 @@ export default function SignUpScreen() {
 
   const handleRegister = async () => {
     if (!role) return;
-    if (!firstName || !email || !password) {
-      setError("Veuillez remplir tous les champs obligatoires");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Les mots de passe ne correspondent pas");
-      return;
-    }
-    if (password.length < 8) {
-      setError("Le mot de passe doit contenir au moins 8 caractères");
-      return;
-    }
-    if (!acceptedTerms) {
-      setError("Veuillez accepter les conditions d'utilisation");
-      return;
-    }
     setError(null);
     try {
       const data = await registerMutation.mutateAsync({
@@ -216,7 +227,7 @@ export default function SignUpScreen() {
           planId: selectedPlanId,
         });
       } catch {
-        // Non-blocking: subscription can be created later from profile
+        // Non-blocking
       }
     }
     setCurrentStep(currentStep + 1);
@@ -224,19 +235,6 @@ export default function SignUpScreen() {
 
   const handleTutorPrefsContinue = async () => {
     setError(null);
-    if (selectedSubjects.length === 0) {
-      setError("Veuillez sélectionner au moins une matière");
-      return;
-    }
-    if (!sessionModes.online && !sessionModes.presential) {
-      setError("Veuillez choisir au moins un mode de cours");
-      return;
-    }
-    if (!sessionTypes.individual && !sessionTypes.group) {
-      setError("Veuillez choisir au moins un type de session");
-      return;
-    }
-
     const sessionPricing: Record<string, unknown> = {};
     const rate = parseFloat(hourlyRate) || 0;
 
@@ -271,18 +269,12 @@ export default function SignUpScreen() {
       setCurrentStep(currentStep + 1);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Erreur lors de la mise à jour du profil",
+        err instanceof Error ? err.message : "Erreur lors de la mise à jour",
       );
     }
   };
 
   const handleCreateChild = async () => {
-    if (!childName || !childGrade || !childDateOfBirth) {
-      setError("Veuillez remplir le nom, la date de naissance et le niveau");
-      return;
-    }
     setError(null);
     try {
       await createChildMutation.mutateAsync({
@@ -293,32 +285,25 @@ export default function SignUpScreen() {
       router.replace("/parent/profile/subscription");
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Erreur lors de la création du profil enfant",
+        err instanceof Error ? err.message : "Erreur lors de la création",
       );
     }
   };
 
-  const handleFinishParent = () => {
-    router.replace("/(tabs)");
-  };
-
-  const handleFinishTutor = () => {
-    router.replace("/(tabs-tutor)");
-  };
-
   const renderProgressBar = () => {
     if (currentStep === 0) return null;
-    const progress = ((currentStep + 1) / totalSteps) * 100;
+    const progressVal = ((currentStep + 1) / totalSteps) * 100;
     return (
       <View style={styles.progressContainer}>
-        <View
-          style={[
-            styles.progressBar,
-            { width: `${progress}%`, backgroundColor: colors.main },
-          ]}
-        />
+        <View style={styles.progressTrack}>
+          <Animated.View
+            layout={Layout.springify()}
+            style={[
+              styles.progressBar,
+              { width: `${progressVal}%`, backgroundColor: colors.main },
+            ]}
+          />
+        </View>
       </View>
     );
   };
@@ -393,7 +378,7 @@ export default function SignUpScreen() {
             setError={setError}
             isLoading={createChildMutation.isPending}
             onSubmit={handleCreateChild}
-            onSkip={handleFinishParent}
+            onSkip={() => router.replace("/(tabs)")}
             colors={colors}
           />
         );
@@ -408,7 +393,7 @@ export default function SignUpScreen() {
             sessionTypes={sessionTypes}
             hourlyRate={hourlyRate}
             bio={bio}
-            onFinish={handleFinishTutor}
+            onFinish={() => router.replace("/(tabs-tutor)")}
             colors={colors}
           />
         );
@@ -418,58 +403,105 @@ export default function SignUpScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={{ flex: 1 }}
-      >
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
+    <Animated.View style={[styles.container, animatedContainerStyle]}>
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
+        <BlobBackground />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{ flex: 1 }}
         >
-          <Animated.View
-            entering={FadeInUp.delay(200).duration(600)}
-            style={styles.headerRow}
-          >
-            <TouchableOpacity style={styles.backButton} onPress={handleBack}>
+          <View style={styles.topBar}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={handleBack}
+              activeOpacity={0.7}
+              accessibilityLabel="Retour"
+              accessibilityRole="button"
+              accessibilityHint="Retourne à l'étape précédente"
+            >
               <ArrowLeft size={22} color={themeColors.textPrimary} />
             </TouchableOpacity>
-            <View style={{ flex: 1 }}>{renderProgressBar()}</View>
-            <View style={{ width: 44 }} />
-          </Animated.View>
+            {renderProgressBar()}
+            <ThemeSelector />
+          </View>
 
-          {currentStepId === "role" && (
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
             <Animated.View
-              entering={FadeInUp.delay(250).duration(600)}
-              style={styles.logoContainer}
+              entering={FadeInUp.delay(100).duration(800)}
+              style={styles.logoHeader}
+              accessibilityRole="header"
             >
-              <Image
-                source={ASSETS.logo}
-                style={styles.logo}
-                resizeMode="contain"
-              />
-            </Animated.View>
-          )}
-
-          {renderStepContent()}
-
-          {currentStepId !== "role" && currentStepId !== "account" && (
-            <Animated.View
-              entering={FadeInDown.delay(600).duration(600)}
-              style={styles.footer}
-            >
-              <Text style={styles.footerText}>Déjà un compte ? </Text>
-              <TouchableOpacity onPress={() => router.push("/sign-in")}>
-                <Text style={[styles.signInText, { color: colors.main }]}>
-                  Se connecter
+              <BrandingLogo size={80} />
+              <View style={styles.headerTextContainer}>
+                <Text
+                  style={[
+                    styles.headerTitle,
+                    { color: themeColors.textPrimary },
+                  ]}
+                >
+                  {currentStepId === "role" ? "Commencez l'aventure" : null}
+                  {currentStepId === "account" ? "Vos informations" : null}
+                  {currentStepId === "plan" ? "Choisissez votre offre" : null}
+                  {currentStepId === "tutor-prefs" ? "Vos préférences" : null}
+                  {currentStepId === "child" ? "Votre enfant" : null}
+                  {currentStepId === "tutor-summary" ? "Félicitations !" : null}
                 </Text>
-              </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.headerSubtitle,
+                    { color: themeColors.textSecondary },
+                  ]}
+                >
+                  {currentStepId === "role"
+                    ? "Comment souhaitez-vous utiliser Oumi'School ?"
+                    : null}
+                  {currentStepId === "account"
+                    ? "Créez votre compte en quelques secondes"
+                    : null}
+                  {currentStepId === "plan"
+                    ? "Sélectionnez le forfait qui vous convient"
+                    : null}
+                  {currentStepId === "tutor-prefs"
+                    ? "Dites-nous en plus sur vos cours"
+                    : null}
+                  {currentStepId === "child"
+                    ? "Ajoutez le profil de votre enfant"
+                    : null}
+                  {currentStepId === "tutor-summary"
+                    ? "Vérifiez vos informations une dernière fois"
+                    : null}
+                </Text>
+              </View>
             </Animated.View>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+
+            {renderStepContent()}
+
+            {currentStepId !== "role" && currentStepId !== "account" && (
+              <Animated.View
+                entering={FadeInDown.delay(400).duration(600)}
+                style={styles.footer}
+              >
+                <Text style={styles.footerText}>{"Déjà un compte ? "}</Text>
+                <TouchableOpacity
+                  onPress={() => router.push("/sign-in")}
+                  activeOpacity={0.6}
+                  accessibilityRole="link"
+                  accessibilityLabel="Se connecter"
+                >
+                  <Text style={[styles.signInText, { color: colors.main }]}>
+                    Se connecter
+                  </Text>
+                </TouchableOpacity>
+              </Animated.View>
+            )}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </Animated.View>
   );
 }
 
@@ -479,79 +511,76 @@ function RoleStep({ onSelect }: { onSelect: (role: Role) => void }) {
   const styles = useMemo(() => createStyles(themeColors), [themeColors]);
   return (
     <Animated.View entering={FadeInRight.duration(500)} exiting={FadeOutLeft}>
-      <View style={styles.stepHeader}>
-        <Text style={styles.stepTitle}>Créer un compte</Text>
-        <Text style={styles.stepSubtitle}>
-          Comment souhaitez-vous utiliser Oumi&apos;School ?
-        </Text>
-      </View>
-
-      <View style={styles.roleCardsContainer}>
-        <TouchableOpacity
-          style={[styles.roleCard, { borderColor: ROLE_COLORS.parent.main }]}
+      <View style={styles.roleCardsContainer} accessibilityRole="menu">
+        <RoleCard
+          title="Je suis Parent"
+          description="Trouvez des tuteurs qualifiés"
+          icon={Users}
+          color={ROLE_COLORS.parent.main}
           onPress={() => onSelect("parent")}
-          activeOpacity={0.7}
-        >
-          <View
-            style={[
-              styles.roleIconCircle,
-              { backgroundColor: ROLE_COLORS.parent.light },
-            ]}
-          >
-            <Users size={32} color={ROLE_COLORS.parent.main} />
-          </View>
-          <Text style={styles.roleCardTitle}>Je suis Parent</Text>
-          <Text style={styles.roleCardDesc}>
-            Trouvez des tuteurs qualifiés, suivez la progression de vos enfants
-            et gérez leurs cours
-          </Text>
-          <View
-            style={[
-              styles.roleCardArrow,
-              { backgroundColor: ROLE_COLORS.parent.main },
-            ]}
-          >
-            <ChevronRight size={20} color="white" />
-          </View>
-        </TouchableOpacity>
+          delay={100}
+        />
 
-        <TouchableOpacity
-          style={[styles.roleCard, { borderColor: ROLE_COLORS.tutor.main }]}
+        <RoleCard
+          title="Je suis Tuteur"
+          description="Proposez vos cours"
+          icon={GraduationCap}
+          color={ROLE_COLORS.tutor.main}
           onPress={() => onSelect("tutor")}
-          activeOpacity={0.7}
-        >
-          <View
-            style={[
-              styles.roleIconCircle,
-              { backgroundColor: ROLE_COLORS.tutor.light },
-            ]}
-          >
-            <GraduationCap size={32} color={ROLE_COLORS.tutor.main} />
-          </View>
-          <Text style={styles.roleCardTitle}>Je suis Tuteur</Text>
-          <Text style={styles.roleCardDesc}>
-            Proposez vos cours en ligne ou en présentiel, gérez vos
-            disponibilités et développez votre activité
-          </Text>
-          <View
-            style={[
-              styles.roleCardArrow,
-              { backgroundColor: ROLE_COLORS.tutor.main },
-            ]}
-          >
-            <ChevronRight size={20} color="white" />
-          </View>
-        </TouchableOpacity>
+          delay={200}
+        />
       </View>
 
       <View style={styles.footer}>
-        <Text style={styles.footerText}>Déjà un compte ? </Text>
-        <TouchableOpacity onPress={() => router.push("/sign-in")}>
+        <Text style={styles.footerText}>{"Déjà un compte ? "}</Text>
+        <TouchableOpacity
+          onPress={() => router.push("/sign-in")}
+          activeOpacity={0.6}
+          accessibilityRole="link"
+          accessibilityLabel="Se connecter"
+        >
           <Text style={[styles.signInText, { color: ROLE_COLORS.parent.main }]}>
             Se connecter
           </Text>
         </TouchableOpacity>
       </View>
+    </Animated.View>
+  );
+}
+
+function RoleCard({
+  title,
+  description,
+  icon: Icon,
+  color,
+  onPress,
+  delay,
+}: any) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  return (
+    <Animated.View entering={FadeInDown.delay(delay).duration(600)}>
+      <TouchableOpacity
+        style={[styles.roleCard, { borderColor: color + "40" }]}
+        onPress={onPress}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityHint={description}
+      >
+        <View style={[styles.roleIconContainer, { backgroundColor: color }]}>
+          <Icon size={24} color="white" />
+        </View>
+        <View style={styles.roleCardContent}>
+          <Text style={[styles.roleCardTitle, { color: colors.textPrimary }]}>
+            {title}
+          </Text>
+          <Text style={[styles.roleCardDesc, { color: colors.textSecondary }]}>
+            {description}
+          </Text>
+        </View>
+        <ChevronRight size={20} color={color} />
+      </TouchableOpacity>
     </Animated.View>
   );
 }
@@ -573,101 +602,104 @@ function AccountStep({
   setError,
   isLoading,
   onSubmit,
-  role,
   colors,
-}: {
-  firstName: string;
-  setFirstName: (v: string) => void;
-  lastName: string;
-  setLastName: (v: string) => void;
-  email: string;
-  setEmail: (v: string) => void;
-  password: string;
-  setPassword: (v: string) => void;
-  confirmPassword: string;
-  setConfirmPassword: (v: string) => void;
-  acceptedTerms: boolean;
-  setAcceptedTerms: (v: boolean) => void;
-  error: string | null;
-  setError: (v: string | null) => void;
-  isLoading: boolean;
-  onSubmit: () => void;
-  role: Role;
-  colors: { main: string; light: string; dark: string };
-}) {
+}: any) {
   const router = useRouter();
   const { colors: themeColors } = useTheme();
   const styles = useMemo(() => createStyles(themeColors), [themeColors]);
+
+  const validation = useMemo(() => {
+    const result = signUpAccountSchema.safeParse({
+      firstName,
+      lastName,
+      email,
+      password,
+      confirmPassword,
+    });
+    return {
+      success: result.success && acceptedTerms,
+      errors: !result.success ? result.error.flatten().fieldErrors : {},
+    };
+  }, [firstName, lastName, email, password, confirmPassword, acceptedTerms]);
+
   return (
     <Animated.View entering={FadeInRight.duration(500)} exiting={FadeOutLeft}>
-      <View style={styles.stepHeader}>
-        <Text style={styles.stepTitle}>Vos informations</Text>
-        <Text style={styles.stepSubtitle}>
-          {role === "parent"
-            ? "Créez votre compte parent"
-            : "Créez votre compte tuteur"}
-        </Text>
-      </View>
-
-      <View style={[styles.formCard, { borderTopColor: colors.main }]}>
+      <View style={styles.formContainer}>
         <View style={styles.nameRow}>
           <View style={{ flex: 1 }}>
             <Input
-              label="Prénom"
-              placeholder="Votre prénom"
+              placeholder="Prénom"
               value={firstName}
               onChangeText={setFirstName}
-              icon={<User size={18} color={themeColors.textMuted} />}
               containerStyle={styles.inputContainer}
+              style={styles.input}
+              error={
+                firstName.length > 0
+                  ? validation.errors.firstName?.[0]
+                  : undefined
+              }
             />
           </View>
           <View style={{ flex: 1 }}>
             <Input
-              label="Nom"
-              placeholder="Votre nom"
+              placeholder="Nom"
               value={lastName}
               onChangeText={setLastName}
-              icon={<User size={18} color={themeColors.textMuted} />}
               containerStyle={styles.inputContainer}
+              style={styles.input}
+              error={
+                lastName.length > 0
+                  ? validation.errors.lastName?.[0]
+                  : undefined
+              }
             />
           </View>
         </View>
 
         <Input
-          label="Email"
-          placeholder="votre@email.com"
+          placeholder="Email"
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"
           autoCapitalize="none"
-          icon={<Mail size={18} color={themeColors.textMuted} />}
           containerStyle={styles.inputContainer}
+          style={styles.input}
+          error={email.length > 0 ? validation.errors.email?.[0] : undefined}
         />
 
         <Input
-          label="Mot de passe"
-          placeholder="Min. 8 caractères"
+          placeholder="Mot de passe"
           value={password}
           onChangeText={setPassword}
           isPassword
-          icon={<Lock size={18} color={themeColors.textMuted} />}
           containerStyle={styles.inputContainer}
+          style={styles.input}
+          error={
+            password.length > 0 ? validation.errors.password?.[0] : undefined
+          }
         />
 
         <Input
-          label="Confirmer le mot de passe"
-          placeholder="Retapez votre mot de passe"
+          placeholder="Confirmer"
           value={confirmPassword}
           onChangeText={setConfirmPassword}
           isPassword
-          icon={<Lock size={18} color={themeColors.textMuted} />}
           containerStyle={styles.inputContainer}
+          style={styles.input}
+          error={
+            confirmPassword.length > 0
+              ? validation.errors.confirmPassword?.[0]
+              : undefined
+          }
         />
 
         <TouchableOpacity
           style={styles.termsRow}
           onPress={() => setAcceptedTerms(!acceptedTerms)}
           activeOpacity={0.7}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: acceptedTerms }}
+          accessibilityLabel="J'accepte les conditions"
         >
           <View
             style={[
@@ -678,16 +710,12 @@ function AccountStep({
               },
             ]}
           >
-            {acceptedTerms && <Check size={14} color="white" />}
+            {acceptedTerms && <Check size={12} color="white" />}
           </View>
           <Text style={styles.termsText}>
-            J&apos;accepte les{" "}
+            J'accepte les{" "}
             <Text style={[styles.termsLink, { color: colors.main }]}>
-              conditions d&apos;utilisation
-            </Text>{" "}
-            et la{" "}
-            <Text style={[styles.termsLink, { color: colors.main }]}>
-              politique de confidentialité
+              conditions
             </Text>
           </Text>
         </TouchableOpacity>
@@ -700,15 +728,25 @@ function AccountStep({
           title="Créer mon compte"
           onPress={onSubmit}
           isLoading={isLoading}
+          disabled={!validation.success}
           fullWidth
           style={[styles.primaryButton, { backgroundColor: colors.main }]}
-          icon={<ChevronRight size={20} color="white" />}
+          accessibilityRole="button"
+          accessibilityState={{
+            disabled: !validation.success,
+            busy: isLoading,
+          }}
         />
       </View>
 
       <View style={styles.footer}>
-        <Text style={styles.footerText}>Déjà un compte ? </Text>
-        <TouchableOpacity onPress={() => router.push("/sign-in")}>
+        <Text style={styles.footerText}>{"Déjà un compte ? "}</Text>
+        <TouchableOpacity
+          onPress={() => router.push("/sign-in")}
+          activeOpacity={0.6}
+          accessibilityRole="link"
+          accessibilityLabel="Se connecter"
+        >
           <Text style={[styles.signInText, { color: colors.main }]}>
             Se connecter
           </Text>
@@ -724,35 +762,22 @@ function PlanStep({
   isCreating,
   onContinue,
   colors,
-}: {
-  selectedPlanId: string | null;
-  onSelectPlan: (planId: string) => void;
-  isCreating: boolean;
-  onContinue: () => void | Promise<void>;
-  colors: { main: string; light: string; dark: string };
-}) {
+}: any) {
   const { data: plans = [], isLoading } = useSubscriptionPlans();
   const { colors: themeColors } = useTheme();
   const styles = useMemo(() => createStyles(themeColors), [themeColors]);
 
   return (
     <Animated.View entering={FadeInRight.duration(500)} exiting={FadeOutLeft}>
-      <View style={styles.stepHeader}>
-        <Text style={styles.stepTitle}>Choisissez votre offre</Text>
-        <Text style={styles.stepSubtitle}>
-          Sélectionnez un plan pour profiter de toutes les fonctionnalités. Vous
-          pourrez payer plus tard.
-        </Text>
-      </View>
-
       {isLoading ? (
         <ActivityIndicator
           size="large"
           color={colors.main}
           style={{ paddingVertical: 40 }}
+          accessibilityLabel="Chargement des plans"
         />
       ) : (
-        <View style={styles.plansContainer}>
+        <View style={styles.plansContainer} accessibilityRole="radiogroup">
           {plans.map((plan, index) => (
             <PlanOptionCard
               key={plan.id}
@@ -768,15 +793,14 @@ function PlanStep({
       )}
 
       <View style={styles.planInfoCard}>
-        <Info size={16} color={COLORS.info} />
+        <Info size={14} color={COLORS.info} />
         <Text style={styles.planInfoText}>
-          Le paiement sera effectué plus tard depuis votre profil. Aucun
-          prélèvement immédiat.
+          Paiement ultérieur. Aucun prélèvement immédiat.
         </Text>
       </View>
 
       <Button
-        title={selectedPlanId ? "Confirmer ce plan" : "Sélectionnez un plan"}
+        title="Confirmer"
         onPress={onContinue}
         isLoading={isCreating}
         disabled={!selectedPlanId}
@@ -784,41 +808,17 @@ function PlanStep({
         style={[
           styles.primaryButton,
           {
-            backgroundColor: selectedPlanId
-              ? colors.main
-              : COLORS.secondary[200],
+            backgroundColor: selectedPlanId ? colors.main : themeColors.border,
           },
         ]}
-        textStyle={
-          selectedPlanId ? undefined : { color: COLORS.secondary[600] }
-        }
-        icon={
-          <ChevronRight
-            size={20}
-            color={selectedPlanId ? "white" : COLORS.secondary[600]}
-          />
-        }
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !selectedPlanId, busy: isCreating }}
       />
     </Animated.View>
   );
 }
 
-function PlanOptionCard({
-  plan,
-  isSelected,
-  isPopular,
-  onSelect,
-  colors,
-  delay,
-}: {
-  plan: SubscriptionPlan;
-  isSelected: boolean;
-  isPopular: boolean;
-  onSelect: () => void;
-  colors: { main: string; light: string; dark: string };
-  delay: number;
-}) {
-  const { width } = useWindowDimensions();
+function PlanOptionCard({ plan, isSelected, onSelect, colors, delay }: any) {
   const { colors: themeColors } = useTheme();
   const styles = useMemo(() => createStyles(themeColors), [themeColors]);
   return (
@@ -827,67 +827,33 @@ function PlanOptionCard({
         style={[
           styles.planCard,
           isSelected && { borderColor: colors.main, borderWidth: 2 },
-          isPopular &&
-            !isSelected && { borderColor: COLORS.warning, borderWidth: 2 },
         ]}
         onPress={onSelect}
-        activeOpacity={0.7}
+        activeOpacity={0.8}
+        accessibilityRole="radio"
+        accessibilityState={{ selected: isSelected }}
+        accessibilityLabel={`${plan.name}, ${plan.price} euros par mois`}
+        accessibilityHint={plan.description}
       >
-        {isPopular && (
-          <View style={styles.popularBadge}>
-            <Crown size={12} color={COLORS.warning} />
-            <Text style={styles.popularBadgeText}>Populaire</Text>
-          </View>
-        )}
-
         <View style={styles.planCardHeader}>
-          <View>
-            <Text style={styles.planCardName}>{plan.name}</Text>
-            {plan.description && (
-              <Text style={[styles.planCardDesc, { maxWidth: width * 0.45 }]}>
-                {plan.description}
-              </Text>
-            )}
-          </View>
-          <View style={styles.planPriceContainer}>
-            <Text style={[styles.planPrice, { color: colors.main }]}>
-              {plan.price}€
-            </Text>
-            <Text style={styles.planPricePeriod}>/mois</Text>
-          </View>
+          <Text style={[styles.planCardName, { color: colors.textPrimary }]}>
+            {plan.name}
+          </Text>
+          <Text style={[styles.planPrice, { color: colors.main }]}>
+            {plan.price}€
+          </Text>
         </View>
-
-        <View style={styles.planFeaturesContainer}>
-          {plan.features.slice(0, 4).map((feature, idx) => (
-            <View key={idx} style={styles.planFeatureRow}>
-              <Check
-                size={14}
-                color={isSelected ? colors.main : COLORS.secondary[400]}
-                strokeWidth={3}
-              />
-              <Text style={styles.planFeatureText}>{feature}</Text>
-            </View>
-          ))}
-          {plan.maxChildren && (
-            <View style={styles.planFeatureRow}>
-              <Check
-                size={14}
-                color={isSelected ? colors.main : COLORS.secondary[400]}
-                strokeWidth={3}
-              />
-              <Text style={styles.planFeatureText}>
-                Jusqu&apos;à {plan.maxChildren} enfant
-                {plan.maxChildren > 1 ? "s" : ""}
-              </Text>
-            </View>
-          )}
-        </View>
-
+        <Text
+          style={[styles.planCardDesc, { color: colors.textSecondary }]}
+          numberOfLines={1}
+        >
+          {plan.description}
+        </Text>
         {isSelected && (
           <View
             style={[styles.selectedIndicator, { backgroundColor: colors.main }]}
           >
-            <Check size={16} color="white" strokeWidth={3} />
+            <Check size={14} color="white" strokeWidth={3} />
           </View>
         )}
       </TouchableOpacity>
@@ -911,297 +877,144 @@ function TutorPrefsStep({
   isLoading,
   onSubmit,
   colors,
-}: {
-  selectedSubjects: string[];
-  setSelectedSubjects: (v: string[]) => void;
-  sessionModes: { online: boolean; presential: boolean };
-  setSessionModes: (v: { online: boolean; presential: boolean }) => void;
-  sessionTypes: { individual: boolean; group: boolean };
-  setSessionTypes: (v: { individual: boolean; group: boolean }) => void;
-  hourlyRate: string;
-  setHourlyRate: (v: string) => void;
-  bio: string;
-  setBio: (v: string) => void;
-  error: string | null;
-  setError: (v: string | null) => void;
-  isLoading: boolean;
-  onSubmit: () => void;
-  colors: { main: string; light: string; dark: string };
-}) {
-  const { data: subjects = [], isLoading: subjectsLoading } = useSubjects();
+}: any) {
+  const { data: subjects = [] } = useSubjects();
   const { colors: themeColors } = useTheme();
   const styles = useMemo(() => createStyles(themeColors), [themeColors]);
 
+  const validation = useMemo(() => {
+    const result = tutorPrefsSchema.safeParse({ selectedSubjects, hourlyRate });
+    const atLeastOneMode = sessionModes.online || sessionModes.presential;
+    const atLeastOneType = sessionTypes.individual || sessionTypes.group;
+
+    return {
+      success: result.success && atLeastOneMode && atLeastOneType,
+      errors: !result.success ? result.error.flatten().fieldErrors : {},
+    };
+  }, [selectedSubjects, hourlyRate, sessionModes, sessionTypes]);
+
   const toggleSubject = (name: string) => {
-    if (selectedSubjects.includes(name)) {
-      setSelectedSubjects(selectedSubjects.filter((s) => s !== name));
-    } else {
-      setSelectedSubjects([...selectedSubjects, name]);
-    }
+    setSelectedSubjects(
+      selectedSubjects.includes(name)
+        ? selectedSubjects.filter((s: string) => s !== name)
+        : [...selectedSubjects, name],
+    );
   };
 
   return (
     <Animated.View entering={FadeInRight.duration(500)} exiting={FadeOutLeft}>
-      <View style={styles.stepHeader}>
-        <Text style={styles.stepTitle}>Vos préférences</Text>
-        <Text style={styles.stepSubtitle}>
-          Configurez votre profil de tuteur pour que les parents puissent vous
-          trouver
+      <View style={styles.formContainer}>
+        <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>
+          Matières
         </Text>
-      </View>
-
-      <View style={[styles.formCard, { borderTopColor: colors.main }]}>
-        <Text style={styles.sectionLabel}>Matières enseignées</Text>
-        {subjectsLoading ? (
-          <ActivityIndicator
-            size="small"
-            color={colors.main}
-            style={{ paddingVertical: 16 }}
-          />
-        ) : (
-          <View style={styles.subjectGrid}>
-            {subjects.map((subject) => {
-              const isActive = selectedSubjects.includes(subject.name);
-              return (
-                <TouchableOpacity
-                  key={subject.id}
+        <View style={styles.subjectGrid} accessibilityRole="menu">
+          {subjects.map((s: any) => {
+            const isActive = selectedSubjects.includes(s.name);
+            return (
+              <TouchableOpacity
+                key={s.id}
+                style={[
+                  styles.subjectChip,
+                  isActive && {
+                    backgroundColor: colors.main,
+                    borderColor: colors.main,
+                  },
+                ]}
+                onPress={() => toggleSubject(s.name)}
+                accessibilityRole="togglebutton"
+                accessibilityState={{ selected: isActive }}
+                accessibilityLabel={s.name}
+              >
+                <Text
                   style={[
-                    styles.subjectChip,
-                    isActive && {
-                      backgroundColor: colors.light,
-                      borderColor: colors.main,
+                    styles.subjectChipText,
+                    {
+                      color: isActive ? "white" : colors.textSecondary,
+                      fontWeight: isActive ? "700" : "400",
                     },
                   ]}
-                  onPress={() => toggleSubject(subject.name)}
-                  activeOpacity={0.7}
                 >
-                  <View
-                    style={[
-                      styles.subjectDot,
-                      { backgroundColor: subject.color },
-                    ]}
-                  />
-                  <Text
-                    style={[
-                      styles.subjectChipText,
-                      isActive && { color: colors.dark, fontWeight: "700" },
-                    ]}
-                  >
-                    {subject.name}
-                  </Text>
-                  {isActive && (
-                    <Check size={14} color={colors.main} strokeWidth={3} />
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
+                  {s.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-        <Text style={[styles.sectionLabel, { marginTop: SPACING.lg }]}>
-          Mode de cours
+        <Text
+          style={[
+            styles.sectionLabel,
+            { marginTop: 20, color: colors.textPrimary },
+          ]}
+        >
+          Mode & Type
         </Text>
         <View style={styles.toggleRow}>
-          <TouchableOpacity
-            style={[
-              styles.toggleCard,
-              sessionModes.online && {
-                backgroundColor: colors.light,
-                borderColor: colors.main,
-              },
-            ]}
+          <ToggleItem
+            active={sessionModes.online}
+            label="En ligne"
+            color={colors.main}
             onPress={() =>
-              setSessionModes({
-                ...sessionModes,
-                online: !sessionModes.online,
-              })
+              setSessionModes({ ...sessionModes, online: !sessionModes.online })
             }
-            activeOpacity={0.7}
-          >
-            <Monitor
-              size={24}
-              color={sessionModes.online ? colors.main : COLORS.secondary[400]}
-            />
-            <Text
-              style={[
-                styles.toggleCardText,
-                sessionModes.online && {
-                  color: colors.dark,
-                  fontWeight: "700",
-                },
-              ]}
-            >
-              En ligne
-            </Text>
-            {sessionModes.online && (
-              <View
-                style={[styles.toggleCheck, { backgroundColor: colors.main }]}
-              >
-                <Check size={12} color="white" />
-              </View>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.toggleCard,
-              sessionModes.presential && {
-                backgroundColor: colors.light,
-                borderColor: colors.main,
-              },
-            ]}
+          />
+          <ToggleItem
+            active={sessionModes.presential}
+            label="Présentiel"
+            color={colors.main}
             onPress={() =>
               setSessionModes({
                 ...sessionModes,
                 presential: !sessionModes.presential,
               })
             }
-            activeOpacity={0.7}
-          >
-            <MapPin
-              size={24}
-              color={
-                sessionModes.presential ? colors.main : COLORS.secondary[400]
-              }
-            />
-            <Text
-              style={[
-                styles.toggleCardText,
-                sessionModes.presential && {
-                  color: colors.dark,
-                  fontWeight: "700",
-                },
-              ]}
-            >
-              En présentiel
-            </Text>
-            {sessionModes.presential && (
-              <View
-                style={[styles.toggleCheck, { backgroundColor: colors.main }]}
-              >
-                <Check size={12} color="white" />
-              </View>
-            )}
-          </TouchableOpacity>
+          />
         </View>
 
-        <Text style={[styles.sectionLabel, { marginTop: SPACING.lg }]}>
-          Type de session
-        </Text>
-        <View style={styles.toggleRow}>
-          <TouchableOpacity
-            style={[
-              styles.toggleCard,
-              sessionTypes.individual && {
-                backgroundColor: colors.light,
-                borderColor: colors.main,
-              },
-            ]}
+        <View style={[styles.toggleRow, { marginTop: 10 }]}>
+          <ToggleItem
+            active={sessionTypes.individual}
+            label="Individuel"
+            color={colors.main}
             onPress={() =>
               setSessionTypes({
                 ...sessionTypes,
                 individual: !sessionTypes.individual,
               })
             }
-            activeOpacity={0.7}
-          >
-            <User
-              size={24}
-              color={
-                sessionTypes.individual ? colors.main : COLORS.secondary[400]
-              }
-            />
-            <Text
-              style={[
-                styles.toggleCardText,
-                sessionTypes.individual && {
-                  color: colors.dark,
-                  fontWeight: "700",
-                },
-              ]}
-            >
-              Individuel
-            </Text>
-            {sessionTypes.individual && (
-              <View
-                style={[styles.toggleCheck, { backgroundColor: colors.main }]}
-              >
-                <Check size={12} color="white" />
-              </View>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.toggleCard,
-              sessionTypes.group && {
-                backgroundColor: colors.light,
-                borderColor: colors.main,
-              },
-            ]}
+          />
+          <ToggleItem
+            active={sessionTypes.group}
+            label="Groupe"
+            color={colors.main}
             onPress={() =>
-              setSessionTypes({
-                ...sessionTypes,
-                group: !sessionTypes.group,
-              })
+              setSessionTypes({ ...sessionTypes, group: !sessionTypes.group })
             }
-            activeOpacity={0.7}
-          >
-            <Users
-              size={24}
-              color={sessionTypes.group ? colors.main : COLORS.secondary[400]}
-            />
-            <Text
-              style={[
-                styles.toggleCardText,
-                sessionTypes.group && {
-                  color: colors.dark,
-                  fontWeight: "700",
-                },
-              ]}
-            >
-              En groupe
-            </Text>
-            {sessionTypes.group && (
-              <View
-                style={[styles.toggleCheck, { backgroundColor: colors.main }]}
-              >
-                <Check size={12} color="white" />
-              </View>
-            )}
-          </TouchableOpacity>
+          />
         </View>
 
-        <Text style={[styles.sectionLabel, { marginTop: SPACING.lg }]}>
-          Tarif horaire
-        </Text>
-        <View style={styles.rateInputContainer}>
+        <View style={[styles.rateInputContainer, { marginTop: 20 }]}>
           <TextInput
             style={styles.rateInput}
             value={hourlyRate}
             onChangeText={(text) => setHourlyRate(text.replace(/[^0-9.]/g, ""))}
-            placeholder="0"
+            placeholder="Tarif horaire"
             keyboardType="decimal-pad"
-            placeholderTextColor={COLORS.secondary[300]}
+            placeholderTextColor={themeColors.textMuted}
+            accessibilityLabel="Tarif horaire en euros"
           />
-          <Text style={styles.rateSuffix}>€ / heure</Text>
+          <Text style={styles.rateSuffix}>€/h</Text>
         </View>
 
-        <Text style={[styles.sectionLabel, { marginTop: SPACING.lg }]}>
-          Bio (optionnel)
-        </Text>
         <TextInput
           style={styles.bioInput}
           value={bio}
           onChangeText={setBio}
-          placeholder="Présentez-vous en quelques mots..."
+          placeholder="Votre bio..."
           multiline
-          numberOfLines={3}
           maxLength={300}
-          textAlignVertical="top"
-          placeholderTextColor={COLORS.secondary[300]}
+          accessibilityLabel="Votre biographie"
         />
-        <Text style={styles.charCount}>{bio.length}/300</Text>
 
         {error && (
           <ErrorAlert message={error} onDismiss={() => setError(null)} />
@@ -1211,12 +1024,43 @@ function TutorPrefsStep({
           title="Continuer"
           onPress={onSubmit}
           isLoading={isLoading}
+          disabled={!validation.success}
           fullWidth
           style={[styles.primaryButton, { backgroundColor: colors.main }]}
-          icon={<ChevronRight size={20} color="white" />}
+          accessibilityRole="button"
+          accessibilityState={{
+            disabled: !validation.success,
+            busy: isLoading,
+          }}
         />
       </View>
     </Animated.View>
+  );
+}
+
+function ToggleItem({ active, label, color, onPress }: any) {
+  const { colors: themeColors } = useTheme();
+  const styles = useMemo(() => createStyles(themeColors), [themeColors]);
+  return (
+    <TouchableOpacity
+      style={[
+        styles.toggleCard,
+        active && { backgroundColor: color, borderColor: color },
+      ]}
+      onPress={onPress}
+      accessibilityRole="togglebutton"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={label}
+    >
+      <Text
+        style={[
+          styles.toggleCardText,
+          active && { color: "white", fontWeight: "700" },
+        ]}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
   );
 }
 
@@ -1233,127 +1077,73 @@ function ChildStep({
   onSubmit,
   onSkip,
   colors,
-}: {
-  childName: string;
-  setChildName: (v: string) => void;
-  childGrade: string;
-  setChildGrade: (v: string) => void;
-  childDateOfBirth: string;
-  setChildDateOfBirth: (v: string) => void;
-  error: string | null;
-  setError: (v: string | null) => void;
-  isLoading: boolean;
-  onSubmit: () => void;
-  onSkip: () => void;
-  colors: { main: string; light: string; dark: string };
-}) {
+}: any) {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const { colors: themeColors } = useTheme();
   const styles = useMemo(() => createStyles(themeColors), [themeColors]);
 
-  const formatDateForDisplay = (dateStr: string): string => {
-    if (!dateStr) return "";
-    const date = new Date(dateStr);
-    return date.toLocaleDateString("fr-FR", {
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
+  const validation = useMemo(() => {
+    const result = childSchema.safeParse({
+      name: childName,
+      grade: childGrade,
+      dateOfBirth: childDateOfBirth,
     });
-  };
-
-  const getDefaultDate = (): Date => {
-    if (childDateOfBirth) return new Date(childDateOfBirth);
-    const d = new Date();
-    d.setFullYear(d.getFullYear() - 10);
-    return d;
-  };
-
-  const getMaxDate = (): Date => {
-    const d = new Date();
-    d.setFullYear(d.getFullYear() - 3);
-    return d;
-  };
-
-  const getMinDate = (): Date => {
-    const d = new Date();
-    d.setFullYear(d.getFullYear() - 18);
-    return d;
-  };
-
-  const handleDateChange = (_event: any, selectedDate?: Date) => {
-    if (Platform.OS === "android") setShowDatePicker(false);
-    if (selectedDate) {
-      setChildDateOfBirth(selectedDate.toISOString().split("T")[0]);
-    }
-  };
+    return {
+      success: result.success,
+      errors: !result.success ? result.error.flatten().fieldErrors : {},
+    };
+  }, [childName, childGrade, childDateOfBirth]);
 
   return (
     <Animated.View entering={FadeInRight.duration(500)} exiting={FadeOutLeft}>
-      <View style={styles.stepHeader}>
-        <Text style={styles.stepTitle}>Votre enfant</Text>
-        <Text style={styles.stepSubtitle}>
-          Ajoutez le profil de votre premier enfant. Vous pourrez en ajouter
-          d&apos;autres plus tard.
-        </Text>
-      </View>
-
-      <View style={[styles.formCard, { borderTopColor: colors.main }]}>
+      <View style={styles.formContainer}>
         <Input
-          label="Prénom de l'enfant"
-          placeholder="Ex: Adam, Sofia..."
+          placeholder="Prénom de l'enfant"
           value={childName}
           onChangeText={setChildName}
-          icon={<Baby size={18} color={themeColors.textMuted} />}
           containerStyle={styles.inputContainer}
+          style={styles.input}
+          error={childName.length > 0 ? validation.errors.name?.[0] : undefined}
+          accessibilityLabel="Prénom de l'enfant"
         />
 
-        <Text style={styles.sectionLabel}>Date de naissance</Text>
         <TouchableOpacity
-          style={[
-            styles.datePickerButton,
-            childDateOfBirth && { borderColor: colors.main },
-          ]}
+          style={styles.datePickerButton}
           onPress={() => setShowDatePicker(true)}
-          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Sélectionner la date de naissance"
+          accessibilityHint={childDateOfBirth || "Non définie"}
         >
-          <Calendar
-            size={18}
-            color={childDateOfBirth ? colors.main : themeColors.textMuted}
-          />
+          <Calendar size={18} color={colors.main} />
           <Text
             style={[
               styles.datePickerText,
-              !childDateOfBirth && styles.datePickerPlaceholder,
-              childDateOfBirth && { color: COLORS.secondary[800] },
+              !childDateOfBirth && { color: themeColors.textMuted },
             ]}
           >
-            {childDateOfBirth
-              ? formatDateForDisplay(childDateOfBirth)
-              : "Sélectionner la date"}
+            {childDateOfBirth || "Date de naissance"}
           </Text>
         </TouchableOpacity>
 
         {showDatePicker && (
           <DateTimePicker
-            value={getDefaultDate()}
+            value={childDateOfBirth ? new Date(childDateOfBirth) : new Date()}
             mode="date"
-            display={Platform.OS === "ios" ? "spinner" : "default"}
-            onChange={handleDateChange}
-            maximumDate={getMaxDate()}
-            minimumDate={getMinDate()}
-            locale="fr-FR"
+            onChange={(_: any, date?: Date) => {
+              setShowDatePicker(false);
+              if (date) setChildDateOfBirth(date.toISOString().split("T")[0]);
+            }}
           />
         )}
 
-        <Text style={styles.sectionLabel}>Niveau scolaire</Text>
-        <Text style={styles.sectionHint}>
-          Sélectionnez le niveau actuel de votre enfant
+        <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>
+          Niveau
         </Text>
-
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.gradesContainer}
+          style={styles.gradesScroll}
+          accessibilityRole="menu"
         >
           {GRADES.map((g) => (
             <TouchableOpacity
@@ -1361,17 +1151,21 @@ function ChildStep({
               style={[
                 styles.gradePill,
                 childGrade === g.id && {
-                  borderColor: colors.main,
                   backgroundColor: colors.main,
+                  borderColor: colors.main,
                 },
               ]}
               onPress={() => setChildGrade(g.id)}
-              activeOpacity={0.7}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: childGrade === g.id }}
+              accessibilityLabel={g.label}
             >
               <Text
                 style={[
                   styles.gradeText,
-                  childGrade === g.id && styles.gradeTextActive,
+                  {
+                    color: childGrade === g.id ? "white" : colors.textSecondary,
+                  },
                 ]}
               >
                 {g.short}
@@ -1380,39 +1174,31 @@ function ChildStep({
           ))}
         </ScrollView>
 
-        {childGrade && (
-          <Animated.View
-            entering={FadeInRight.duration(400)}
-            style={[styles.selectedGradeCard, { borderLeftColor: colors.main }]}
-          >
-            <BookOpen size={16} color={colors.main} />
-            <Text style={[styles.selectedGradeText, { color: colors.dark }]}>
-              {GRADES.find((g) => g.id === childGrade)?.label}
-            </Text>
-          </Animated.View>
-        )}
-
         {error && (
           <ErrorAlert message={error} onDismiss={() => setError(null)} />
         )}
 
         <Button
-          title="Ajouter et continuer"
+          title="Ajouter"
           onPress={onSubmit}
           isLoading={isLoading}
+          disabled={!validation.success}
           fullWidth
-          disabled={!childName || !childGrade || !childDateOfBirth}
           style={[styles.primaryButton, { backgroundColor: colors.main }]}
-          icon={<UserPlus size={20} color="white" />}
+          accessibilityRole="button"
+          accessibilityState={{
+            disabled: !validation.success,
+            busy: isLoading,
+          }}
         />
 
         <TouchableOpacity
           style={styles.skipButton}
           onPress={onSkip}
-          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Passer cette étape"
         >
-          <Text style={styles.skipButtonText}>Passer cette étape</Text>
-          <ChevronRight size={16} color={COLORS.secondary[400]} />
+          <Text style={styles.skipButtonText}>Plus tard</Text>
         </TouchableOpacity>
       </View>
     </Animated.View>
@@ -1422,141 +1208,49 @@ function ChildStep({
 function TutorSummaryStep({
   firstName,
   lastName,
-  email,
   selectedSubjects,
-  sessionModes,
-  sessionTypes,
-  hourlyRate,
-  bio,
   onFinish,
   colors,
-}: {
-  firstName: string;
-  lastName: string;
-  email: string;
-  selectedSubjects: string[];
-  sessionModes: { online: boolean; presential: boolean };
-  sessionTypes: { individual: boolean; group: boolean };
-  hourlyRate: string;
-  bio: string;
-  onFinish: () => void;
-  colors: { main: string; light: string; dark: string };
-}) {
+}: any) {
   const { colors: themeColors } = useTheme();
   const styles = useMemo(() => createStyles(themeColors), [themeColors]);
-  const modes = [
-    sessionModes.online && "En ligne",
-    sessionModes.presential && "En présentiel",
-  ].filter(Boolean);
-  const types = [
-    sessionTypes.individual && "Individuel",
-    sessionTypes.group && "En groupe",
-  ].filter(Boolean);
-
   return (
     <Animated.View entering={FadeInRight.duration(500)} exiting={FadeOutLeft}>
-      <View style={styles.stepHeader}>
-        <Text style={styles.stepTitle}>Récapitulatif</Text>
-        <Text style={styles.stepSubtitle}>
-          Vérifiez vos informations avant de commencer
-        </Text>
+      <View style={styles.summaryCard} accessibilityRole="summary">
+        <SummaryRow label="Nom" value={`${firstName} ${lastName}`} />
+        <SummaryRow
+          label="Matières"
+          value={selectedSubjects.join(", ")}
+          isLast
+        />
       </View>
-
-      <View style={[styles.summaryCard, { borderTopColor: colors.main }]}>
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Nom</Text>
-          <Text style={styles.summaryValue}>
-            {firstName} {lastName}
-          </Text>
-        </View>
-        <View style={styles.summaryDivider} />
-
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Email</Text>
-          <Text style={styles.summaryValue}>{email}</Text>
-        </View>
-        <View style={styles.summaryDivider} />
-
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Matières</Text>
-          <View style={styles.summaryChips}>
-            {selectedSubjects.map((s, i) => (
-              <View
-                key={i}
-                style={[styles.summaryChip, { backgroundColor: colors.light }]}
-              >
-                <Text style={[styles.summaryChipText, { color: colors.dark }]}>
-                  {s}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-        <View style={styles.summaryDivider} />
-
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Modes</Text>
-          <Text style={styles.summaryValue}>{modes.join(", ")}</Text>
-        </View>
-        <View style={styles.summaryDivider} />
-
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Types</Text>
-          <Text style={styles.summaryValue}>{types.join(", ")}</Text>
-        </View>
-        <View style={styles.summaryDivider} />
-
-        {hourlyRate && (
-          <>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Tarif</Text>
-              <Text
-                style={[
-                  styles.summaryValue,
-                  { color: colors.main, fontWeight: "700" },
-                ]}
-              >
-                {hourlyRate}€/h
-              </Text>
-            </View>
-            <View style={styles.summaryDivider} />
-          </>
-        )}
-
-        {bio && (
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Bio</Text>
-            <Text style={[styles.summaryValue, { flex: 1 }]} numberOfLines={3}>
-              {bio}
-            </Text>
-          </View>
-        )}
-      </View>
-
-      <Animated.View
-        entering={FadeInUp.delay(200).duration(500)}
-        style={styles.approvalNotice}
-      >
-        <View style={styles.approvalIconContainer}>
-          <Clock size={20} color={COLORS.warning} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.approvalTitle}>En attente de validation</Text>
-          <Text style={styles.approvalDesc}>
-            Votre profil sera examiné par notre équipe. Vous serez notifié une
-            fois votre compte approuvé.
-          </Text>
-        </View>
-      </Animated.View>
-
       <Button
-        title="Commencer"
+        title="Terminer"
         onPress={onFinish}
         fullWidth
         style={[styles.primaryButton, { backgroundColor: colors.main }]}
-        icon={<Sparkles size={20} color="white" />}
+        accessibilityRole="button"
+        accessibilityLabel="Terminer l'inscription"
       />
     </Animated.View>
+  );
+}
+
+function SummaryRow({ label, value, isLast }: any) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  return (
+    <>
+      <View style={styles.summaryRow} accessibilityLabel={`${label}: ${value}`}>
+        <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>
+          {label}
+        </Text>
+        <Text style={[styles.summaryValue, { color: colors.textPrimary }]}>
+          {value}
+        </Text>
+      </View>
+      {!isLast && <View style={styles.summaryDivider} />}
+    </>
   );
 }
 
@@ -1564,549 +1258,373 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: colors.surface,
     },
-    scrollContent: {
-      flexGrow: 1,
-      paddingHorizontal: 24,
-      paddingTop: 40,
-      paddingBottom: 40,
-    },
-    headerRow: {
+    topBar: {
       flexDirection: "row",
       alignItems: "center",
-      marginBottom: 16,
-      gap: 12,
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      zIndex: 10,
     },
     backButton: {
       width: 44,
       height: 44,
-      borderRadius: 12,
-      backgroundColor: colors.surfaceSecondary,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.surfaceSecondary + "80",
       justifyContent: "center",
       alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
     },
     progressContainer: {
-      height: 6,
-      backgroundColor: COLORS.neutral[200],
-      borderRadius: 3,
-      overflow: "hidden",
+      flex: 1,
+      marginHorizontal: 16,
+    },
+    progressTrack: {
+      height: 4,
+      backgroundColor: colors.surfaceTertiary,
+      borderRadius: 2,
     },
     progressBar: {
       height: "100%",
-      borderRadius: 3,
+      borderRadius: 2,
     },
-    logoContainer: {
+    scrollContent: {
+      flexGrow: 1,
+      paddingHorizontal: SPACING.lg,
+      paddingTop: 40,
+      paddingBottom: 40,
+    },
+    logoHeader: {
       alignItems: "center",
-      marginBottom: 20,
+      marginBottom: SPACING.xl,
+    },
+    headerTextContainer: {
+      alignItems: "center",
+      marginTop: SPACING.lg,
+      paddingHorizontal: SPACING.md,
+      marginBottom: SPACING.md,
+    },
+    headerTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 22,
+      fontWeight: "700",
+      marginBottom: 8,
+      textAlign: "center",
+    },
+    headerSubtitle: {
+      fontSize: 14,
+      textAlign: "center",
+      lineHeight: 20,
     },
     logo: {
-      width: 70,
-      height: 70,
+      width: 100,
+      height: 100,
     },
-    stepHeader: {
-      marginBottom: 24,
-      alignItems: "center",
-    },
-    stepTitle: {
-      fontFamily: FONTS.fredoka,
-      fontSize: 26,
-      color: COLORS.secondary[900],
-      marginBottom: 8,
-      textAlign: "center",
-    },
-    stepSubtitle: {
-      fontSize: 14,
-      color: COLORS.secondary[500],
-      textAlign: "center",
-      paddingHorizontal: 10,
-      lineHeight: 20,
-    },
-
-    // Role Step
-    roleCardsContainer: {
-      gap: 16,
-      marginBottom: 24,
-    },
-    roleCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 20,
-      padding: 24,
-      borderWidth: 2,
-      shadowColor: COLORS.neutral.black,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.08,
-      shadowRadius: 12,
-      elevation: 4,
-      position: "relative",
-    },
-    roleIconCircle: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      justifyContent: "center",
-      alignItems: "center",
-      marginBottom: 16,
-    },
-    roleCardTitle: {
-      fontFamily: FONTS.fredoka,
-      fontSize: 20,
-      color: COLORS.secondary[900],
-      marginBottom: 8,
-    },
-    roleCardDesc: {
-      fontSize: 14,
-      color: COLORS.secondary[500],
-      lineHeight: 20,
-      marginBottom: 8,
-    },
-    roleCardArrow: {
-      position: "absolute",
-      top: 24,
-      right: 24,
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      justifyContent: "center",
-      alignItems: "center",
-    },
-
-    // Form Card
-    formCard: {
-      backgroundColor: colors.surfaceSecondary,
-      borderRadius: 24,
-      padding: 20,
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
-      borderTopWidth: 4,
-      marginBottom: 20,
+    formContainer: {
+      width: "100%",
     },
     nameRow: {
       flexDirection: "row",
-      gap: 12,
+      gap: SPACING.sm,
     },
     inputContainer: {
-      marginBottom: 14,
+      marginBottom: SPACING.sm,
     },
-
-    // Terms
+    input: {
+      backgroundColor: colors.surfaceSecondary + "80",
+      borderColor: colors.border + "40",
+      height: 52,
+      borderRadius: RADIUS.md,
+    },
     termsRow: {
       flexDirection: "row",
-      alignItems: "flex-start",
-      gap: 12,
-      marginBottom: 16,
-      marginTop: 4,
+      alignItems: "center",
+      gap: SPACING.sm,
+      marginVertical: SPACING.md,
     },
     checkbox: {
-      width: 22,
-      height: 22,
-      borderRadius: 6,
-      borderWidth: 2,
-      borderColor: COLORS.secondary[300],
+      width: 18,
+      height: 18,
+      borderRadius: 4,
+      borderWidth: 1.5,
+      borderColor: colors.border,
       justifyContent: "center",
       alignItems: "center",
-      marginTop: 2,
     },
     termsText: {
-      flex: 1,
-      fontSize: 13,
-      color: COLORS.secondary[500],
-      lineHeight: 18,
+      fontSize: 12,
+      color: colors.textSecondary,
     },
     termsLink: {
-      fontWeight: "600",
+      fontWeight: "700",
     },
-
-    // Buttons
     primaryButton: {
-      marginTop: 8,
       height: 52,
-      borderRadius: 30,
-      marginBottom: 16,
+      borderRadius: RADIUS.md,
+      marginTop: SPACING.sm,
     },
-
-    // Footer
     footer: {
       flexDirection: "row",
       justifyContent: "center",
       alignItems: "center",
-      marginTop: 16,
+      marginTop: SPACING.xl,
     },
     footerText: {
       fontSize: 14,
-      color: COLORS.secondary[500],
+      color: colors.textSecondary,
     },
     signInText: {
       fontSize: 14,
-      fontWeight: "700",
+      fontWeight: "800",
+      color: colors.accent,
     },
 
-    // Plan Step
-    plansContainer: {
-      gap: 12,
-      marginBottom: 16,
+    // Role Cards
+    roleCardsContainer: {
+      gap: SPACING.md,
+      marginBottom: SPACING.xl,
     },
-    planCard: {
-      backgroundColor: COLORS.neutral.white,
-      borderRadius: 16,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: COLORS.neutral[200],
-      position: "relative",
-      overflow: "hidden",
-    },
-    popularBadge: {
+    roleCard: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 4,
-      position: "absolute",
-      top: 12,
-      right: 12,
-      backgroundColor: "#FEF3C7",
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 12,
-      zIndex: 1,
+      backgroundColor: colors.surfaceSecondary + "80",
+      borderRadius: RADIUS.lg,
+      padding: SPACING.md,
+      borderWidth: 1,
     },
-    popularBadgeText: {
-      fontSize: 11,
+    roleIconContainer: {
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.md,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: SPACING.md,
+    },
+    roleCardContent: {
+      flex: 1,
+    },
+    roleCardTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      color: colors.textPrimary,
       fontWeight: "700",
-      color: COLORS.warning,
+    },
+    roleCardDesc: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+
+    // Plans
+    plansContainer: {
+      gap: SPACING.sm,
+      marginBottom: SPACING.lg,
+    },
+    planCard: {
+      backgroundColor: colors.surfaceSecondary + "80",
+      borderRadius: RADIUS.md,
+      padding: SPACING.md,
+      borderWidth: 1,
+      borderColor: colors.border + "40",
     },
     planCardHeader: {
       flexDirection: "row",
       justifyContent: "space-between",
-      alignItems: "flex-start",
-      marginBottom: 12,
+      marginBottom: 4,
     },
     planCardName: {
-      fontFamily: FONTS.fredoka,
-      fontSize: 18,
-      color: COLORS.secondary[900],
+      fontSize: 16,
       fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    planPrice: {
+      fontSize: 16,
+      fontWeight: "800",
     },
     planCardDesc: {
       fontSize: 12,
-      color: COLORS.secondary[500],
-      marginTop: 2,
-    },
-    planPriceContainer: {
-      flexDirection: "row",
-      alignItems: "baseline",
-    },
-    planPrice: {
-      fontFamily: FONTS.fredoka,
-      fontSize: 28,
-      fontWeight: "700",
-    },
-    planPricePeriod: {
-      fontSize: 13,
-      color: COLORS.secondary[400],
-      marginLeft: 2,
-    },
-    planFeaturesContainer: {
-      gap: 6,
-    },
-    planFeatureRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-    },
-    planFeatureText: {
-      fontSize: 13,
-      color: COLORS.secondary[600],
+      color: colors.textSecondary,
     },
     selectedIndicator: {
       position: "absolute",
-      top: 16,
-      left: 16,
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+      top: -8,
+      right: -8,
+      width: 20,
+      height: 20,
+      borderRadius: RADIUS.full,
       justifyContent: "center",
       alignItems: "center",
     },
     planInfoCard: {
       flexDirection: "row",
-      alignItems: "flex-start",
-      gap: 8,
-      backgroundColor: COLORS.info + "10",
-      borderRadius: 12,
-      padding: 12,
-      marginBottom: 16,
+      alignItems: "center",
+      gap: SPACING.sm,
+      backgroundColor: colors.info + "15",
+      padding: SPACING.md,
+      borderRadius: RADIUS.md,
+      marginBottom: SPACING.lg,
+      borderWidth: 1,
+      borderColor: colors.info + "30",
     },
     planInfoText: {
-      flex: 1,
-      fontSize: 12,
-      color: COLORS.secondary[600],
-      lineHeight: 18,
+      fontSize: 11,
+      color: colors.textSecondary,
     },
 
-    // Tutor Prefs Step
+    // Prefs
     sectionLabel: {
-      fontFamily: FONTS.fredoka,
-      fontSize: 16,
-      fontWeight: "600",
-      color: COLORS.secondary[900],
-      marginBottom: 10,
-    },
-    sectionHint: {
-      fontSize: 13,
-      color: COLORS.secondary[400],
-      marginBottom: 12,
-    },
-    datePickerButton: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-      backgroundColor: colors.surfaceSecondary,
-      borderWidth: 1,
-      borderColor: COLORS.neutral[200],
-      borderRadius: RADIUS.md,
-      paddingHorizontal: 14,
-      paddingVertical: 14,
-      marginBottom: 16,
-    },
-    datePickerText: {
-      fontSize: 15,
-      color: COLORS.secondary[800],
-    },
-    datePickerPlaceholder: {
-      color: COLORS.secondary[400],
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      marginBottom: SPACING.sm,
     },
     subjectGrid: {
       flexDirection: "row",
       flexWrap: "wrap",
-      gap: 8,
-      marginBottom: 4,
+      gap: SPACING.sm,
     },
     subjectChip: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-      backgroundColor: COLORS.neutral[100],
-      borderWidth: 1,
-      borderColor: COLORS.neutral[200],
+      paddingHorizontal: 12,
+      paddingVertical: 6,
       borderRadius: RADIUS.full,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-    },
-    subjectDot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
+      backgroundColor: colors.surfaceSecondary + "80",
+      borderWidth: 1,
+      borderColor: colors.border + "40",
     },
     subjectChipText: {
-      fontSize: 13,
-      color: COLORS.secondary[600],
-      fontWeight: "500",
+      fontSize: 12,
+      color: colors.textSecondary,
     },
     toggleRow: {
       flexDirection: "row",
-      gap: 12,
+      gap: SPACING.sm,
     },
     toggleCard: {
       flex: 1,
       alignItems: "center",
-      justifyContent: "center",
-      paddingVertical: 16,
-      backgroundColor: COLORS.neutral[100],
+      paddingVertical: 10,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.surfaceSecondary + "80",
       borderWidth: 1,
-      borderColor: COLORS.neutral[200],
-      borderRadius: 16,
-      gap: 8,
-      position: "relative",
+      borderColor: colors.border + "40",
     },
     toggleCardText: {
-      fontSize: 13,
-      fontWeight: "500",
-      color: COLORS.secondary[600],
-    },
-    toggleCheck: {
-      position: "absolute",
-      top: 8,
-      right: 8,
-      width: 20,
-      height: 20,
-      borderRadius: 10,
-      justifyContent: "center",
-      alignItems: "center",
+      fontSize: 12,
+      color: colors.textSecondary,
     },
     rateInputContainer: {
       flexDirection: "row",
       alignItems: "center",
-      backgroundColor: COLORS.neutral.white,
-      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary + "80",
+      borderRadius: RADIUS.md,
+      paddingHorizontal: SPACING.md,
+      height: 52,
       borderWidth: 1,
-      borderColor: COLORS.neutral[200],
-      paddingHorizontal: 16,
-      height: 48,
+      borderColor: colors.border + "40",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 4,
+      elevation: 2,
     },
     rateInput: {
       flex: 1,
-      fontSize: 18,
-      fontFamily: FONTS.fredoka,
+      fontSize: 14,
+      color: colors.textPrimary,
       fontWeight: "700",
-      color: COLORS.secondary[900],
     },
     rateSuffix: {
-      fontSize: 14,
-      color: COLORS.secondary[400],
-      fontWeight: "500",
+      fontSize: 12,
+      color: colors.textMuted,
     },
     bioInput: {
-      backgroundColor: COLORS.neutral.white,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: COLORS.neutral[200],
-      padding: 14,
+      backgroundColor: colors.surfaceSecondary + "80",
+      borderRadius: RADIUS.md,
+      padding: SPACING.md,
       fontSize: 14,
-      color: COLORS.secondary[900],
-      minHeight: 80,
-      fontFamily: FONTS.secondary,
-    },
-    charCount: {
-      textAlign: "right",
-      fontSize: 12,
-      color: COLORS.secondary[300],
-      marginTop: 4,
-      marginBottom: 8,
+      color: colors.textPrimary,
+      height: 80,
+      textAlignVertical: "top",
+      borderWidth: 1,
+      borderColor: colors.border + "40",
+      marginTop: SPACING.sm,
+      marginBottom: SPACING.lg,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 4,
+      elevation: 2,
     },
 
-    // Child Step
-    gradesContainer: {
-      gap: 8,
-      paddingBottom: 4,
-      marginBottom: 12,
+    // Child
+    datePickerButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: SPACING.sm,
+      backgroundColor: colors.surfaceSecondary + "80",
+      padding: SPACING.md,
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+      borderColor: colors.border + "40",
+      marginBottom: SPACING.lg,
+    },
+    datePickerText: {
+      fontSize: 14,
+      color: colors.textPrimary,
+    },
+    gradesScroll: {
+      marginBottom: SPACING.lg,
     },
     gradePill: {
-      minWidth: 60,
-      paddingHorizontal: 18,
-      paddingVertical: 12,
-      backgroundColor: COLORS.neutral[100],
-      borderRadius: 14,
-      borderWidth: 2,
-      borderColor: COLORS.neutral[200],
-      alignItems: "center",
+      width: 48,
+      height: 48,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.surfaceSecondary + "80",
+      borderWidth: 1,
+      borderColor: colors.border + "40",
       justifyContent: "center",
+      alignItems: "center",
+      marginRight: SPACING.sm,
     },
     gradeText: {
-      fontFamily: FONTS.fredoka,
       fontSize: 14,
       fontWeight: "700",
-      color: COLORS.secondary[700],
-    },
-    gradeTextActive: {
-      color: COLORS.neutral.white,
-    },
-    selectedGradeCard: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      backgroundColor: COLORS.neutral[50],
-      borderLeftWidth: 4,
-      padding: 12,
-      borderRadius: 12,
-      marginBottom: 16,
-    },
-    selectedGradeText: {
-      fontFamily: FONTS.fredoka,
-      fontSize: 14,
-      fontWeight: "600",
+      color: colors.textSecondary,
     },
     skipButton: {
-      flexDirection: "row",
       alignItems: "center",
-      justifyContent: "center",
-      gap: 4,
-      marginTop: 12,
-      paddingVertical: 12,
+      marginTop: SPACING.md,
     },
     skipButtonText: {
-      fontSize: 14,
-      color: COLORS.secondary[400],
-      fontWeight: "500",
+      fontSize: 13,
+      color: colors.textMuted,
+      fontWeight: "700",
     },
 
-    // Summary Step
+    // Summary
     summaryCard: {
-      backgroundColor: colors.surfaceSecondary,
-      borderRadius: 24,
-      padding: 20,
+      backgroundColor: colors.surfaceSecondary + "80",
+      borderRadius: RADIUS.lg,
+      padding: SPACING.md,
       borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
-      borderTopWidth: 4,
-      marginBottom: 16,
+      borderColor: colors.border + "40",
+      marginBottom: SPACING.lg,
     },
     summaryRow: {
       flexDirection: "row",
       justifyContent: "space-between",
-      alignItems: "flex-start",
-      paddingVertical: 8,
+      paddingVertical: 10,
     },
     summaryLabel: {
       fontSize: 13,
-      color: COLORS.secondary[400],
-      fontWeight: "500",
-      width: 80,
+      color: colors.textSecondary,
     },
     summaryValue: {
-      fontSize: 14,
-      color: COLORS.secondary[800],
-      fontWeight: "600",
-      textAlign: "right",
+      fontSize: 13,
+      color: colors.textPrimary,
+      fontWeight: "700",
     },
     summaryDivider: {
       height: 1,
-      backgroundColor: COLORS.neutral[200],
-    },
-    summaryChips: {
-      flex: 1,
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 6,
-      justifyContent: "flex-end",
-    },
-    summaryChip: {
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: RADIUS.full,
-    },
-    summaryChipText: {
-      fontSize: 12,
-      fontWeight: "600",
-    },
-
-    // Approval Notice
-    approvalNotice: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      gap: 12,
-      backgroundColor: "#FEF3C7",
-      borderRadius: 16,
-      padding: 16,
-      marginBottom: 20,
-    },
-    approvalIconContainer: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: "rgba(245, 158, 11, 0.15)",
-      justifyContent: "center",
-      alignItems: "center",
-    },
-    approvalTitle: {
-      fontFamily: FONTS.fredoka,
-      fontSize: 15,
-      fontWeight: "600",
-      color: COLORS.secondary[900],
-      marginBottom: 4,
-    },
-    approvalDesc: {
-      fontSize: 13,
-      color: COLORS.secondary[600],
-      lineHeight: 18,
+      backgroundColor: colors.border + "20",
     },
   });

@@ -11,6 +11,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import * as NavigationBar from "expo-navigation-bar";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { BackHandler, Platform } from "react-native";
@@ -32,6 +33,7 @@ import { loadPersistedAuth } from "@/store/slices/authSlice";
 import { useAppSelector } from "@/store/hooks";
 import { MessagingSocketProvider } from "@/components/providers/MessagingSocketProvider";
 import { PushNotificationsProvider } from "@/components/providers/PushNotificationsProvider";
+import { ThemeTransitionProvider } from "@/components/providers/ThemeTransitionProvider";
 
 // Dynamically load StripeProvider so the app degrades gracefully in Expo Go
 // (native modules are only available in dev builds / production builds)
@@ -133,15 +135,17 @@ function RootLayoutWithTheme() {
     <ThemeProvider
       value={activeColorScheme === "dark" ? DarkTheme : DefaultTheme}
     >
-      <StackWithBackHandler>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="welcome" />
-        <Stack.Screen name="(auth)" />
-        <Stack.Screen name="onboarding" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="(tabs-child)" />
-        <Stack.Screen name="(tabs-tutor)" />
-      </StackWithBackHandler>
+      <ThemeTransitionProvider>
+        <StackWithBackHandler>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="welcome" />
+          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="onboarding" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="(tabs-child)" />
+          <Stack.Screen name="(tabs-tutor)" />
+        </StackWithBackHandler>
+      </ThemeTransitionProvider>
       <StatusBar style="auto" />
     </ThemeProvider>
   );

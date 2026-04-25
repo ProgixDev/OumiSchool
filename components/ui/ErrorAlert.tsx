@@ -1,73 +1,84 @@
-import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { AlertCircle, X } from "lucide-react-native";
-import { COLORS } from "@/config/colors";
+import React, { useEffect } from "react";
+import { View, Text, StyleSheet } from "react-native";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSequence,
+  withTiming,
+  withRepeat,
+} from "react-native-reanimated";
+import { AlertCircle } from "lucide-react-native";
+import { useTheme } from "@/hooks/use-theme";
 import { FONTS } from "@/config/fonts";
+import { RADIUS } from "@/constants/tokens";
 
 interface ErrorAlertProps {
   message: string;
-  onDismiss?: () => void;
+  onDismiss?: () => void; // Kept for compatibility, though not shown in the reference
 }
 
-export const ErrorAlert: React.FC<ErrorAlertProps> = ({
-  message,
-  onDismiss,
-}) => {
+export const ErrorAlert: React.FC<ErrorAlertProps> = ({ message }) => {
+  const { colors } = useTheme();
+  const shakeOffset = useSharedValue(0);
+
+  useEffect(() => {
+    if (message) {
+      shakeOffset.value = withSequence(
+        withTiming(-8, { duration: 40 }),
+        withRepeat(withTiming(8, { duration: 80 }), 3, true),
+        withTiming(0, { duration: 40 }),
+      );
+    }
+  }, [message]);
+
+  const shakeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: shakeOffset.value }],
+  }));
+
   if (!message) return null;
 
   return (
     <Animated.View
-      entering={FadeIn.duration(300)}
-      exiting={FadeOut.duration(200)}
-      style={styles.container}
+      style={[
+        styles.container,
+        { backgroundColor: colors.error + "10" },
+        shakeStyle,
+      ]}
     >
-      <View style={styles.content}>
-        <View style={styles.iconContainer}>
-          <AlertCircle size={20} color={COLORS.error[600]} />
-        </View>
-        <Text style={styles.message}>{message}</Text>
-        {onDismiss && (
-          <TouchableOpacity onPress={onDismiss} style={styles.dismissButton}>
-            <X size={16} color={COLORS.error[500]} />
-          </TouchableOpacity>
-        )}
+      <View style={[styles.iconContainer, { backgroundColor: colors.error }]}>
+        <Text style={styles.iconText}>!</Text>
       </View>
+      <Text style={[styles.message, { color: colors.error }]}>{message}</Text>
     </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: COLORS.error[50],
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.error[200],
-    marginBottom: 16,
-    overflow: "hidden",
-  },
-  content: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 14,
-    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    marginBottom: 20,
+    gap: 10,
+    width: "100%",
   },
   iconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: COLORS.error[100],
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     justifyContent: "center",
     alignItems: "center",
   },
-  message: {
-    flex: 1,
-    fontSize: 14,
-    color: COLORS.error[700],
-    fontFamily: FONTS.secondary,
-    lineHeight: 20,
+  iconText: {
+    color: "white",
+    fontSize: 12,
+    fontWeight: "900",
   },
-  dismissButton: {
-    padding: 4,
+  message: {
+    fontSize: 13,
+    fontWeight: "600",
+    fontFamily: FONTS.secondary,
   },
 });

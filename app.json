@@ -63,7 +63,14 @@
           "iCloudContainerEnvironment": "Production"
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "expo-navigation-bar",
+        {
+          "visible": "hidden",
+          "behavior": "sticky-immersive"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

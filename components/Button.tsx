@@ -9,8 +9,8 @@ import {
   TextStyle,
   StyleProp,
 } from "react-native";
-import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
 
 interface ButtonProps extends TouchableOpacityProps {
   title: string;
@@ -33,41 +33,43 @@ export const Button: React.FC<ButtonProps> = ({
   disabled,
   ...props
 }) => {
+  const { colors } = useTheme();
+
   const getBackgroundColor = () => {
-    if (disabled) return COLORS.neutral[200];
+    if (disabled || isLoading) return colors.surfaceSecondary + "50";
     switch (variant) {
       case "primary":
-        return COLORS.primary.DEFAULT;
+        return colors.accent;
       case "secondary":
-        return COLORS.secondary.DEFAULT;
+        return colors.surfaceTertiary;
       case "outline":
         return "transparent";
       case "ghost":
         return "transparent";
       default:
-        return COLORS.primary.DEFAULT;
+        return colors.accent;
     }
   };
 
   const getTextColor = () => {
-    if (disabled) return COLORS.neutral[400];
+    if (disabled || isLoading) return colors.textMuted;
     switch (variant) {
       case "primary":
-        return COLORS.neutral.white;
+        return "#FFFFFF";
       case "secondary":
-        return COLORS.neutral.white;
+        return colors.textPrimary;
       case "outline":
-        return COLORS.primary.DEFAULT;
+        return colors.accent;
       case "ghost":
-        return COLORS.secondary[600];
+        return colors.textSecondary;
       default:
-        return COLORS.neutral.white;
+        return "#FFFFFF";
     }
   };
 
   const getBorderColor = () => {
-    if (variant === "outline")
-      return disabled ? COLORS.neutral[200] : COLORS.primary.DEFAULT;
+    if (disabled || isLoading) return colors.border + "30";
+    if (variant === "outline") return colors.accent;
     return "transparent";
   };
 
@@ -78,10 +80,18 @@ export const Button: React.FC<ButtonProps> = ({
         {
           backgroundColor: getBackgroundColor(),
           borderColor: getBorderColor(),
-          borderWidth: variant === "outline" ? 1.5 : 0,
+          borderWidth: 1.5,
           width: fullWidth ? "100%" : "auto",
-          opacity: disabled ? 0.8 : 1,
         },
+        !disabled &&
+          !isLoading &&
+          variant === "primary" && {
+            shadowColor: colors.accent,
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.2,
+            shadowRadius: 8,
+            elevation: 4,
+          },
         style,
       ]}
       disabled={disabled || isLoading}

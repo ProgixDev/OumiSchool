@@ -15,10 +15,12 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
   interpolateColor,
+  FadeInDown,
+  FadeOutUp,
 } from "react-native-reanimated";
 
-import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
+import { useTheme } from "@/hooks/use-theme";
 
 interface InputProps extends TextInputProps {
   label?: string;
@@ -40,6 +42,7 @@ export const Input: React.FC<InputProps> = ({
   ...props
 }) => {
   const [isSecure, setIsSecure] = useState(isPassword);
+  const { colors, isDark } = useTheme();
 
   // Animation value: 0 = blurred, 1 = focused
   const focusProgress = useSharedValue(0);
@@ -58,25 +61,34 @@ export const Input: React.FC<InputProps> = ({
     const borderColor = interpolateColor(
       focusProgress.value,
       [0, 1],
-      ["transparent", COLORS.primary.DEFAULT],
+      ["transparent", colors.accent],
     );
 
     const backgroundColor = interpolateColor(
       focusProgress.value,
       [0, 1],
-      [COLORS.neutral[100], COLORS.neutral[50]],
+      [colors.surfaceSecondary, colors.surfaceTertiary],
     );
 
     return {
-      borderColor: error ? COLORS.error.DEFAULT : borderColor,
+      borderColor: error ? colors.error : borderColor,
       backgroundColor: backgroundColor,
       borderWidth: 1.5,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: isDark ? 0.2 : 0.05,
+      shadowRadius: 8,
+      elevation: 3,
     };
   });
 
   return (
     <View style={containerStyle as any}>
-      {label && <Text style={styles.label}>{label}</Text>}
+      {label && (
+        <Text style={[styles.label, { color: colors.textSecondary }]}>
+          {label}
+        </Text>
+      )}
 
       <Animated.View
         style={[styles.inputContainer, animatedContainerStyle, style] as any}
@@ -84,11 +96,18 @@ export const Input: React.FC<InputProps> = ({
         {icon && <View style={styles.iconContainer}>{icon}</View>}
 
         <TextInput
-          style={styles.input}
-          placeholderTextColor={COLORS.neutral[400]}
+          style={[styles.input, { color: colors.textPrimary }]}
+          placeholderTextColor={colors.textMuted}
           secureTextEntry={isSecure}
           onFocus={handleFocus}
           onBlur={handleBlur}
+          accessibilityLabel={props.accessibilityLabel || label}
+          accessibilityHint={
+            props.accessibilityHint ||
+            (isPassword
+              ? "Double tap pour basculer la visibilité du mot de passe"
+              : undefined)
+          }
           {...props}
         />
 
@@ -103,15 +122,24 @@ export const Input: React.FC<InputProps> = ({
             hitSlop={10}
           >
             {isSecure ? (
-              <Eye size={20} color={COLORS.neutral[500]} />
+              <Eye size={20} color={colors.textMuted} />
             ) : (
-              <EyeOff size={20} color={COLORS.neutral[500]} />
+              <EyeOff size={20} color={colors.textMuted} />
             )}
           </Pressable>
         )}
       </Animated.View>
 
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {error && (
+        <Animated.View
+          entering={FadeInDown.duration(200)}
+          exiting={FadeOutUp.duration(150)}
+        >
+          <Text style={[styles.errorText, { color: colors.error }]}>
+            {error}
+          </Text>
+        </Animated.View>
+      )}
     </View>
   );
 };
@@ -121,7 +149,6 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.secondary,
     fontWeight: "600",
     fontSize: 14,
-    color: COLORS.secondary[700],
     marginBottom: 8,
     marginLeft: 4,
   },
@@ -139,7 +166,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: FONTS.secondary,
     fontSize: 16,
-    color: COLORS.secondary[900],
     height: "100%",
   },
   eyeIcon: {
@@ -148,7 +174,6 @@ const styles = StyleSheet.create({
   errorText: {
     fontFamily: FONTS.secondary,
     fontSize: 12,
-    color: COLORS.error.DEFAULT,
     marginTop: 4,
     marginLeft: 4,
   },

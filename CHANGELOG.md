@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Accessibility Improvements (Auth Screens):** Added `accessibilityLabel`, `accessibilityRole`, and `accessibilityHint` to all interactive elements (logos, role cards, links, status indicators) in sign-in, sign-up, and forgot-password screens.
+- **Keyboard Handling Refactor:** Standardized `KeyboardAvoidingView` behavior across auth screens (`behavior={Platform.OS === 'ios' ? 'padding' : undefined}`) to ensure inputs are never obscured by the keyboard while maintaining smooth scrolling.
+- **Theme Transition System:** Added `ThemeTransitionProvider` to the root layout and implemented color interpolation in `BlobBackground`, `Input`, and screen containers for seamless light/dark mode transitions.
+- **New UI Components:** Introduced `BrandingLogo` and `ThemeSelector` for consistent branding and user-controlled theming.
+- **Immersive Mode:** Configured `expo-navigation-bar` in `app.json` for a sticky-immersive UI experience.
+
+### Changed
+
+- **UI Modernization & Motion:**
+  - Redesigned `BlobBackground` with performance-optimized `react-native-reanimated` animations and dynamic theme-aware colors.
+  - Hardened `Input` and `Button` components with shared theme tokens, elevation shadows, and smooth focus states.
+  - Enhanced `ErrorAlert` with a redesigned layout and a new "shake" entry animation on error.
+- **Zod Validation Integration:** Centralized auth form validation using Zod schemas in `utils/validation.ts`, replacing manual validation logic in `forgot-password.tsx`.
+- **Touch Target Optimization:** Increased back button size to 44x44px across all auth screens to meet mobile accessibility standards.
+
 ## [0.4.1] - 2026-04-24
 
 ### Added
