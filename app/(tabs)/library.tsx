@@ -8,7 +8,6 @@ import {
   Modal,
   Pressable,
   Share,
-  Linking,
   FlatList,
   ActivityIndicator,
 } from "react-native";
@@ -57,11 +56,7 @@ import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { Avatar } from "@/components/ui/Avatar";
-import {
-  WebViewViewer,
-  PdfViewer,
-  VideoViewer,
-} from "@/components/resource-viewers";
+import { useOpenResourceExternally } from "@/hooks/useOpenResourceExternally";
 
 type ResourceType = "all" | "PDF" | "Video" | "Exercice" | "Interactive";
 type PriceFilter = "all" | "free" | "paid";
@@ -161,11 +156,7 @@ export default function LibraryScreen() {
   );
   const [isViewerVisible, setIsViewerVisible] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const [activeViewer, setActiveViewer] = useState<{
-    type: "webview" | "pdf" | "video";
-    resourceId: string;
-    resourceTitle: string;
-  } | null>(null);
+  const { open: openResourceExternally } = useOpenResourceExternally();
   const [selectedType, setSelectedType] = useState<ResourceType>("all");
   const [selectedPrice, setSelectedPrice] = useState<PriceFilter>("all");
 
@@ -228,31 +219,15 @@ export default function LibraryScreen() {
     setUpgradeModalVisible(true);
   }, [plans, currentSubscription]);
 
-  const openInAppViewer = useCallback((resource: Resource) => {
-    const st = resource.serverType;
-    if (st === "interactive") {
-      setActiveViewer({
-        type: "webview",
-        resourceId: resource.id,
-        resourceTitle: resource.title,
-      });
-    } else if (st === "document") {
-      setActiveViewer({
-        type: "pdf",
-        resourceId: resource.id,
-        resourceTitle: resource.title,
-      });
-    } else if (st === "video") {
-      setActiveViewer({
-        type: "video",
-        resourceId: resource.id,
-        resourceTitle: resource.title,
-      });
-    } else {
-      // Fallback for audio/image/other — open externally
-      Linking.openURL(resourcesApi.getSecureDownloadUrl(resource.id));
-    }
-  }, []);
+  const openResource = useCallback(
+    async (resource: Resource) => {
+      const result = await openResourceExternally(resource.id);
+      if (!result.success) {
+        showFeedback("error", "Ouverture impossible", result.error);
+      }
+    },
+    [openResourceExternally, showFeedback],
+  );
 
   const getResourceState = useCallback(
     (resource: Resource) => {
@@ -850,7 +825,7 @@ export default function LibraryScreen() {
                 onPress={() => {
                   if (!selectedResource) return;
                   setIsViewerVisible(false);
-                  openInAppViewer(selectedResource);
+                  openResource(selectedResource);
                   trackDownloadMutation.mutate(selectedResource.id);
                 }}
               >
@@ -1131,31 +1106,6 @@ export default function LibraryScreen() {
 
       {renderFilterPanel()}
       {renderViewerModal()}
-
-      {activeViewer?.type === "webview" && (
-        <WebViewViewer
-          visible
-          resourceId={activeViewer.resourceId}
-          resourceTitle={activeViewer.resourceTitle}
-          onClose={() => setActiveViewer(null)}
-        />
-      )}
-      {activeViewer?.type === "pdf" && (
-        <PdfViewer
-          visible
-          resourceId={activeViewer.resourceId}
-          resourceTitle={activeViewer.resourceTitle}
-          onClose={() => setActiveViewer(null)}
-        />
-      )}
-      {activeViewer?.type === "video" && (
-        <VideoViewer
-          visible
-          resourceId={activeViewer.resourceId}
-          resourceTitle={activeViewer.resourceTitle}
-          onClose={() => setActiveViewer(null)}
-        />
-      )}
 
       <Modal
         visible={feedbackModal.visible}

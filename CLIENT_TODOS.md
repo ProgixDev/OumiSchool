@@ -20,7 +20,7 @@
 
 ---
 
-### [ ] 2. Interactive resources must open in device BROWSER only ("Lancer" button)
+### [x] 2. Interactive resources must open in device BROWSER only ("Lancer" button)
 **What client said:** "les ressources interactives doivent s'afficher seulement dans un navigateur (juste garder le bouton 'Lancer')"
 **What it means:** When resource type = "interactive" (H5P, web-based manual, HTML file), it must NOT open inside the app in a WebView. It must open in the phone's default browser (Safari / Chrome). Only show "Lancer" button — remove all other action buttons for this type. Video confirms tutor space already does this correctly and it works well.
 **How to access in app:**
@@ -87,7 +87,7 @@
 
 ## 👨‍👩‍👧 ESPACE PARENT (Parent Space)
 
-### [ ] 7. Interactive textbooks: replace "OUVRIR" with "Lancer" (opens in browser)
+### [x] 7. Interactive textbooks: replace "OUVRIR" with "Lancer" (opens in browser)
 **What client said:** "les manuels interactifs ne peuvent pas être ouvert via le bouton 'OUVRIR' il faut pouvoir les ouvrir avec le bouton 'Lancer'. Ça m'ouvre comme un PDF où on ne voit simplement que la première page — on a aucune autre page, c'est vraiment inactif."
 **What it means:** Interactive resources open inline showing only the first page like a static PDF. Must open in device browser via "Lancer" button. Video confirms that when it opens in browser it works correctly.
 **How to access in app:**
@@ -252,7 +252,7 @@ Tapping a self-directed session opens the lesson with its list of manuals/exerci
 
 ---
 
-### [ ] 17. Interactive resources open like static PDF — need "Lancer" button (browser)
+### [x] 17. Interactive resources open like static PDF — need "Lancer" button (browser)
 **What client said:** "je clique dessus, je fais ouvrir l'activité, et ça me l'ouvre comme un PDF. Il apparaît tel un fichier OneShot où on ne voit simplement que la première page. On n'a accès à aucune autre page — c'est vraiment inactif."
 **What it means:** In the child's resource library, interactive resources open as a static image/PDF showing only the first page with no interactivity. Must open in device browser via "Lancer" button — exactly like the tutor space already does.
 **How to access in app:**

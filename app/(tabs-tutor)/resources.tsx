@@ -18,11 +18,6 @@ import {
 } from "react-native";
 import * as FileSystem from "expo-file-system";
 import { useLocalSearchParams } from "expo-router";
-import {
-  PdfViewer,
-  VideoViewer,
-  WebViewViewer,
-} from "@/components/resource-viewers";
 import * as Sharing from "expo-sharing";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -62,6 +57,7 @@ import {
   type ResourceActivity,
 } from "@/hooks/api/resources";
 import { useMyTutorProfile } from "@/hooks/api/tutors";
+import { useOpenResourceExternally } from "@/hooks/useOpenResourceExternally";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
 import * as DocumentPicker from "expo-document-picker";
@@ -900,11 +896,7 @@ export default function TutorResourcesScreen() {
     }
   }, [openModal]);
 
-  const [activeViewer, setActiveViewer] = useState<{
-    type: "webview" | "pdf" | "video";
-    resourceId: string;
-    resourceTitle: string;
-  } | null>(null);
+  const { open: openResourceExternally } = useOpenResourceExternally();
   const [formTouched, setFormTouched] = useState(false);
 
   const videoPlayer = useVideoPlayer(null);
@@ -1366,28 +1358,14 @@ export default function TutorResourcesScreen() {
         <View style={styles.cardActions}>
           <TouchableOpacity
             style={styles.actionBtn}
-            onPress={() => {
-              const t = resource.type;
-              if (t === "interactive") {
-                setActiveViewer({
-                  type: "webview",
-                  resourceId: resource.id,
-                  resourceTitle: resource.title,
-                });
-              } else if (t === "document") {
-                setActiveViewer({
-                  type: "pdf",
-                  resourceId: resource.id,
-                  resourceTitle: resource.title,
-                });
-              } else if (t === "video") {
-                setActiveViewer({
-                  type: "video",
-                  resourceId: resource.id,
-                  resourceTitle: resource.title,
-                });
-              } else {
-                handleDownloadResource(resource);
+            onPress={async () => {
+              const result = await openResourceExternally(resource.id);
+              if (!result.success) {
+                showFeedbackModal(
+                  "error",
+                  "Ouverture impossible",
+                  result.error,
+                );
               }
             }}
           >
@@ -2346,30 +2324,6 @@ export default function TutorResourcesScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-      {activeViewer?.type === "pdf" && (
-        <PdfViewer
-          visible
-          resourceId={activeViewer.resourceId}
-          resourceTitle={activeViewer.resourceTitle}
-          onClose={() => setActiveViewer(null)}
-        />
-      )}
-      {activeViewer?.type === "video" && (
-        <VideoViewer
-          visible
-          resourceId={activeViewer.resourceId}
-          resourceTitle={activeViewer.resourceTitle}
-          onClose={() => setActiveViewer(null)}
-        />
-      )}
-      {activeViewer?.type === "webview" && (
-        <WebViewViewer
-          visible
-          resourceId={activeViewer.resourceId}
-          resourceTitle={activeViewer.resourceTitle}
-          onClose={() => setActiveViewer(null)}
-        />
-      )}
     </SafeAreaView>
   );
 }

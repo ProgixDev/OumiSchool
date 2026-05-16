@@ -6,8 +6,8 @@ import {
   ScrollView,
   TextInput,
   Modal,
-  Linking,
   ActivityIndicator,
+  TouchableOpacity,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -37,14 +37,9 @@ import {
   useResources,
   useTrackResourceDownload,
   useRecordResourceView,
-  resourcesApi,
 } from "@/hooks/api/resources";
 import type { Resource } from "@/hooks/api/resources";
-import {
-  WebViewViewer,
-  PdfViewer,
-  VideoViewer,
-} from "@/components/resource-viewers";
+import { useOpenResourceExternally } from "@/hooks/useOpenResourceExternally";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -107,11 +102,8 @@ export default function ChildResourcesScreen() {
   const recordView = useRecordResourceView();
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeViewer, setActiveViewer] = useState<{
-    type: "webview" | "pdf" | "video";
-    resourceId: string;
-    resourceTitle: string;
-  } | null>(null);
+  const { open: openResourceExternally } = useOpenResourceExternally();
+  const [openError, setOpenError] = useState<string | null>(null);
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<string>("all");
   const [selectedGrade, setSelectedGrade] = useState<string | null>(childGrade);
@@ -171,42 +163,17 @@ export default function ChildResourcesScreen() {
 
   // ─── Actions ──────────────────────────────────────────────────────────
 
-  const openInAppViewer = useCallback(
-    (resource: Resource) => {
-      const st = resource.type?.toLowerCase();
-      if (st === "interactive") {
-        setActiveViewer({
-          type: "webview",
-          resourceId: resource.id,
-          resourceTitle: resource.title,
-        });
-      } else if (st === "document") {
-        setActiveViewer({
-          type: "pdf",
-          resourceId: resource.id,
-          resourceTitle: resource.title,
-        });
-      } else if (st === "video") {
-        setActiveViewer({
-          type: "video",
-          resourceId: resource.id,
-          resourceTitle: resource.title,
-        });
-      } else {
-        // Fallback for audio/image/other — open externally
-        Linking.openURL(resourcesApi.getSecureDownloadUrl(resource.id));
-      }
-      trackDownload.mutate(resource.id);
-      recordView.mutate(resource.id);
-    },
-    [trackDownload, recordView],
-  );
-
   const handleOpenResource = useCallback(
-    (resource: Resource) => {
-      openInAppViewer(resource);
+    async (resource: Resource) => {
+      const result = await openResourceExternally(resource.id);
+      if (result.success) {
+        trackDownload.mutate(resource.id);
+        recordView.mutate(resource.id);
+      } else {
+        setOpenError(result.error);
+      }
     },
-    [openInAppViewer],
+    [openResourceExternally, trackDownload, recordView],
   );
 
   // ─── Render Helpers ───────────────────────────────────────────────────
@@ -642,30 +609,25 @@ export default function ChildResourcesScreen() {
 
       {renderViewerModal()}
 
-      {activeViewer?.type === "webview" && (
-        <WebViewViewer
-          visible
-          resourceId={activeViewer.resourceId}
-          resourceTitle={activeViewer.resourceTitle}
-          onClose={() => setActiveViewer(null)}
-        />
-      )}
-      {activeViewer?.type === "pdf" && (
-        <PdfViewer
-          visible
-          resourceId={activeViewer.resourceId}
-          resourceTitle={activeViewer.resourceTitle}
-          onClose={() => setActiveViewer(null)}
-        />
-      )}
-      {activeViewer?.type === "video" && (
-        <VideoViewer
-          visible
-          resourceId={activeViewer.resourceId}
-          resourceTitle={activeViewer.resourceTitle}
-          onClose={() => setActiveViewer(null)}
-        />
-      )}
+      <Modal
+        visible={!!openError}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOpenError(null)}
+      >
+        <View style={styles.errorModalOverlay}>
+          <View style={styles.errorModalContent}>
+            <Text style={styles.errorModalTitle}>Ouverture impossible</Text>
+            <Text style={styles.errorModalMessage}>{openError}</Text>
+            <TouchableOpacity
+              style={styles.errorModalBtn}
+              onPress={() => setOpenError(null)}
+            >
+              <Text style={styles.errorModalBtnText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -1150,5 +1112,44 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 17,
       color: "#FFFFFF",
       fontWeight: "500",
+    },
+    errorModalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 24,
+    },
+    errorModalContent: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      padding: 24,
+      width: "100%",
+      alignItems: "center",
+    },
+    errorModalTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      marginBottom: 8,
+    },
+    errorModalMessage: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+      marginBottom: 20,
+      lineHeight: 20,
+    },
+    errorModalBtn: {
+      paddingVertical: 12,
+      paddingHorizontal: 32,
+      backgroundColor: colors.primary,
+      borderRadius: 20,
+    },
+    errorModalBtnText: {
+      color: "#FFFFFF",
+      fontSize: 15,
+      fontWeight: "600",
     },
   });
