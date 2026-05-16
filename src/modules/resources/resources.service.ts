@@ -854,7 +854,6 @@ export async function serveResource(
     BUCKET_RESOURCES,
     resource.fileUrl,
     RESOURCE_DOWNLOAD_TTL_SECONDS,
-    { download: buildDownloadName(resource.title, resource.fileUrl) },
   );
   return { kind: "redirect", url };
 }
