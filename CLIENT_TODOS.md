@@ -46,7 +46,7 @@
 
 ---
 
-### [ ] 4. "Semaine" (Week) button in Revenue section doesn't work
+### [x] 4. "Semaine" (Week) button in Revenue section doesn't work
 **What client said:** "le bouton 'semaine' dans 'Revenus' ne fonctionne pas"
 **What it means:** In the tutor's revenue/earnings page, there are period filter buttons (Today / Week / Month). Tapping "Semaine" does nothing or doesn't update the displayed data.
 **How to access in app:**
@@ -59,7 +59,7 @@
 
 ---
 
-### [ ] 5. "Langue" (Language) button and timezone not changeable
+### [x] 5. "Langue" (Language) button and timezone not changeable
 **What client said:** "Le choix de la langue et du fuseau horaire ne sont pas modifiables."
 **What it means:** In the tutor's settings, the "Langue" and timezone rows display values but tapping them does nothing. Both must open a picker to change the value.
 **How to access in app:**

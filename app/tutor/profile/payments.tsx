@@ -33,7 +33,6 @@ import * as WebBrowser from "expo-web-browser";
 
 import { FONTS } from "@/config/fonts";
 import {
-  useMyEarnings,
   useMyRevenue,
   useMyPayouts,
   useMyPayoutMethods,
@@ -101,7 +100,6 @@ export default function TutorPaymentsScreen() {
   const [requestMethodId, setRequestMethodId] = useState<string | null>(null);
 
   const qc = useQueryClient();
-  const { data: earningsData } = useMyEarnings();
   const { data: revenueData = [], isLoading: revenueLoading } = useMyRevenue();
   const { data: payoutsData = [], isLoading: payoutsLoading } = useMyPayouts();
   const { data: payoutMethods = [], isLoading: payoutMethodsLoading } =
@@ -114,12 +112,6 @@ export default function TutorPaymentsScreen() {
   const requestPayout = useRequestPayout();
   const cancelMyPayout = useCancelMyPayout();
 
-  const weekStart = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 7);
-    return d;
-  }, []);
-
   const allRevenue = useMemo(
     () => (Array.isArray(revenueData) ? revenueData : []),
     [revenueData],
@@ -128,16 +120,19 @@ export default function TutorPaymentsScreen() {
 
   const filteredRevenue = useMemo(() => {
     if (selectedPeriod === "total") return allRevenue;
+
+    const now = new Date();
     if (selectedPeriod === "week") {
+      const weekStart = new Date(now);
+      weekStart.setDate(weekStart.getDate() - 7);
       return allRevenue.filter((r: any) => {
         const date = r.session?.startTime
           ? new Date(r.session.startTime)
           : new Date(r.createdAt);
-        return date >= weekStart;
+        return date >= weekStart && date <= now;
       });
     }
     // month
-    const now = new Date();
     return allRevenue.filter((r: any) => {
       const date = r.session?.startTime
         ? new Date(r.session.startTime)
@@ -147,16 +142,16 @@ export default function TutorPaymentsScreen() {
         date.getFullYear() === now.getFullYear()
       );
     });
-  }, [selectedPeriod, allRevenue, weekStart]);
+  }, [selectedPeriod, allRevenue]);
 
-  const earnings = useMemo(() => {
-    if (selectedPeriod === "month") return earningsData?.thisMonth ?? 0;
-    if (selectedPeriod === "total") return earningsData?.total ?? 0;
-    return filteredRevenue.reduce(
-      (sum: number, r: any) => sum + Number(r.net ?? 0),
-      0,
-    );
-  }, [selectedPeriod, filteredRevenue, earningsData]);
+  const earnings = useMemo(
+    () =>
+      filteredRevenue.reduce(
+        (sum: number, r: any) => sum + Number(r.net ?? 0),
+        0,
+      ),
+    [filteredRevenue],
+  );
 
   const sessionCount = filteredRevenue.filter((r: any) => !!r.session).length;
   const resourceCount = filteredRevenue.filter(
