@@ -55,6 +55,23 @@ async function resolveParentForUser(
   return null;
 }
 
+/**
+ * Returns true if the parent (resolved from userId) has an ACTIVE non-expired
+ * subscription. Tutor-uploaded resources are bundled with any active plan.
+ */
+async function hasActiveSubscriptionForUser(userId: string): Promise<boolean> {
+  const resolved = await resolveParentForUser(userId);
+  if (!resolved) return false;
+  const parent = await prisma.parent.findUnique({
+    where: { id: resolved.id },
+    include: { subscription: true },
+  });
+  if (!parent?.subscription) return false;
+  if (parent.subscription.status !== SubscriptionStatus.ACTIVE) return false;
+  if (new Date(parent.subscription.expiresAt) < new Date()) return false;
+  return true;
+}
+
 async function requireActiveUser(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) {
@@ -100,6 +117,7 @@ export async function listResources(
     : await repo.findPublished(filters);
 
   let entitledIds = new Set<string>();
+  let hasActiveSubscription = false;
 
   if (userId && !isOwner) {
     const resolved = await resolveParentForUser(userId);
@@ -111,6 +129,7 @@ export async function listResources(
       });
       entitledIds = new Set(entitlements.map((e) => e.resourceId));
     }
+    hasActiveSubscription = await hasActiveSubscriptionForUser(userId);
   }
 
   // When the tutor (owner) is fetching, batch-load activity for all resources
@@ -228,12 +247,19 @@ export async function listResources(
   }
 
   return records.map((record) => {
+    const isTutorResource = record.uploader?.role === UserRole.TUTOR;
     let hasEntitlement = false;
     if (!isOwner) {
-      hasEntitlement = entitledIds.has(record.id);
+      hasEntitlement =
+        (isTutorResource && hasActiveSubscription) ||
+        entitledIds.has(record.id);
     }
 
-    const base = { ...stripFileUrl(record), hasEntitlement };
+    const base = {
+      ...stripFileUrl(record),
+      hasEntitlement,
+      ...(isTutorResource ? { isPaid: false, price: null } : {}),
+    };
     const activity = activityMap.get(record.id);
     if (activity) {
       return { ...base, activity };
@@ -254,7 +280,11 @@ export async function getResource(
     throw new ForbiddenError("Resource is not publicly available");
   }
 
-  return stripFileUrl(resource);
+  const stripped = stripFileUrl(resource);
+  if (resource.uploader?.role === UserRole.TUTOR) {
+    return { ...stripped, isPaid: false, price: null };
+  }
+  return stripped;
 }
 
 export async function uploadResource(
@@ -500,8 +530,14 @@ export async function getSecureDownloadUrl(
   }
 
   const isOwner = resource.uploaderId === userId;
+  const isTutorResource = resource.uploader?.role === UserRole.TUTOR;
+  const subscriptionActive =
+    isTutorResource && !isOwner
+      ? await hasActiveSubscriptionForUser(userId)
+      : false;
+  const tutorBundleAccess = isTutorResource && subscriptionActive;
 
-  if (!isOwner) {
+  if (!isOwner && !tutorBundleAccess) {
     const resolved = await resolveParentForUser(userId);
     if (!resolved) {
       throw new ForbiddenError("Accès refusé");
@@ -513,9 +549,11 @@ export async function getSecureDownloadUrl(
     });
     if (!entitlement) {
       throw new ForbiddenError(
-        resource.isPaid
-          ? "Purchase required to download this resource"
-          : "Ajoutez cette ressource gratuite à votre bibliothèque avant de la télécharger.",
+        isTutorResource
+          ? "Abonnement requis pour accéder aux ressources des tuteurs."
+          : resource.isPaid
+            ? "Purchase required to download this resource"
+            : "Ajoutez cette ressource gratuite à votre bibliothèque avant de la télécharger.",
       );
     }
     if (entitlement.expiresAt && entitlement.expiresAt < new Date()) {
@@ -549,6 +587,19 @@ export async function getResourceWithEntitlement(
   const fullResource = await repo.findById(resourceId);
   if (userId && fullResource?.uploaderId === userId) {
     return { ...resource, hasEntitlement: true };
+  }
+
+  // Tutor-uploaded resources are free; access bundled with active subscription
+  if (fullResource?.uploader?.role === UserRole.TUTOR) {
+    const subActive = userId
+      ? await hasActiveSubscriptionForUser(userId)
+      : false;
+    return {
+      ...resource,
+      isPaid: false,
+      price: null,
+      hasEntitlement: subActive,
+    };
   }
 
   if (userId) {
@@ -645,9 +696,16 @@ export async function generateViewToken(
 
   const user = await requireActiveUser(userId);
 
-  // Admins and the resource owner (tutor) can always generate a token
+  // Admins and the resource owner can always generate a token.
+  // Tutor-uploaded resources are bundled with any active subscription.
+  const isTutorResource = resource.uploader?.role === UserRole.TUTOR;
+  const isOwner = resource.uploaderId === userId;
+  const tutorBundleAccess =
+    isTutorResource && !isOwner
+      ? await hasActiveSubscriptionForUser(userId)
+      : false;
   const isPrivileged =
-    user.role === UserRole.ADMIN || resource.uploaderId === userId;
+    user.role === UserRole.ADMIN || isOwner || tutorBundleAccess;
 
   if (!isPrivileged) {
     // Parent/child flow — validate entitlement the same way as secure download
@@ -665,9 +723,11 @@ export async function generateViewToken(
 
     if (!entitlement) {
       throw new ForbiddenError(
-        resource.isPaid
-          ? "Purchase required to access this resource"
-          : "Ajoutez cette ressource gratuite à votre bibliothèque avant d'y accéder.",
+        isTutorResource
+          ? "Abonnement requis pour accéder aux ressources des tuteurs."
+          : resource.isPaid
+            ? "Purchase required to access this resource"
+            : "Ajoutez cette ressource gratuite à votre bibliothèque avant d'y accéder.",
       );
     }
     if (entitlement.expiresAt && entitlement.expiresAt < new Date()) {
