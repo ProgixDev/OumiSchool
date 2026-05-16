@@ -201,8 +201,8 @@ export default function LibraryScreen() {
             resource.description ??
             "Ouvrez ou téléchargez ce document pour consulter son contenu.",
           url: resourcesApi.getSecureDownloadUrl(resource.id),
-          isPaid: resource.isPaid ?? false,
-          price: resource.price ?? null,
+          isPaid: resource.uploader ? false : (resource.isPaid ?? false),
+          price: resource.uploader ? null : (resource.price ?? null),
           hasEntitlement: resource.hasEntitlement === true,
           uploader: resource.uploader,
           isSystemResource: !resource.uploader,
