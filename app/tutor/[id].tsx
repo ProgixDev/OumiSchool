@@ -31,6 +31,7 @@ import {
   MessageSquare,
   ArrowLeft,
   Heart,
+  Wallet,
 } from "lucide-react-native";
 
 import { FONTS } from "@/config/fonts";
@@ -40,6 +41,7 @@ import {
   useTutorAvailability,
   useTutorBookedSlots,
   useTutorDetail,
+  useTutorPayoutMethods,
 } from "@/hooks/api/tutors";
 import {
   useChildren,
@@ -194,6 +196,7 @@ export default function TutorProfileScreen() {
   const { data: tutorData } = useTutorDetail(tutorId ?? "");
   const { data: availabilityData = [] } = useTutorAvailability(tutorId ?? "");
   const { data: reviewsData = [] } = useTutorReviews(tutorId ?? "");
+  const { data: tutorPayoutMethods = [] } = useTutorPayoutMethods(tutorId);
   const { data: childrenFromApi = [], isLoading: childrenLoading } =
     useChildren();
   const { data: favoriteTutorIds = [] } = useFavoriteTutors();
@@ -457,6 +460,28 @@ export default function TutorProfileScreen() {
             ))}
           </View>
         </View>
+
+        {/* Modes de paiement acceptés */}
+        {tutorPayoutMethods.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Modes de paiement acceptés</Text>
+            <View style={styles.chipContainer}>
+              {tutorPayoutMethods.map((m) => (
+                <View key={m.id} style={styles.chip}>
+                  <Wallet size={12} color="#6366F1" />
+                  <Text style={styles.chipText}>
+                    {m.type === "paypal"
+                      ? "PayPal"
+                      : m.type === "stripe_connect"
+                        ? "Carte bancaire"
+                        : m.label}
+                    {m.isDefault ? " · par défaut" : ""}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
 
         {/* Matières */}
         <View style={styles.section}>

@@ -206,3 +206,11 @@ export function useDeletePayoutMethod() {
     },
   });
 }
+
+export function useTutorPayoutMethods(tutorId: string | undefined) {
+  return useQuery({
+    queryKey: tutorKeys.tutorPayoutMethods(tutorId ?? ""),
+    queryFn: () => tutorApi.getTutorPayoutMethods(tutorId!),
+    enabled: !!tutorId,
+  });
+}

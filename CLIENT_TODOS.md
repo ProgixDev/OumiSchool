@@ -33,7 +33,7 @@
 
 ---
 
-### [ ] 3. Tutor must have access to payment method settings
+### [x] 3. Tutor must have access to payment method settings
 **What client said:** "le tuteur n'a plus accès au méthode de paiement (comment les parents vont pouvoir payer les sessions)"
 **What it means:** The tutor must be able to set up how they receive payments so parents can pay for sessions. This section seems to have disappeared or broken.
 **How to access in app:**

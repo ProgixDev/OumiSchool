@@ -263,4 +263,8 @@ export const tutorApi = {
     apiClient.post<TutorPayoutMethod>("/tutors/me/payout-methods", body),
   deletePayoutMethod: (id: string) =>
     apiClient.del<void>(`/tutors/me/payout-methods/${id}`),
+  getTutorPayoutMethods: (tutorId: string) =>
+    apiClient.get<
+      Pick<TutorPayoutMethod, "id" | "type" | "label" | "isDefault" | "createdAt">[]
+    >(`/tutors/${tutorId}/payout-methods`),
 };

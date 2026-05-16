@@ -93,7 +93,9 @@ export default function TutorPaymentsScreen() {
   >("month");
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [addPayoutForm, setAddPayoutForm] = useState<{
+    type: "stripe_connect" | "paypal";
     label: string;
+    paypalEmail: string;
     isDefault: boolean;
   } | null>(null);
   const [requestMethodId, setRequestMethodId] = useState<string | null>(null);
@@ -614,7 +616,9 @@ export default function TutorPaymentsScreen() {
                     f
                       ? null
                       : {
+                          type: "paypal",
                           label: "",
+                          paypalEmail: "",
                           isDefault: false,
                         },
                   )
@@ -664,6 +668,52 @@ export default function TutorPaymentsScreen() {
 
             {addPayoutForm && (
               <View style={styles.addForm}>
+                <Text style={styles.addFormLabel}>Type de versement</Text>
+                <View style={styles.typeSelector}>
+                  <TouchableOpacity
+                    style={[
+                      styles.typeOption,
+                      addPayoutForm.type === "paypal" &&
+                        styles.typeOptionActive,
+                    ]}
+                    onPress={() =>
+                      setAddPayoutForm((f) => f && { ...f, type: "paypal" })
+                    }
+                  >
+                    <Text
+                      style={[
+                        styles.typeOptionText,
+                        addPayoutForm.type === "paypal" &&
+                          styles.typeOptionTextActive,
+                      ]}
+                    >
+                      PayPal
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.typeOption,
+                      addPayoutForm.type === "stripe_connect" &&
+                        styles.typeOptionActive,
+                    ]}
+                    onPress={() =>
+                      setAddPayoutForm(
+                        (f) => f && { ...f, type: "stripe_connect" },
+                      )
+                    }
+                  >
+                    <Text
+                      style={[
+                        styles.typeOptionText,
+                        addPayoutForm.type === "stripe_connect" &&
+                          styles.typeOptionTextActive,
+                      ]}
+                    >
+                      Stripe Connect
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
                 <Text style={styles.addFormLabel}>Libellé</Text>
                 <TextInput
                   style={styles.textInput}
@@ -674,13 +724,35 @@ export default function TutorPaymentsScreen() {
                   placeholder="Ex: Compte principal"
                   placeholderTextColor={colors.textMuted}
                 />
-                <Text
-                  style={[styles.addFormLabel, { color: colors.textMuted }]}
-                >
-                  {stripeStatus?.status === "active"
-                    ? "Votre compte Stripe vérifié sera utilisé."
-                    : "Terminez d'abord l'intégration Stripe ci-dessus."}
-                </Text>
+
+                {addPayoutForm.type === "paypal" ? (
+                  <>
+                    <Text style={styles.addFormLabel}>Email PayPal</Text>
+                    <TextInput
+                      style={styles.textInput}
+                      value={addPayoutForm.paypalEmail}
+                      onChangeText={(text) =>
+                        setAddPayoutForm(
+                          (f) => f && { ...f, paypalEmail: text },
+                        )
+                      }
+                      placeholder="vous@exemple.com"
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                    />
+                  </>
+                ) : (
+                  <Text
+                    style={[styles.addFormLabel, { color: colors.textMuted }]}
+                  >
+                    {stripeStatus?.status === "active"
+                      ? "Votre compte Stripe vérifié sera utilisé."
+                      : "Terminez d'abord l'intégration Stripe ci-dessus."}
+                  </Text>
+                )}
+
                 <View style={styles.defaultRow}>
                   <Text style={styles.addFormLabel}>Par défaut</Text>
                   <Switch
@@ -693,21 +765,36 @@ export default function TutorPaymentsScreen() {
                 </View>
                 <TouchableOpacity
                   style={styles.submitButton}
-                  disabled={
-                    !addPayoutForm.label.trim() ||
-                    createPayoutMethod.isPending ||
-                    stripeStatus?.status !== "active"
-                  }
+                  disabled={(() => {
+                    if (!addPayoutForm.label.trim()) return true;
+                    if (createPayoutMethod.isPending) return true;
+                    if (addPayoutForm.type === "stripe_connect") {
+                      return stripeStatus?.status !== "active";
+                    }
+                    // paypal
+                    const email = addPayoutForm.paypalEmail.trim();
+                    return !email || !/^\S+@\S+\.\S+$/.test(email);
+                  })()}
                   onPress={() => {
                     if (!addPayoutForm.label.trim()) return;
-                    createPayoutMethod.mutate(
-                      {
-                        type: "stripe_connect",
-                        label: addPayoutForm.label.trim(),
-                        isDefault: addPayoutForm.isDefault,
-                      },
-                      { onSuccess: () => setAddPayoutForm(null) },
-                    );
+                    const body =
+                      addPayoutForm.type === "stripe_connect"
+                        ? {
+                            type: "stripe_connect" as const,
+                            label: addPayoutForm.label.trim(),
+                            isDefault: addPayoutForm.isDefault,
+                          }
+                        : {
+                            type: "paypal" as const,
+                            label: addPayoutForm.label.trim(),
+                            accountDetails: {
+                              email: addPayoutForm.paypalEmail.trim(),
+                            },
+                            isDefault: addPayoutForm.isDefault,
+                          };
+                    createPayoutMethod.mutate(body, {
+                      onSuccess: () => setAddPayoutForm(null),
+                    });
                   }}
                 >
                   <Text style={styles.submitButtonText}>
