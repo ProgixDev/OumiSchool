@@ -72,7 +72,7 @@
 
 ---
 
-### [ ] 6. Home screen schedule is frozen / can't navigate days
+### [x] 6. Home screen schedule is frozen / can't navigate days
 **What client said:** "la barre planning est figée. Je ne peux ni cliquer sur les autres jours pour voir tout ce qu'il y a en prévision. Même les sessions qui ont été rajoutées n'apparaissent pas."
 **What it means:** On the tutor's home screen, the schedule section is stuck. Can't tap other days to navigate forward/backward. Sessions that were added don't appear in the list either.
 **How to access in app:**

@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback } from "react";
+import React, { useMemo, useCallback, useState } from "react";
 import {
   View,
   Text,
@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   Image,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Calendar,
@@ -140,7 +140,18 @@ export default function TutorDashboardScreen() {
   const user = useAppSelector((state) => state.auth.user);
   const userName = user?.name || "Tuteur";
   const { data: myStudentsData = [] } = useMyStudents();
-  const { data: mySessionsData = [] } = useMySessions();
+  const { data: mySessionsData = [], refetch: refetchSessions } =
+    useMySessions();
+
+  const todayIndex = useMemo(() => (new Date().getDay() + 6) % 7, []);
+  const [selectedDayIndex, setSelectedDayIndex] =
+    useState<number>(todayIndex);
+
+  useFocusEffect(
+    useCallback(() => {
+      refetchSessions();
+    }, [refetchSessions]),
+  );
   const { data: notificationsData = [] } = useNotifications();
   const { data: unreadMsgData } = useUnreadCount();
   const unreadMsgCount = (unreadMsgData as any)?.unreadCount ?? 0;
@@ -444,21 +455,39 @@ export default function TutorDashboardScreen() {
               const isToday =
                 date.getDate() === today.getDate() &&
                 date.getMonth() === today.getMonth();
+              const isSelected = selectedDayIndex === index;
               const daySessions = getSessionsForDay(index);
               const hasSessions = daySessions.length > 0;
 
               return (
-                <View
+                <TouchableOpacity
                   key={day}
-                  style={[styles.dayColumn, isToday && styles.dayColumnToday]}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setSelectedDayIndex(index);
+                  }}
+                  activeOpacity={0.7}
+                  style={[
+                    styles.dayColumn,
+                    isToday && styles.dayColumnToday,
+                    isSelected && styles.dayColumnSelected,
+                  ]}
                 >
                   <Text
-                    style={[styles.dayLabel, isToday && styles.dayLabelToday]}
+                    style={[
+                      styles.dayLabel,
+                      isToday && styles.dayLabelToday,
+                      isSelected && styles.dayLabelSelected,
+                    ]}
                   >
                     {day}
                   </Text>
                   <Text
-                    style={[styles.dayDate, isToday && styles.dayDateToday]}
+                    style={[
+                      styles.dayDate,
+                      isToday && styles.dayDateToday,
+                      isSelected && styles.dayDateSelected,
+                    ]}
                   >
                     {date.getDate()}
                   </Text>
@@ -475,22 +504,27 @@ export default function TutorDashboardScreen() {
                       ))}
                     </View>
                   )}
-                </View>
+                </TouchableOpacity>
               );
             })}
           </View>
 
-          {weekSessions.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Calendar size={48} color={colors.border} />
-              <Text style={styles.emptyTitle}>Aucune session prévue</Text>
-              <Text style={styles.emptySubtitle}>
-                Vos sessions apparaissent ici une fois planifiées
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.sessionsList}>
-              {weekSessions.slice(0, 8).map((session) => (
+          {(() => {
+            const selectedDaySessions = getSessionsForDay(selectedDayIndex);
+            if (selectedDaySessions.length === 0) {
+              return (
+                <View style={styles.emptyState}>
+                  <Calendar size={48} color={colors.border} />
+                  <Text style={styles.emptyTitle}>Aucune session ce jour</Text>
+                  <Text style={styles.emptySubtitle}>
+                    Choisissez un autre jour ou planifiez une session
+                  </Text>
+                </View>
+              );
+            }
+            return (
+              <View style={styles.sessionsList}>
+                {selectedDaySessions.map((session) => (
                 <View
                   key={session.id}
                   style={[
@@ -553,7 +587,8 @@ export default function TutorDashboardScreen() {
                 </View>
               ))}
             </View>
-          )}
+            );
+          })()}
         </View>
 
         {/* Quick Actions */}
@@ -750,6 +785,9 @@ const createStyles = (colors: ThemeColors) =>
     dayColumnToday: {
       backgroundColor: colors.accentLight,
     },
+    dayColumnSelected: {
+      backgroundColor: colors.accent,
+    },
     dayLabel: {
       fontSize: 10,
       fontWeight: "600",
@@ -759,6 +797,9 @@ const createStyles = (colors: ThemeColors) =>
     dayLabelToday: {
       color: colors.accent,
     },
+    dayLabelSelected: {
+      color: "#fff",
+    },
     dayDate: {
       fontSize: 16,
       fontWeight: "bold",
@@ -766,6 +807,9 @@ const createStyles = (colors: ThemeColors) =>
     },
     dayDateToday: {
       color: colors.accent,
+    },
+    dayDateSelected: {
+      color: "#fff",
     },
     sessionDots: {
       flexDirection: "row",
