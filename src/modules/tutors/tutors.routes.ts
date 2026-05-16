@@ -140,4 +140,10 @@ router.delete(
   asyncHandler(payoutMethodsController.remove),
 );
 
+// Public-safe payout methods for a given tutor (parents browsing)
+router.get(
+  "/:id([0-9a-fA-F-]{36})/payout-methods",
+  asyncHandler(payoutMethodsController.publicList),
+);
+
 export default router;

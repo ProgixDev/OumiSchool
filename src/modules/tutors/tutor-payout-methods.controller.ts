@@ -21,3 +21,7 @@ export async function remove(req: Request, res: Response): Promise<void> {
   await service.deletePayoutMethod(req.user!.userId, req.params.id);
   sendNoContent(res);
 }
+
+export async function publicList(req: Request, res: Response): Promise<void> {
+  sendSuccess(res, await service.listPublicPayoutMethods(req.params.id));
+}

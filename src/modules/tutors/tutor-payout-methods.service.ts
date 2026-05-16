@@ -23,6 +23,25 @@ export async function listPayoutMethods(userId: string) {
   });
 }
 
+/**
+ * Public-safe view of a tutor's accepted payout methods, exposed to parents
+ * browsing the tutor profile. Strips `accountDetails` and any sensitive fields.
+ */
+export async function listPublicPayoutMethods(tutorId: string) {
+  const methods = await prisma.tutorPayoutMethod.findMany({
+    where: { tutorId },
+    orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+    select: {
+      id: true,
+      type: true,
+      label: true,
+      isDefault: true,
+      createdAt: true,
+    },
+  });
+  return methods;
+}
+
 export async function createPayoutMethod(
   userId: string,
   data: CreateTutorPayoutMethodInput,
