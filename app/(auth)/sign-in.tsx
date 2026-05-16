@@ -132,6 +132,40 @@ export default function SignInScreen() {
     };
   }, []);
 
+  const DEV_ACCOUNTS = [
+    { label: "Tutor", email: "tutor@email.com", password: "password123", color: "#6366f1" },
+    { label: "Parent", email: "parent@email.com", password: "password123", color: "#f97316" },
+    { label: "Child", email: "student@email.com", password: "password123", color: "#22c55e" },
+  ] as const;
+
+  const handleDevLogin = async (devEmail: string, devPassword: string) => {
+    setError(null);
+    const data = await loginMutation.mutateAsync({ email: devEmail, password: devPassword });
+    const rawRole = data.user.role.toUpperCase();
+    let appRole: "parent" | "tutor" | "child";
+    if (rawRole === "TUTOR") appRole = "tutor";
+    else if (rawRole === "CHILD") appRole = "child";
+    else appRole = "parent";
+    await setToken(data.tokens.accessToken);
+    await setRefreshToken(data.tokens.refreshToken);
+    await dispatch(
+      saveAuthState({
+        user: {
+          id: data.user.id,
+          email: data.user.email,
+          name: extractDisplayName(data.user),
+          role: appRole,
+          avatar: extractAvatarUrl(data.user),
+          ...(appRole === "child" && data.user.child ? { grade: data.user.child.grade } : {}),
+        },
+        token: data.tokens.accessToken,
+      }) as any,
+    );
+    if (appRole === "tutor") router.replace("/(tabs-tutor)");
+    else if (appRole === "child") router.replace("/(tabs-child)");
+    else router.replace("/(tabs)");
+  };
+
   const handleSignIn = async () => {
     if (!validation.success) return;
     setError(null);
@@ -293,12 +327,28 @@ export default function SignInScreen() {
                 />
 
                 {__DEV__ && (
-                  <TouchableOpacity
-                    style={styles.devButton}
-                    onPress={() => router.push("/onboarding")}
-                  >
-                    <Text style={styles.devButtonText}>Debug: Onboarding</Text>
-                  </TouchableOpacity>
+                  <View style={styles.devPanel}>
+                    <Text style={styles.devPanelLabel}>DEV QUICK LOGIN</Text>
+                    <View style={styles.devAccountRow}>
+                      {DEV_ACCOUNTS.map((acc) => (
+                        <TouchableOpacity
+                          key={acc.email}
+                          style={[styles.devAccountBtn, { backgroundColor: acc.color }]}
+                          disabled={loginMutation.isPending}
+                          onPress={() => handleDevLogin(acc.email, acc.password)}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={styles.devAccountBtnText}>{acc.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    <TouchableOpacity
+                      style={styles.devButton}
+                      onPress={() => router.push("/onboarding")}
+                    >
+                      <Text style={styles.devButtonText}>Debug: Onboarding</Text>
+                    </TouchableOpacity>
+                  </View>
                 )}
               </Animated.View>
               {/* Footer */}
@@ -476,10 +526,40 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: "800",
       color: colors.accent,
     },
-    devButton: {
+    devPanel: {
       marginTop: 20,
+      borderWidth: 1,
+      borderColor: "#ca8a04",
+      borderStyle: "dashed",
+      borderRadius: RADIUS.md,
+      padding: 12,
+      gap: 10,
+    },
+    devPanelLabel: {
+      color: "#ca8a04",
+      fontSize: 10,
+      fontWeight: "700",
+      letterSpacing: 1.5,
+      textAlign: "center",
+    },
+    devAccountRow: {
+      flexDirection: "row",
+      gap: 8,
+      justifyContent: "center",
+    },
+    devAccountBtn: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: RADIUS.sm,
+    },
+    devAccountBtnText: {
+      color: "#fff",
+      fontSize: 12,
+      fontWeight: "700",
+    },
+    devButton: {
       alignSelf: "center",
-      padding: 10,
+      padding: 8,
       borderWidth: 1,
       borderColor: colors.textMuted,
       borderStyle: "dashed",
