@@ -100,7 +100,7 @@
 
 ---
 
-### [ ] 7b. Parent library "Parcourir" tab shows nothing
+### [x] 7b. Parent library "Parcourir" tab shows nothing
 **What client said:** "quand on fait parcourir, rien ne s'affiche alors qu'on est dans tout. Il faut qu'on clique dans mes ressources."
 **What it means:** In the parent's library, the "Parcourir" (Browse) tab is blank even when "Tout" (All) is selected. Content only appears after manually switching to "Mes ressources". This is a bug — Parcourir should show resources.
 **How to access in app:**
@@ -113,7 +113,7 @@
 
 ---
 
-### [ ] 8. Full session planning flow for parent (self-directed sessions)
+### [x] 8. Full session planning flow for parent (self-directed sessions)
 **What client said:** "le parent se connecte à son espace via un calendrier, planifie des sessions d'apprentissage. Par exemple, le lundi de 9h à 10h, l'enfant aura français. De 10h30 à 11h, il aura mathématiques. Il planifie toutes ses sessions et à chaque session est rattachée une leçon. Ces leçons-là, l'enfant y a accès sur sa plateforme."
 **What it means:** This is a FULL calendar-based planning feature. The parent must be able to:
 - Open a calendar view
@@ -265,30 +265,3 @@ Tapping a self-directed session opens the lesson with its list of manuals/exerci
 
 ---
 
-## 📊 PRIORITY ORDER
-
-| # | Issue | Space | Priority |
-|---|-------|-------|----------|
-| 10 | Child must log in twice (auth bug) | Child | 🔴 High |
-| 2 | Interactive → browser (Lancer) | Tutor | 🔴 High |
-| 7 | Interactive → browser (Lancer) | Parent | 🔴 High |
-| 17 | Interactive → browser (Lancer) | Child | 🔴 High |
-| 8 | Full session planning flow (calendar) | Parent | 🔴 High |
-| 11 | Child schedule shows parent-planned sessions | Child | 🔴 High |
-| 9 | AI chat not separated by role | Parent | 🔴 High |
-| 15 | Grade/cycle filtering — admin tag + child filter | Admin+Child | 🔴 High |
-| 16 | Track progress when child opens resource | Child | 🔴 High |
-| 7b | Parent library "Parcourir" shows blank | Parent | 🟠 Medium |
-| 9b | Parent AI same capabilities as tutor AI | Parent | 🟠 Medium |
-| 12 | Restore mini-games tab + admin game category | Admin+Child | 🟠 Medium |
-| 13 | Restore progress tracking + badges | Child | 🟠 Medium |
-| 14 | OUMI AI button dead for child | Child | 🟠 Medium |
-| 3 | Payment method settings missing | Tutor | 🟠 Medium |
-| 6 | Home schedule frozen / sessions not showing | Tutor | 🟠 Medium |
-| 4 | "Semaine" button broken in Revenue | Tutor | 🟡 Low |
-| 5 | Language + timezone not changeable | Tutor | 🟡 Low |
-| 1 | Tutor resources showing as paid | Tutor | ✅ Done |
-
----
-
-*Last updated: 2026-05-16 — merged written review + video walkthrough*

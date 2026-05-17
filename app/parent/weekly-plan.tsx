@@ -24,6 +24,7 @@ import {
   TrendingUp,
   Target,
   User,
+  Plus,
 } from "lucide-react-native";
 
 import { FONTS } from "@/config/fonts";
@@ -837,6 +838,17 @@ export default function WeeklyPlanScreen() {
         </View>
       </ScrollView>
 
+      <TouchableOpacity
+        style={[styles.fab, { bottom: 24 + insets.bottom }]}
+        onPress={() => {
+          setEditEvent(undefined);
+          setShowCreateSheet(true);
+        }}
+        activeOpacity={0.85}
+      >
+        <Plus size={24} color="#fff" />
+      </TouchableOpacity>
+
       <CreateSelfDirectedSessionSheet
         visible={showCreateSheet}
         onClose={() => {
@@ -854,6 +866,21 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     scroll: { paddingTop: 12 },
+    fab: {
+      position: "absolute",
+      right: 16,
+      width: 56,
+      height: 56,
+      borderRadius: 18,
+      backgroundColor: colors.accent,
+      justifyContent: "center",
+      alignItems: "center",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
+      elevation: 6,
+    },
 
     // Header
     header: {
