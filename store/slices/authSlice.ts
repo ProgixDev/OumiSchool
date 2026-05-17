@@ -32,6 +32,7 @@ interface AuthState {
   token: string | null;
   isLoading: boolean;
   error: string | null;
+  hydrated: boolean;
 }
 
 const initialState: AuthState = {
@@ -40,6 +41,7 @@ const initialState: AuthState = {
   token: null,
   isLoading: false,
   error: null,
+  hydrated: false,
 };
 
 export const authSlice = createSlice({
@@ -59,6 +61,10 @@ export const authSlice = createSlice({
       state.token = action.payload.token;
       state.isLoading = false;
       state.error = null;
+      state.hydrated = true;
+    },
+    setHydrated: (state) => {
+      state.hydrated = true;
     },
     loginFailure: (state, action: PayloadAction<string>) => {
       state.isLoading = false;
@@ -78,8 +84,14 @@ export const authSlice = createSlice({
   },
 });
 
-export const { loginStart, loginSuccess, loginFailure, logout, updateUser } =
-  authSlice.actions;
+export const {
+  loginStart,
+  loginSuccess,
+  loginFailure,
+  logout,
+  updateUser,
+  setHydrated,
+} = authSlice.actions;
 
 export default authSlice.reducer;
 
@@ -102,7 +114,10 @@ export const saveAuthState =
 export const loadPersistedAuth = () => async (dispatch: any) => {
   try {
     const raw = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
-    if (!raw) return false;
+    if (!raw) {
+      dispatch(setHydrated());
+      return false;
+    }
 
     const parsed = JSON.parse(raw) as { user: User; token: string };
 
@@ -113,11 +128,13 @@ export const loadPersistedAuth = () => async (dispatch: any) => {
       !parsed.token
     ) {
       await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
+      dispatch(setHydrated());
       return false;
     }
 
     if (!["parent", "tutor", "child"].includes(parsed.user.role)) {
       await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
+      dispatch(setHydrated());
       return false;
     }
 
@@ -126,6 +143,7 @@ export const loadPersistedAuth = () => async (dispatch: any) => {
   } catch (error) {
     console.error("Failed to load persisted auth:", error);
     await AsyncStorage.removeItem(AUTH_STORAGE_KEY).catch(() => {});
+    dispatch(setHydrated());
     return false;
   }
 };

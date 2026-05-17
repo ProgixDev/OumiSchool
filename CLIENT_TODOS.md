@@ -144,7 +144,7 @@ Currently the "Plan" section only shows upcoming events but has NO way to create
 
 ---
 
-### [ ] 9b. Parent AI must have same capabilities as tutor AI
+### [x] 9b. Parent AI must have same capabilities as tutor AI
 **What client said:** "c'est exactement ce que je voudrais pour les parents. Le parent doit pouvoir par le biais de l'assistant IA lui demander de lui générer des plans de cours, des exercices, des évaluations, tout ce qui peut lui permettre d'aider son enfant dans ses apprentissages."
 **What it means:** The tutor AI (OUMI coach) can generate lesson plans, exercises, evaluations — the client loves this. Parents must have the exact same AI assistant with the same capabilities. Currently the parent AI is either missing or has fewer features than the tutor AI.
 **How to access in app:**
@@ -157,7 +157,7 @@ Currently the "Plan" section only shows upcoming events but has NO way to create
 
 ## 👦 ESPACE ENFANT (Child Space)
 
-### [ ] 10. Child login requires entering credentials twice
+### [x] 10. Child login requires entering credentials twice
 **What client said:** "quand on rentre ses identifiants, il y a un premier bug. On est obligé de ressaisir ses identifiants une deuxième fois."
 **What it means:** When a child logs in, after the first attempt they are redirected back to the login screen and must enter credentials again. Login requires two attempts to succeed.
 **How to reproduce:**

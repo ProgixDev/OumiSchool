@@ -71,8 +71,10 @@ function CustomTabBar({ state, descriptors, navigation }: any) {
 export default function TutorTabLayout() {
   const router = useRouter();
   const user = useAppSelector((state) => state.auth.user);
+  const hydrated = useAppSelector((state) => state.auth.hydrated);
 
   useEffect(() => {
+    if (!hydrated) return;
     if (!user) {
       router.replace("/sign-in");
     } else if (user.role === "parent") {
@@ -80,9 +82,9 @@ export default function TutorTabLayout() {
     } else if (user.role === "child") {
       router.replace("/(tabs-child)");
     }
-  }, [user, router]);
+  }, [user, router, hydrated]);
 
-  if (!user || user.role !== "tutor") return null;
+  if (!hydrated || !user || user.role !== "tutor") return null;
 
   return (
     <Tabs
