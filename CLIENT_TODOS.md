@@ -132,7 +132,7 @@ Currently the "Plan" section only shows upcoming events but has NO way to create
 
 ---
 
-### [ ] 9. AI chat not separated — parent sees tutor's conversations
+### [x] 9. AI chat not separated — parent sees tutor's conversations
 **What client said:** "l'assistant IA des parents affichent la conversation faite par le tuteur ce qui est un gros problème. les tchats ne sont pas séparés."
 **What it means:** When a parent opens the AI assistant, they see chat history that belongs to a tutor. Each user must have completely isolated chat sessions.
 **How to access in app:**

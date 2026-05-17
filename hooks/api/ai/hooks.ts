@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { aiApi } from "./api";
 import { aiKeys } from "./keys";
+import { useAppSelector } from "@/store/hooks";
 
 export function useAIConfig(role: string) {
   return useQuery({
@@ -12,10 +13,11 @@ export function useAIConfig(role: string) {
 }
 
 export function useChatSessions(role: string, page = 1, limit = 20) {
+  const userId = useAppSelector((s) => s.auth.user?.id);
   return useQuery({
-    queryKey: [...aiKeys.sessions(), { role, page, limit }],
+    queryKey: [...aiKeys.sessions(userId), { role, page, limit }],
     queryFn: () => aiApi.listSessions(role, page, limit),
-    enabled: !!role,
+    enabled: !!role && !!userId,
   });
 }
 
@@ -29,16 +31,18 @@ export function useChatSession(sessionId: string) {
 
 export function useDeleteChatSession() {
   const qc = useQueryClient();
+  const userId = useAppSelector((s) => s.auth.user?.id);
   return useMutation({
     mutationFn: (sessionId: string) => aiApi.deleteSession(sessionId),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: aiKeys.sessions() });
+      qc.invalidateQueries({ queryKey: aiKeys.sessions(userId) });
     },
   });
 }
 
 export function useSendMessage() {
   const qc = useQueryClient();
+  const userId = useAppSelector((s) => s.auth.user?.id);
   return useMutation({
     mutationFn: aiApi.chat,
     onSuccess: (_, variables) => {
@@ -47,7 +51,7 @@ export function useSendMessage() {
           queryKey: aiKeys.session(variables.sessionId),
         });
       }
-      qc.invalidateQueries({ queryKey: aiKeys.sessions() });
+      qc.invalidateQueries({ queryKey: aiKeys.sessions(userId) });
     },
   });
 }

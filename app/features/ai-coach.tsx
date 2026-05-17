@@ -364,6 +364,9 @@ export default function AICoachScreen() {
   const [currentRole, setCurrentRole] = useState<string | undefined>(
     user?.role,
   );
+  const [currentUserId, setCurrentUserId] = useState<string | undefined>(
+    user?.id,
+  );
   const [sessionId, setSessionId] = useState<string | undefined>();
   const [streamingContent, setStreamingContent] = useState("");
   const [showSessionDrawer, setShowSessionDrawer] = useState(false);
@@ -380,17 +383,28 @@ export default function AICoachScreen() {
   const deleteSession = useDeleteChatSession();
 
   useEffect(() => {
-    if (messagesFromStore.length === 0 || currentRole !== user?.role) {
-      if (currentRole !== user?.role && currentRole !== undefined) {
+    const roleChanged = currentRole !== user?.role;
+    const userChanged = currentUserId !== user?.id;
+
+    if (messagesFromStore.length === 0 || roleChanged || userChanged) {
+      if ((roleChanged || userChanged) && currentRole !== undefined) {
         dispatch(clearContext());
         setSessionId(undefined);
       }
 
       setCurrentRole(user?.role);
+      setCurrentUserId(user?.id);
 
       dispatch(clearMessages());
     }
-  }, [user?.role, currentRole, dispatch, messagesFromStore.length]);
+  }, [
+    user?.role,
+    user?.id,
+    currentRole,
+    currentUserId,
+    dispatch,
+    messagesFromStore.length,
+  ]);
 
   useEffect(() => {
     if (user?.role === "child" && user.id && !context.childId) {
