@@ -185,7 +185,7 @@ Tapping a self-directed session opens the lesson with its list of manuals/exerci
 
 ---
 
-### [ ] 12. Restore mini-games tab + admin ability to tag resources as mini-games
+### [x] 12. Restore mini-games tab + admin ability to tag resources as mini-games
 **What client said:** "dans la première version, on avait mini-jeux. Ce que je voudrais, c'est que vous remettiez cette partie-là avec la possibilité que nous, admin, à partir de la plateforme admin, on puisse rajouter des mini-jeux. C'est toujours des fichiers HTML, mais quand on intègre nos ressources, on puisse avoir la possibilité de sélectionner un mini-jeu qui sera dans la catégorie mini-jeux. Il ne sera pas dans la catégorie des ressources notées dans la bibliothèque."
 **What it means:** Two-part fix:
 1. **Admin side:** When uploading a resource, add a "Mini-jeu" category option. Resources tagged as mini-game go to the games section only — NOT the resource library.

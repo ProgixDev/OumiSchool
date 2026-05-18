@@ -7,6 +7,8 @@ import {
   Pressable,
   Alert,
   ActivityIndicator,
+  Modal,
+  TouchableOpacity,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,8 +24,12 @@ import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
-import { useGameResources } from "@/hooks/api/resources";
-import { WebViewViewer } from "@/components/resource-viewers";
+import {
+  useGameResources,
+  useTrackResourceDownload,
+  useRecordResourceView,
+} from "@/hooks/api/resources";
+import { useOpenResourceExternally } from "@/hooks/useOpenResourceExternally";
 import { colorForSubject } from "@/utils/subjectColor";
 import Animated, {
   FadeInUp,
@@ -121,12 +127,22 @@ export default function ChildExercisesScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"games" | "lessons">("games");
-  const [activeViewer, setActiveViewer] = useState<{
-    resourceId: string;
-    resourceTitle: string;
-  } | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const { open: openResourceExternally } = useOpenResourceExternally();
+  const trackDownload = useTrackResourceDownload();
+  const recordView = useRecordResourceView();
   const { data: gameResources = [], isLoading: isLoadingGames } =
     useGameResources({ enabled: activeTab === "games" });
+
+  const launchGameResource = async (resourceId: string) => {
+    const result = await openResourceExternally(resourceId);
+    if (result.success) {
+      trackDownload.mutate(resourceId);
+      recordView.mutate(resourceId);
+    } else {
+      setOpenError(result.error);
+    }
+  };
 
   // Navigation sécurisée pour éviter l'erreur pathname
   const handlePress = (route: string) => {
@@ -266,12 +282,7 @@ export default function ChildExercisesScreen() {
                       key={resource.id}
                       delay={400 + index * 100}
                       style={styles.exerciseCard}
-                      onPress={() =>
-                        setActiveViewer({
-                          resourceId: resource.id,
-                          resourceTitle: resource.title,
-                        })
-                      }
+                      onPress={() => launchGameResource(resource.id)}
                     >
                       <View style={styles.exerciseContent}>
                         <View
@@ -360,14 +371,25 @@ export default function ChildExercisesScreen() {
         </View>
       </ScrollView>
 
-      {activeViewer && (
-        <WebViewViewer
-          visible
-          resourceId={activeViewer.resourceId}
-          resourceTitle={activeViewer.resourceTitle}
-          onClose={() => setActiveViewer(null)}
-        />
-      )}
+      <Modal
+        visible={!!openError}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOpenError(null)}
+      >
+        <View style={styles.errorModalOverlay}>
+          <View style={styles.errorModalContent}>
+            <Text style={styles.errorModalTitle}>Ouverture impossible</Text>
+            <Text style={styles.errorModalMessage}>{openError}</Text>
+            <TouchableOpacity
+              style={styles.errorModalBtn}
+              onPress={() => setOpenError(null)}
+            >
+              <Text style={styles.errorModalBtnText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -555,5 +577,44 @@ const createStyles = (colors: ThemeColors) =>
       letterSpacing: 0.8,
       marginBottom: 10,
       marginTop: 4,
+    },
+    errorModalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 24,
+    },
+    errorModalContent: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      padding: 24,
+      width: "100%",
+      alignItems: "center",
+    },
+    errorModalTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      marginBottom: 8,
+    },
+    errorModalMessage: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+      marginBottom: 20,
+      lineHeight: 20,
+    },
+    errorModalBtn: {
+      paddingVertical: 12,
+      paddingHorizontal: 32,
+      backgroundColor: colors.accent,
+      borderRadius: 20,
+    },
+    errorModalBtnText: {
+      color: "#FFFFFF",
+      fontSize: 15,
+      fontWeight: "600",
     },
   });

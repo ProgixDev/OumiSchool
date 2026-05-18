@@ -3,7 +3,11 @@ import { View, Text, StyleSheet, Pressable, TextInput } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft, Star, Trophy, CheckCircle } from "lucide-react-native";
-import Animated, { FadeInDown, ZoomIn, ZoomOut } from "react-native-reanimated";
+import Animated, {
+  FadeInDown,
+  ZoomIn,
+  ZoomOut,
+} from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 
 import { COLORS } from "@/config/colors";
@@ -79,12 +83,23 @@ export default function FrenchConjugationGame() {
   );
   const [totalQuestions] = useState(8);
   const [questions, setQuestions] = useState<typeof VERBS>([]);
+  const [gameOver, setGameOver] = useState(false);
 
   useEffect(() => {
     // Shuffle and select questions
     const shuffled = [...VERBS].sort(() => Math.random() - 0.5);
     setQuestions(shuffled.slice(0, totalQuestions));
   }, [totalQuestions]);
+
+  const resetGame = () => {
+    setScore(0);
+    setCurrentQuestion(0);
+    setUserAnswer("");
+    setShowFeedback(null);
+    setGameOver(false);
+    const shuffled = [...VERBS].sort(() => Math.random() - 0.5);
+    setQuestions(shuffled.slice(0, totalQuestions));
+  };
 
   const currentVerb = questions[currentQuestion];
 
@@ -105,12 +120,15 @@ export default function FrenchConjugationGame() {
       setUserAnswer("");
       if (currentQuestion + 1 < totalQuestions) {
         setCurrentQuestion(currentQuestion + 1);
-      } else if (childId) {
-        recordActivity.mutate({
-          activityType: "game",
-          score: isCorrect ? score + 10 : score,
-          notes: "french-conjugation",
-        });
+      } else {
+        if (childId) {
+          recordActivity.mutate({
+            activityType: "game",
+            score: isCorrect ? score + 10 : score,
+            notes: "french-conjugation",
+          });
+        }
+        setGameOver(true);
       }
     }, 1500);
   };
@@ -223,6 +241,38 @@ export default function FrenchConjugationGame() {
           </Animated.View>
         )}
       </View>
+
+      {gameOver && (
+        <Animated.View entering={ZoomIn.springify()} style={styles.winOverlay}>
+          <View style={styles.winCard}>
+            <Trophy size={64} color="#FBBF24" />
+            <Text style={styles.winTitle}>Bravo ! 🎉</Text>
+            <Text style={styles.winMessage}>
+              Tu as terminé le jeu avec {score} points !
+            </Text>
+            <View style={styles.winButtons}>
+              <Pressable
+                onPress={resetGame}
+                style={({ pressed }) => [
+                  styles.playAgainButton,
+                  pressed && styles.buttonPressed,
+                ]}
+              >
+                <Text style={styles.playAgainText}>Rejouer</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.back()}
+                style={({ pressed }) => [
+                  styles.backToMenuButton,
+                  pressed && styles.buttonPressed,
+                ]}
+              >
+                <Text style={styles.backToMenuText}>Retour</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Animated.View>
+      )}
     </SafeAreaView>
   );
 }
@@ -403,5 +453,68 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 24,
       color: "white",
       textAlign: "center",
+    },
+    winOverlay: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: "rgba(0,0,0,0.7)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 24,
+    },
+    winCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 32,
+      padding: 32,
+      alignItems: "center",
+      gap: 20,
+      width: "100%",
+      maxWidth: 400,
+    },
+    winTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 36,
+      color: colors.textPrimary,
+    },
+    winMessage: {
+      fontFamily: FONTS.secondary,
+      fontSize: 18,
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
+    winButtons: {
+      flexDirection: "row",
+      gap: 12,
+      width: "100%",
+    },
+    playAgainButton: {
+      flex: 1,
+      backgroundColor: "#EC4899",
+      paddingVertical: 16,
+      borderRadius: 20,
+      alignItems: "center",
+    },
+    backToMenuButton: {
+      flex: 1,
+      backgroundColor: COLORS.secondary[200],
+      paddingVertical: 16,
+      borderRadius: 20,
+      alignItems: "center",
+    },
+    buttonPressed: {
+      transform: [{ scale: 0.95 }],
+    },
+    playAgainText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: "white",
+    },
+    backToMenuText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
     },
   });

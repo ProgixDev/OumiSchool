@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Pressable,
   Animated as RNAnimated,
+  ScrollView,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -35,12 +36,21 @@ export default function MathAdditionGame() {
     null,
   );
   const [totalQuestions] = useState(10);
+  const [gameOver, setGameOver] = useState(false);
 
   const scaleAnim = new RNAnimated.Value(1);
 
   useEffect(() => {
     generateQuestion();
   }, []);
+
+  const resetGame = () => {
+    setScore(0);
+    setCurrentQuestion(0);
+    setGameOver(false);
+    setShowFeedback(null);
+    generateQuestion();
+  };
 
   const generateQuestion = () => {
     const n1 = Math.floor(Math.random() * 50) + 1;
@@ -93,12 +103,15 @@ export default function MathAdditionGame() {
       if (currentQuestion + 1 < totalQuestions) {
         setCurrentQuestion(currentQuestion + 1);
         generateQuestion();
-      } else if (childId) {
-        recordActivity.mutate({
-          activityType: "game",
-          score: isCorrect ? score + 10 : score,
-          notes: "math-addition",
-        });
+      } else {
+        if (childId) {
+          recordActivity.mutate({
+            activityType: "game",
+            score: isCorrect ? score + 10 : score,
+            notes: "math-addition",
+          });
+        }
+        setGameOver(true);
       }
     }, 1000);
   };
@@ -129,7 +142,11 @@ export default function MathAdditionGame() {
         </View>
       </LinearGradient>
 
-      <View style={styles.content}>
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.contentInner}
+        showsVerticalScrollIndicator={false}
+      >
         <Animated.View
           key={`question-${currentQuestion}`}
           entering={FadeInDown.springify()}
@@ -150,6 +167,7 @@ export default function MathAdditionGame() {
             <Animated.View
               key={`${currentQuestion}-${option}`}
               entering={ZoomIn.delay(100 * index).springify()}
+              style={styles.optionWrapper}
             >
               <Pressable
                 onPress={() => handleAnswer(option)}
@@ -196,7 +214,39 @@ export default function MathAdditionGame() {
             )}
           </Animated.View>
         )}
-      </View>
+      </ScrollView>
+
+      {gameOver && (
+        <Animated.View entering={ZoomIn.springify()} style={styles.winOverlay}>
+          <View style={styles.winCard}>
+            <Trophy size={64} color="#FBBF24" />
+            <Text style={styles.winTitle}>Bravo ! 🎉</Text>
+            <Text style={styles.winMessage}>
+              Tu as terminé le jeu avec {score} points !
+            </Text>
+            <View style={styles.winButtons}>
+              <Pressable
+                onPress={resetGame}
+                style={({ pressed }) => [
+                  styles.playAgainButton,
+                  pressed && styles.buttonPressed,
+                ]}
+              >
+                <Text style={styles.playAgainText}>Rejouer</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.back()}
+                style={({ pressed }) => [
+                  styles.backToMenuButton,
+                  pressed && styles.buttonPressed,
+                ]}
+              >
+                <Text style={styles.backToMenuText}>Retour</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Animated.View>
+      )}
     </SafeAreaView>
   );
 }
@@ -260,7 +310,10 @@ const createStyles = (colors: ThemeColors) =>
     },
     content: {
       flex: 1,
+    },
+    contentInner: {
       padding: 24,
+      paddingBottom: 48,
     },
     questionCard: {
       backgroundColor: colors.surface,
@@ -303,12 +356,15 @@ const createStyles = (colors: ThemeColors) =>
     optionsContainer: {
       flexDirection: "row",
       flexWrap: "wrap",
-      gap: 16,
+      gap: 12,
       justifyContent: "center",
+    },
+    optionWrapper: {
+      width: "47%",
     },
     optionButton: {
       backgroundColor: colors.surface,
-      width: 150,
+      width: "100%",
       height: 80,
       borderRadius: 20,
       justifyContent: "center",
@@ -352,5 +408,68 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: FONTS.fredoka,
       fontSize: 20,
       color: "white",
+    },
+    winOverlay: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: "rgba(0,0,0,0.7)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 24,
+    },
+    winCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 32,
+      padding: 32,
+      alignItems: "center",
+      gap: 20,
+      width: "100%",
+      maxWidth: 400,
+    },
+    winTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 36,
+      color: colors.textPrimary,
+    },
+    winMessage: {
+      fontFamily: FONTS.secondary,
+      fontSize: 18,
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
+    winButtons: {
+      flexDirection: "row",
+      gap: 12,
+      width: "100%",
+    },
+    playAgainButton: {
+      flex: 1,
+      backgroundColor: "#3B82F6",
+      paddingVertical: 16,
+      borderRadius: 20,
+      alignItems: "center",
+    },
+    backToMenuButton: {
+      flex: 1,
+      backgroundColor: "#E2E8F0",
+      paddingVertical: 16,
+      borderRadius: 20,
+      alignItems: "center",
+    },
+    buttonPressed: {
+      transform: [{ scale: 0.95 }],
+    },
+    playAgainText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: "white",
+    },
+    backToMenuText: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      color: colors.textPrimary,
     },
   });
