@@ -240,7 +240,7 @@ Tapping a self-directed session opens the lesson with its list of manuals/exerci
 
 ---
 
-### [ ] 16. Interactive resource opening tracked in child's progression
+### [x] 16. Interactive resource opening tracked in child's progression
 **What client said:** "quand l'enfant le fait, ça s'enregistre dans sa progression. Je pense que quand le parent planifie la session d'apprentissage de l'enfant pour telle heure, quand l'enfant le fait, ça s'enregistre dans sa progression, tout simplement."
 **What it means:** When a child taps "Lancer" on an interactive resource and it opens in the browser, the app must record that the child completed/viewed that resource. This progress must feed into their progression tracking and session completion status. Currently nothing is recorded after the browser opens.
 **How to access in app:**

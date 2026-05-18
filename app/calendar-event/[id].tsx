@@ -91,6 +91,12 @@ export default function CalendarEventDetailScreen() {
   const trackDownload = useTrackResourceDownload();
   const recordView = useRecordResourceView();
   const [openError, setOpenError] = useState<string | null>(null);
+  const [viewedIds, setViewedIds] = useState<Set<string>>(() => new Set());
+
+  const totalResources = event?.resources?.length ?? 0;
+  const viewedCount = viewedIds.size;
+  const allViewed = totalResources > 0 && viewedCount >= totalResources;
+  const inProgress = !event?.completed && viewedCount > 0 && !allViewed;
 
   const subject = event?.subjectId ? subjectMap.get(event.subjectId) : null;
   const accentColor = subject?.color ?? colors.accent;
@@ -132,6 +138,25 @@ export default function CalendarEventDetailScreen() {
     if (result.success) {
       trackDownload.mutate(resource.id);
       recordView.mutate(resource.id);
+
+      setViewedIds((prev) => {
+        if (prev.has(resource.id)) return prev;
+        const next = new Set(prev);
+        next.add(resource.id);
+
+        // Auto-complete event when all resources have been launched
+        if (
+          event &&
+          !event.completed &&
+          totalResources > 0 &&
+          next.size >= totalResources
+        ) {
+          updateMutation
+            .mutateAsync({ id: event.id, body: { completed: true } })
+            .catch(() => undefined);
+        }
+        return next;
+      });
     } else {
       setOpenError(result.error);
     }
@@ -169,12 +194,18 @@ export default function CalendarEventDetailScreen() {
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>Session autonome</Text>
-          {event.completed && (
+          {event.completed ? (
             <View style={styles.doneBadge}>
               <CheckCircle size={12} color="#10B981" />
               <Text style={styles.doneBadgeText}>Terminée</Text>
             </View>
-          )}
+          ) : inProgress ? (
+            <View style={styles.inProgressBadge}>
+              <Text style={styles.inProgressBadgeText}>
+                En cours · {viewedCount}/{totalResources}
+              </Text>
+            </View>
+          ) : null}
         </View>
         <View style={{ width: 40 }} />
       </View>
@@ -318,31 +349,41 @@ export default function CalendarEventDetailScreen() {
             <Text style={styles.sectionLabel}>
               {event.lesson ? "Ressources supplémentaires" : "Ressources"}
             </Text>
-            {(event.resources ?? []).map((r) => (
-              <View key={r.id} style={styles.resourceCard}>
-                <View
-                  style={[
-                    styles.resourceIcon,
-                    { backgroundColor: accentColor + "18" },
-                  ]}
-                >
-                  {resourceTypeIcon(r.type, accentColor)}
+            {(event.resources ?? []).map((r) => {
+              const isViewed = viewedIds.has(r.id);
+              return (
+                <View key={r.id} style={styles.resourceCard}>
+                  <View
+                    style={[
+                      styles.resourceIcon,
+                      { backgroundColor: accentColor + "18" },
+                    ]}
+                  >
+                    {resourceTypeIcon(r.type, accentColor)}
+                  </View>
+                  <View style={styles.resourceInfo}>
+                    <Text style={styles.resourceTitle} numberOfLines={1}>
+                      {r.title}
+                    </Text>
+                    <Text style={styles.resourceSubject}>{r.subject}</Text>
+                  </View>
+                  {isViewed && (
+                    <View style={styles.viewedBadge}>
+                      <CheckCircle size={14} color="#10B981" />
+                    </View>
+                  )}
+                  <TouchableOpacity
+                    style={[styles.launchBtn, { backgroundColor: accentColor }]}
+                    onPress={() => launchResource(r)}
+                  >
+                    <Play size={14} color="#fff" />
+                    <Text style={styles.launchBtnText}>
+                      {isViewed ? "Relancer" : "Lancer"}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
-                <View style={styles.resourceInfo}>
-                  <Text style={styles.resourceTitle} numberOfLines={1}>
-                    {r.title}
-                  </Text>
-                  <Text style={styles.resourceSubject}>{r.subject}</Text>
-                </View>
-                <TouchableOpacity
-                  style={[styles.launchBtn, { backgroundColor: accentColor }]}
-                  onPress={() => launchResource(r)}
-                >
-                  <Play size={14} color="#fff" />
-                  <Text style={styles.launchBtnText}>Lancer</Text>
-                </TouchableOpacity>
-              </View>
-            ))}
+              );
+            })}
           </View>
         )}
 
@@ -435,6 +476,26 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 12,
       fontFamily: FONTS.secondary,
       color: "#10B981",
+    },
+    inProgressBadge: {
+      backgroundColor: "#F59E0B22",
+      borderRadius: 12,
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+    },
+    inProgressBadgeText: {
+      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      color: "#B45309",
+      fontWeight: "600",
+    },
+    viewedBadge: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: "#10B98118",
     },
     subjectBadge: {
       flexDirection: "row",
