@@ -10,6 +10,8 @@ import {
   FlaskConical,
   BookOpen,
   Flame,
+  Gamepad2,
+  GraduationCap,
 } from "lucide-react-native";
 
 import { FONTS } from "@/config/fonts";
@@ -47,8 +49,17 @@ export default function ChildProgressScreen() {
   const { data: profile } = useProfile();
   const childId = profile?.child?.id ?? "";
   const { data: performanceData } = usePerformance(childId);
-  const { data: activitiesData = [] } = useActivities(childId, 10);
+  const { data: activitiesData = [] } = useActivities(childId, 50);
   const { data: recommendationsData } = useRecommendations(childId);
+
+  const gamesPlayed = activitiesData.filter(
+    (a) => a.activityType === "game",
+  ).length;
+  const lessonsCompleted = activitiesData.filter(
+    (a) => a.activityType === "lesson",
+  ).length;
+  const sessionCount = performanceData?.sessionCount ?? 0;
+  const streakDays = performanceData?.learningStreakDays ?? 0;
   const recommendations = recommendationsData?.recommendations ?? [];
   const subjectNameById = new Map(
     recommendations.map((item) => [item.subjectId, item.subjectName]),
@@ -70,28 +81,40 @@ export default function ChildProgressScreen() {
 
   const badges = [
     {
-      id: 1,
-      Icon: Flame,
-      label: `${Math.round(performanceData?.attendanceRate ?? 0)}% présence`,
-      earned: (performanceData?.attendanceRate ?? 0) >= 70,
+      id: "sessions",
+      Icon: GraduationCap,
+      label: `${sessionCount} séances`,
+      earned: sessionCount >= 1,
     },
     {
-      id: 2,
+      id: "lessons",
+      Icon: BookOpen,
+      label: `${lessonsCompleted} leçons`,
+      earned: lessonsCompleted >= 5,
+    },
+    {
+      id: "games",
+      Icon: Gamepad2,
+      label: `${gamesPlayed} jeux`,
+      earned: gamesPlayed >= 3,
+    },
+    {
+      id: "streak",
+      Icon: Flame,
+      label: `${streakDays}j d'affilée`,
+      earned: streakDays >= 3,
+    },
+    {
+      id: "score60",
       Icon: Star,
-      label: `${Math.round(performanceData?.avgScore ?? 0)} pts`,
+      label: `${Math.round(performanceData?.avgScore ?? 0)}% moyenne`,
       earned: (performanceData?.avgScore ?? 0) >= 60,
     },
     {
-      id: 3,
+      id: "champion",
       Icon: Trophy,
-      label: "Champion",
+      label: "Champion 85%+",
       earned: (performanceData?.avgScore ?? 0) >= 85,
-    },
-    {
-      id: 4,
-      Icon: BookOpen,
-      label: `${activitiesData.length} activités`,
-      earned: activitiesData.length >= 5,
     },
   ];
 

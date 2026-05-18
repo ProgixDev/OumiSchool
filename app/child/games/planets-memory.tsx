@@ -12,6 +12,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { type ThemeColors } from "@/constants/theme";
 import { useProfile } from "@/hooks/api/auth";
 import { useRecordActivity } from "@/hooks/api/performance";
+import { useSubjects } from "@/hooks/api/subjects";
 
 const PLANETS = [
   { id: 1, name: "Mercure", emoji: "☿️", color: "#94A3B8" },
@@ -39,6 +40,11 @@ export default function PlanetsMemoryGame() {
   const { data: profile } = useProfile();
   const childId = profile?.child?.id ?? "";
   const recordActivity = useRecordActivity(childId);
+  const { data: subjects = [] } = useSubjects();
+  const scienceSubjectId = useMemo(
+    () => subjects.find((s) => /sci/i.test(s.name))?.id,
+    [subjects],
+  );
   const [score, setScore] = useState(0);
   const [moves, setMoves] = useState(0);
   const [cards, setCards] = useState<Card[]>([]);
@@ -80,10 +86,13 @@ export default function PlanetsMemoryGame() {
         if (allMatched) {
           setGameWon(true);
           if (childId) {
+            const finalScore = score + 20;
+            const maxScore = (cards.length / 2) * 20;
             recordActivity.mutate({
               activityType: "game",
-              score: score + 20,
-              notes: "planets-memory",
+              title: "Mémoire des planètes",
+              subjectId: scienceSubjectId,
+              score: Math.round((finalScore / maxScore) * 100),
             });
           }
         }

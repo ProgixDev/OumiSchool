@@ -16,6 +16,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { type ThemeColors } from "@/constants/theme";
 import { useProfile } from "@/hooks/api/auth";
 import { useRecordActivity } from "@/hooks/api/performance";
+import { useSubjects } from "@/hooks/api/subjects";
 
 const VERBS = [
   {
@@ -75,6 +76,11 @@ export default function FrenchConjugationGame() {
   const { data: profile } = useProfile();
   const childId = profile?.child?.id ?? "";
   const recordActivity = useRecordActivity(childId);
+  const { data: subjects = [] } = useSubjects();
+  const frenchSubjectId = useMemo(
+    () => subjects.find((s) => /fran/i.test(s.name))?.id,
+    [subjects],
+  );
   const [score, setScore] = useState(0);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [userAnswer, setUserAnswer] = useState("");
@@ -122,10 +128,12 @@ export default function FrenchConjugationGame() {
         setCurrentQuestion(currentQuestion + 1);
       } else {
         if (childId) {
+          const finalScore = isCorrect ? score + 10 : score;
           recordActivity.mutate({
             activityType: "game",
-            score: isCorrect ? score + 10 : score,
-            notes: "french-conjugation",
+            title: "Conjugaison",
+            subjectId: frenchSubjectId,
+            score: Math.round((finalScore / (totalQuestions * 10)) * 100),
           });
         }
         setGameOver(true);

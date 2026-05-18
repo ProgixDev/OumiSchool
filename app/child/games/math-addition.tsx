@@ -18,6 +18,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { type ThemeColors } from "@/constants/theme";
 import { useProfile } from "@/hooks/api/auth";
 import { useRecordActivity } from "@/hooks/api/performance";
+import { useSubjects } from "@/hooks/api/subjects";
 
 export default function MathAdditionGame() {
   const router = useRouter();
@@ -26,6 +27,12 @@ export default function MathAdditionGame() {
   const { data: profile } = useProfile();
   const childId = profile?.child?.id ?? "";
   const recordActivity = useRecordActivity(childId);
+  const { data: subjects = [] } = useSubjects();
+  const mathSubjectId = useMemo(
+    () =>
+      subjects.find((s) => /math/i.test(s.name))?.id,
+    [subjects],
+  );
   const [score, setScore] = useState(0);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [num1, setNum1] = useState(0);
@@ -105,10 +112,12 @@ export default function MathAdditionGame() {
         generateQuestion();
       } else {
         if (childId) {
+          const finalScore = isCorrect ? score + 10 : score;
           recordActivity.mutate({
             activityType: "game",
-            score: isCorrect ? score + 10 : score,
-            notes: "math-addition",
+            title: "Jeu d'addition",
+            subjectId: mathSubjectId,
+            score: Math.round((finalScore / (totalQuestions * 10)) * 100),
           });
         }
         setGameOver(true);

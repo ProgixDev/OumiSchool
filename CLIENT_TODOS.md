@@ -201,7 +201,7 @@ Tapping a self-directed session opens the lesson with its list of manuals/exerci
 
 ---
 
-### [ ] 13. Restore progress tracking + badges tied to real activity
+### [x] 13. Restore progress tracking + badges tied to real activity
 **What client said:** "l'espace progression a disparu. On voit un léger système de gamification mais je ne sais pas sur quoi se basent les badges, parce qu'il n'y a plus de jeux."
 **What it means:** The progress/progression section has disappeared. Badges exist but have no meaningful data source since games are gone. Progress must track: sessions completed, lessons done, games played. Badges must be earned through real activity.
 **How to access in app:**

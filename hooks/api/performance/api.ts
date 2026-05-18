@@ -24,6 +24,9 @@ export interface ChildPerformanceSummary {
   avgScore: number;
   attendanceRate: number;
   enrolledSubjects: string[];
+  studyTimeMinutes: number;
+  sessionCount: number;
+  learningStreakDays: number;
   subjectPerformance: SubjectPerformance[];
   recentActivities: PerformanceRecord[];
 }
@@ -46,9 +49,10 @@ export interface RecommendationsResponse {
 export interface RecordActivityPayload {
   subjectId?: string;
   activityType: string;
+  title: string;
   score?: number;
   attended?: boolean;
-  notes?: string;
+  recordedAt?: string;
 }
 
 export const performanceApi = {
