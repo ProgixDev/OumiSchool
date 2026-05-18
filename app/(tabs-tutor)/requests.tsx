@@ -278,7 +278,12 @@ export default function TutorRequestsScreen() {
         </View>
 
         {/* Tabs */}
-        <View style={styles.tabsContainer}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tabsContainer}
+          style={styles.tabsScroll}
+        >
           {tabs.map((tab) => (
             <Pressable
               key={tab.key}
@@ -286,6 +291,7 @@ export default function TutorRequestsScreen() {
               onPress={() => setSelectedTab(tab.key)}
             >
               <Text
+                numberOfLines={1}
                 style={[
                   styles.tabText,
                   selectedTab === tab.key && styles.tabTextActive,
@@ -300,7 +306,7 @@ export default function TutorRequestsScreen() {
               )}
             </Pressable>
           ))}
-        </View>
+        </ScrollView>
 
         {/* Liste des demandes */}
         <View style={styles.requestsList}>
@@ -564,21 +570,25 @@ const createStyles = (colors: ThemeColors) =>
     },
 
     // Tabs
+    tabsScroll: {
+      marginHorizontal: 24,
+      marginBottom: 20,
+      flexGrow: 0,
+    },
     tabsContainer: {
       flexDirection: "row",
       backgroundColor: colors.surfaceTertiary,
-      marginHorizontal: 24,
       borderRadius: 16,
       padding: 4,
-      marginBottom: 20,
+      gap: 4,
     },
     tab: {
-      flex: 1,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 6,
       paddingVertical: 10,
+      paddingHorizontal: 14,
       borderRadius: 12,
     },
     tabActive: {

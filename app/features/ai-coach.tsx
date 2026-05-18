@@ -1087,7 +1087,7 @@ export default function AICoachScreen() {
               </Animated.View>
             )}
 
-            {messages.length <= 2 && !isTyping && (
+            {messages.length <= 1 && !isTyping && (
               <Animated.View
                 entering={FadeInUp.delay(400).duration(600)}
                 style={{ marginTop: 8 }}

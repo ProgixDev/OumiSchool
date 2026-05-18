@@ -20,7 +20,6 @@ import {
   ThumbsUp,
   ThumbsDown,
   Check,
-  CheckCheck,
   FileDown,
 } from "lucide-react-native";
 import { COLORS } from "@/config/colors";
@@ -109,11 +108,13 @@ export function MessageBubble({
           <Sparkles size={14} color="#A78BFA" />
         </View>
       )}
-      <AnimatedPressable onPress={handlePress} style={animatedStyle}>
+      <AnimatedPressable
+        onPress={handlePress}
+        style={[animatedStyle, { maxWidth: "82%", flexShrink: 1 }]}
+      >
         <View
           style={[
             {
-              maxWidth: "82%",
               borderRadius: 16,
               padding: 10,
             },
@@ -242,12 +243,6 @@ export function MessageBubble({
           )}
         </View>
       </AnimatedPressable>
-
-      {isUser && (
-        <View style={{ marginLeft: 4, marginBottom: 2, alignSelf: "flex-end" }}>
-          <CheckCheck size={14} color="rgba(255,255,255,0.6)" />
-        </View>
-      )}
     </Animated.View>
   );
 }

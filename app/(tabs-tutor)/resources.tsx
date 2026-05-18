@@ -18,6 +18,7 @@ import {
 } from "react-native";
 import * as FileSystem from "expo-file-system";
 import { useLocalSearchParams } from "expo-router";
+import { useFocusEffect } from "@react-navigation/native";
 import * as Sharing from "expo-sharing";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -368,9 +369,17 @@ function ActivityModal({
   const entries = activity?.entries ?? [];
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View style={activityStyles.overlay}>
-        <View style={activityStyles.sheet}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
+      <Pressable style={activityStyles.overlay} onPress={onClose}>
+        <Pressable
+          style={activityStyles.sheet}
+          onPress={(e) => e.stopPropagation()}
+        >
           {/* ── Header ── */}
           <View style={activityStyles.header}>
             <View style={activityStyles.headerLeft}>
@@ -574,8 +583,8 @@ function ActivityModal({
               })
             )}
           </ScrollView>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }
@@ -888,6 +897,21 @@ export default function TutorResourcesScreen() {
     string | null
   >(null);
   const [isUpdating, setIsUpdating] = useState(false);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      return () => {
+        setShowStatusModal(false);
+        setShowShareModal(false);
+        setShowActivityModal(false);
+        setShowStatusDropdown(false);
+        setShowSubjectDropdown(false);
+        setModalVisible(false);
+        setActivityResource(null);
+        setSelectedResource(null);
+      };
+    }, []),
+  );
   const [isUploading, setIsUploading] = useState(false);
 
   useEffect(() => {
@@ -1423,42 +1447,58 @@ export default function TutorResourcesScreen() {
           </View>
         </View>
 
-        {/* ── Stats grid ── */}
+        {/* ── Stats grid (2x2) ── */}
         <View style={styles.statsGrid}>
           {isFirstLoad ? (
             <>
-              <StatCardSkeleton />
-              <StatCardSkeleton />
-              <StatCardSkeleton />
-              <StatCardSkeleton />
+              <View style={styles.statsRow2}>
+                <StatCardSkeleton />
+                <StatCardSkeleton />
+              </View>
+              <View style={styles.statsRow2}>
+                <StatCardSkeleton />
+                <StatCardSkeleton />
+              </View>
             </>
           ) : (
             <>
-              <View style={[styles.statCard, styles.statCardPrimary]}>
-                <BookOpen size={24} color="#6366F1" />
-                <Text style={styles.statNumber}>{stats.total}</Text>
-                <Text style={styles.statLabel}>Total</Text>
+              <View style={styles.statsRow2}>
+                <View style={[styles.statCard, styles.statCardPrimary]}>
+                  <BookOpen size={20} color="#6366F1" />
+                  <View style={styles.statTextCol}>
+                    <Text style={styles.statNumber}>{stats.total}</Text>
+                    <Text style={styles.statLabel}>Total</Text>
+                  </View>
+                </View>
+                <View style={styles.statCard}>
+                  <Check size={20} color="#10B981" />
+                  <View style={styles.statTextCol}>
+                    <Text style={[styles.statNumber, { color: "#10B981" }]}>
+                      {stats.published}
+                    </Text>
+                    <Text style={styles.statLabel}>Publiés</Text>
+                  </View>
+                </View>
               </View>
-              <View style={styles.statCard}>
-                <Check size={24} color="#10B981" />
-                <Text style={[styles.statNumber, { color: "#10B981" }]}>
-                  {stats.published}
-                </Text>
-                <Text style={styles.statLabel}>Publiés</Text>
-              </View>
-              <View style={styles.statCard}>
-                <FileText size={24} color="#F59E0B" />
-                <Text style={[styles.statNumber, { color: "#F59E0B" }]}>
-                  {stats.drafts}
-                </Text>
-                <Text style={styles.statLabel}>Brouillons</Text>
-              </View>
-              <View style={styles.statCard}>
-                <Download size={24} color="#6366F1" />
-                <Text style={[styles.statNumber, { color: "#6366F1" }]}>
-                  {stats.totalDownloads}
-                </Text>
-                <Text style={styles.statLabel}>Télécharg.</Text>
+              <View style={styles.statsRow2}>
+                <View style={styles.statCard}>
+                  <FileText size={20} color="#F59E0B" />
+                  <View style={styles.statTextCol}>
+                    <Text style={[styles.statNumber, { color: "#F59E0B" }]}>
+                      {stats.drafts}
+                    </Text>
+                    <Text style={styles.statLabel}>Brouillons</Text>
+                  </View>
+                </View>
+                <View style={styles.statCard}>
+                  <Download size={20} color="#6366F1" />
+                  <View style={styles.statTextCol}>
+                    <Text style={[styles.statNumber, { color: "#6366F1" }]}>
+                      {stats.totalDownloads}
+                    </Text>
+                    <Text style={styles.statLabel}>Télécharg.</Text>
+                  </View>
+                </View>
               </View>
             </>
           )}
@@ -1594,7 +1634,12 @@ export default function TutorResourcesScreen() {
       </ScrollView>
 
       {/* Status filter dropdown modal */}
-      <Modal visible={showStatusDropdown} transparent animationType="fade">
+      <Modal
+        visible={showStatusDropdown}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowStatusDropdown(false)}
+      >
         <Pressable
           style={styles.dropdownOverlay}
           onPress={() => setShowStatusDropdown(false)}
@@ -1637,7 +1682,12 @@ export default function TutorResourcesScreen() {
       </Modal>
 
       {/* Subject filter dropdown modal */}
-      <Modal visible={showSubjectDropdown} transparent animationType="fade">
+      <Modal
+        visible={showSubjectDropdown}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowSubjectDropdown(false)}
+      >
         <Pressable
           style={styles.dropdownOverlay}
           onPress={() => setShowSubjectDropdown(false)}
@@ -1679,9 +1729,24 @@ export default function TutorResourcesScreen() {
         </Pressable>
       </Modal>
 
-      <Modal visible={showStatusModal} transparent animationType="fade">
-        <View style={styles.centeredModalOverlay}>
-          <View style={styles.statusModal}>
+      <Modal
+        visible={showStatusModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isUpdating) setShowStatusModal(false);
+        }}
+      >
+        <Pressable
+          style={styles.centeredModalOverlay}
+          onPress={() => {
+            if (!isUpdating) setShowStatusModal(false);
+          }}
+        >
+          <Pressable
+            style={styles.statusModal}
+            onPress={(e) => e.stopPropagation()}
+          >
             <View style={styles.modalHeaderRow}>
               <Text style={styles.modalTitleText}>Changer le statut</Text>
               <TouchableOpacity
@@ -1793,11 +1858,16 @@ export default function TutorResourcesScreen() {
                 </TouchableOpacity>
               </View>
             )}
-          </View>
-        </View>
+          </Pressable>
+        </Pressable>
       </Modal>
 
-      <Modal visible={showShareModal} animationType="slide" transparent={true}>
+      <Modal
+        visible={showShareModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowShareModal(false)}
+      >
         <View style={styles.bottomSheetOverlay}>
           <KeyboardAvoidingView
             style={{ width: "100%" }}
@@ -2352,17 +2422,23 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 4,
     },
     statsGrid: {
-      flexDirection: "row",
       paddingHorizontal: 16,
-      gap: 10,
-      marginBottom: 16,
+      gap: 8,
+      marginBottom: 12,
+    },
+    statsRow2: {
+      flexDirection: "row",
+      gap: 8,
     },
     statCard: {
       flex: 1,
       backgroundColor: colors.surface,
-      borderRadius: 16,
-      padding: 14,
+      borderRadius: 12,
+      paddingVertical: 8,
+      paddingHorizontal: 10,
+      flexDirection: "row",
       alignItems: "center",
+      gap: 8,
       borderWidth: 1,
       borderColor: colors.border,
     },
@@ -2371,15 +2447,17 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.accent,
     },
     statNumber: {
-      fontSize: 22,
+      fontSize: 18,
       fontWeight: "bold",
       color: colors.textPrimary,
-      marginTop: 8,
     },
     statLabel: {
-      fontSize: 11,
+      fontSize: 10,
       color: colors.textSecondary,
-      marginTop: 2,
+      marginTop: 1,
+    },
+    statTextCol: {
+      flexShrink: 1,
     },
     revenueCard: {
       marginHorizontal: 20,
