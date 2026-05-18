@@ -303,7 +303,7 @@ async function buildSystemPrompt(
       let totalRecords = 0;
 
       for (const r of child.performanceRecords) {
-        if (r.score !== null) {
+        if (r.score !== null && r.subjectId !== null) {
           if (!subjectScores[r.subjectId])
             subjectScores[r.subjectId] = { total: 0, count: 0 };
           subjectScores[r.subjectId].total += r.score;

@@ -102,7 +102,9 @@ export async function refreshChildAggregates(
   const attended = Number(attendanceRows[0]?.attended ?? 0);
   const attendanceRate = total > 0 ? Math.round((attended / total) * 100) : 0;
 
-  const enrolledSubjects = distinctSubjects.map((d) => d.subjectId);
+  const enrolledSubjects = distinctSubjects
+    .map((d) => d.subjectId)
+    .filter((id): id is string => id !== null);
 
   await db.child.update({
     where: { id: childId },

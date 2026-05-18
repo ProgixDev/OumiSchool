@@ -268,7 +268,7 @@ export async function recordActivity(
     const record = await repo.createRecord(
       {
         childId,
-        subjectId: data.subjectId,
+        subjectId: data.subjectId ?? null,
         activityType: data.activityType,
         title: data.title,
         score: data.score,
