@@ -8,6 +8,7 @@ import {
   Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { useFocusEffect } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   User,
@@ -38,11 +39,27 @@ export default function ChildProfileScreen() {
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.auth.user);
   const logoutMutation = useLogout();
-  const { data: profile } = useProfile();
+  const { data: profile, refetch: refetchProfile } = useProfile();
   const childId = profile?.child?.id ?? "";
-  const { data: activitiesData = [] } = useActivities(childId, 100);
-  const { data: performanceData } = usePerformance(childId);
-  const { data: sessionsData = [] } = useSessions();
+  const { data: activitiesData = [], refetch: refetchActivities } =
+    useActivities(childId, 100);
+  const { data: performanceData, refetch: refetchPerformance } =
+    usePerformance(childId);
+  const { data: sessionsData = [], refetch: refetchSessions } = useSessions();
+
+  useFocusEffect(
+    React.useCallback(() => {
+      refetchProfile();
+      refetchActivities();
+      refetchPerformance();
+      refetchSessions();
+    }, [
+      refetchProfile,
+      refetchActivities,
+      refetchPerformance,
+      refetchSessions,
+    ]),
+  );
   const mySessionsCount = (
     Array.isArray(sessionsData) ? sessionsData : []
   ).filter(
