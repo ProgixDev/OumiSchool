@@ -255,8 +255,10 @@ export default function HomeScreen() {
         {/* Header simple */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.headerLabel}>OUMI&apos;SCHOOL</Text>
-            <Text style={styles.headerTitle}>Bonjour, {userName}</Text>
+            <Text style={styles.headerLabel}>Bonjour,</Text>
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              {userName}
+            </Text>
           </View>
           <View style={styles.headerActions}>
             <TouchableOpacity
@@ -415,15 +417,15 @@ const createStyles = (colors: ThemeColors) =>
     },
     headerLabel: {
       fontFamily: FONTS.secondary,
-      fontSize: 12,
-      color: colors.accent,
-      letterSpacing: 1.2,
-      fontWeight: "700",
-      marginBottom: 4,
+      fontSize: 16,
+      color: colors.textSecondary,
+      fontWeight: "400",
+      marginBottom: 2,
     },
     headerTitle: {
       fontFamily: FONTS.fredoka,
-      fontSize: 24,
+      fontSize: 26,
+      fontWeight: "700",
       color: colors.textPrimary,
     },
     headerActions: {

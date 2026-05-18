@@ -659,17 +659,6 @@ export default function AICoachScreen() {
     }
   };
 
-  const getRoleBadgeText = () => {
-    switch (user?.role) {
-      case "parent":
-        return "PARENT";
-      case "tutor":
-        return "TUTEUR";
-      default:
-        return "ÉLÈVE";
-    }
-  };
-
   const gradientColors = getGradientColors();
   const mode = getMode();
 
@@ -747,26 +736,6 @@ export default function AICoachScreen() {
                 >
                   {getHeaderTitle()}
                 </Text>
-                <View
-                  style={{
-                    paddingHorizontal: 6,
-                    paddingVertical: 1,
-                    borderRadius: 6,
-                    backgroundColor: "rgba(255,255,255,0.25)",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: FONTS.secondary,
-                      fontSize: 9,
-                      fontWeight: "700",
-                      color: COLORS.neutral.white,
-                      letterSpacing: 0.5,
-                    }}
-                  >
-                    {getRoleBadgeText()}
-                  </Text>
-                </View>
               </View>
               <Text
                 style={{

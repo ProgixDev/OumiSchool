@@ -40,6 +40,7 @@ import { ASSETS } from "@/config/assets";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { BrandingLogo } from "@/components/BrandingLogo";
 import { useTheme } from "@/hooks/use-theme";
+import { markOnboardingCompleted } from "@/utils/onboarding";
 
 const { width, height } = Dimensions.get("window");
 
@@ -119,7 +120,9 @@ export default function OnboardingScreen() {
         });
       });
     } else {
-      router.replace("/(auth)/sign-in");
+      markOnboardingCompleted().finally(() => {
+        router.replace("/(auth)/sign-in");
+      });
     }
   };
 
@@ -163,7 +166,9 @@ export default function OnboardingScreen() {
   });
 
   const handleSkip = () => {
-    router.replace("/(auth)/sign-in");
+    markOnboardingCompleted().finally(() => {
+      router.replace("/(auth)/sign-in");
+    });
   };
 
   const totalSteps = UNIFIED_FLOW.length;

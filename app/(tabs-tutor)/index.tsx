@@ -293,11 +293,10 @@ export default function TutorDashboardScreen() {
       >
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <Text style={styles.headerLabel}>MON ESPACE</Text>
-            <View style={styles.headerNameRow}>
-              <Text style={styles.headerGreeting}>Bonjour, </Text>
-              <Text style={styles.headerName}>{userName}</Text>
-            </View>
+            <Text style={styles.headerGreeting}>Bonjour,</Text>
+            <Text style={styles.headerName} numberOfLines={1}>
+              {userName}
+            </Text>
           </View>
           <View style={styles.headerActions}>
             <TouchableOpacity
@@ -335,8 +334,44 @@ export default function TutorDashboardScreen() {
           </View>
         </View>
 
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
+        <View style={styles.statsWrap}>
+          <View style={styles.statsRow}>
+            <View style={styles.statCard}>
+              <View style={[styles.statIcon, { backgroundColor: "#FEF3C7" }]}>
+                <Users size={20} color="#F59E0B" />
+              </View>
+              <View style={styles.statContent}>
+                <Text
+                  style={styles.statValue}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {students.length}
+                </Text>
+                <Text style={styles.statLabel} numberOfLines={1}>
+                  Élèves
+                </Text>
+              </View>
+            </View>
+            <View style={styles.statCard}>
+              <View style={[styles.statIcon, { backgroundColor: "#F0FDF4" }]}>
+                <Clock size={20} color="#10B981" />
+              </View>
+              <View style={styles.statContent}>
+                <Text
+                  style={styles.statValue}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {todaySessionsCount}
+                </Text>
+                <Text style={styles.statLabel} numberOfLines={1}>
+                  Aujourd{"'"}hui
+                </Text>
+              </View>
+            </View>
+          </View>
+          <View style={styles.statCardFull}>
             <View
               style={[styles.statIcon, { backgroundColor: colors.accentLight }]}
             >
@@ -352,40 +387,6 @@ export default function TutorDashboardScreen() {
               </Text>
               <Text style={styles.statLabel} numberOfLines={1}>
                 Cette semaine
-              </Text>
-            </View>
-          </View>
-          <View style={styles.statCard}>
-            <View style={[styles.statIcon, { backgroundColor: "#F0FDF4" }]}>
-              <Clock size={20} color="#10B981" />
-            </View>
-            <View style={styles.statContent}>
-              <Text
-                style={styles.statValue}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {todaySessionsCount}
-              </Text>
-              <Text style={styles.statLabel} numberOfLines={1}>
-                Aujourd{"'"}hui
-              </Text>
-            </View>
-          </View>
-          <View style={styles.statCard}>
-            <View style={[styles.statIcon, { backgroundColor: "#FEF3C7" }]}>
-              <Users size={20} color="#F59E0B" />
-            </View>
-            <View style={styles.statContent}>
-              <Text
-                style={styles.statValue}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {students.length}
-              </Text>
-              <Text style={styles.statLabel} numberOfLines={1}>
-                Élèves
               </Text>
             </View>
           </View>
@@ -704,33 +705,38 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: "700",
       color: "white",
     },
-    headerLabel: {
-      fontSize: 10,
-      fontWeight: "800",
-      color: colors.accent,
-      letterSpacing: 2,
-      marginBottom: 4,
-    },
-    headerNameRow: {
-      flexDirection: "row",
-      alignItems: "baseline",
-      flexWrap: "wrap",
-    },
     headerGreeting: {
-      fontSize: 26,
-      fontWeight: "300",
+      fontSize: 18,
+      fontWeight: "400",
       color: colors.textSecondary,
+      marginBottom: 2,
     },
-    headerName: { fontSize: 26, fontWeight: "800", color: colors.textPrimary },
+    headerName: {
+      fontSize: 26,
+      fontWeight: "800",
+      color: colors.textPrimary,
+    },
 
-    statsRow: {
-      flexDirection: "row",
+    statsWrap: {
       paddingHorizontal: 20,
       gap: 10,
       marginBottom: 24,
     },
+    statsRow: {
+      flexDirection: "row",
+      gap: 10,
+    },
     statCard: {
       flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 14,
+      flexDirection: "row",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    statCardFull: {
       backgroundColor: colors.surface,
       borderRadius: 16,
       padding: 14,
@@ -750,8 +756,8 @@ const createStyles = (colors: ThemeColors) =>
     statContent: {
       flex: 1,
     },
-    statValue: { fontSize: 18, fontWeight: "bold", color: colors.textPrimary },
-    statLabel: { fontSize: 10, color: colors.textSecondary },
+    statValue: { fontSize: 20, fontWeight: "bold", color: colors.textPrimary },
+    statLabel: { fontSize: 12, color: colors.textSecondary },
 
     section: {
       paddingHorizontal: 24,
