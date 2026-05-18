@@ -130,7 +130,13 @@ export default function MathAdditionGame() {
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <LinearGradient colors={["#3B82F6", "#2563EB"]} style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
+        <Pressable
+          onPress={() => router.back()}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Retour"
+          hitSlop={10}
+        >
           <ArrowLeft size={28} color="white" />
         </Pressable>
 
@@ -236,6 +242,8 @@ export default function MathAdditionGame() {
             <View style={styles.winButtons}>
               <Pressable
                 onPress={resetGame}
+                accessibilityRole="button"
+                accessibilityLabel="Rejouer"
                 style={({ pressed }) => [
                   styles.playAgainButton,
                   pressed && styles.buttonPressed,
@@ -245,6 +253,8 @@ export default function MathAdditionGame() {
               </Pressable>
               <Pressable
                 onPress={() => router.back()}
+                accessibilityRole="button"
+                accessibilityLabel="Retour au menu"
                 style={({ pressed }) => [
                   styles.backToMenuButton,
                   pressed && styles.buttonPressed,
@@ -264,7 +274,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: "#F0F9FF",
+      backgroundColor: colors.surface,
     },
     header: {
       paddingTop: 56,

@@ -26,6 +26,9 @@ export default function ChildSettingsScreen() {
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Retour"
+          hitSlop={8}
         >
           <ArrowLeft size={22} color={colors.textPrimary} />
         </TouchableOpacity>
@@ -64,6 +67,9 @@ export default function ChildSettingsScreen() {
                   colorScheme === opt.value && styles.themeOptionActive,
                 ]}
                 onPress={() => setTheme(opt.value)}
+                accessibilityRole="button"
+                accessibilityLabel={`Thème ${opt.label}`}
+                accessibilityState={{ selected: colorScheme === opt.value }}
               >
                 <Text
                   style={[
@@ -215,11 +221,5 @@ const createStyles = (colors: ThemeColors) =>
     },
     themeOptionTextActive: {
       color: "white",
-    },
-    versionText: {
-      fontSize: 12,
-      color: colors.divider,
-      textAlign: "center",
-      marginTop: 24,
     },
   });

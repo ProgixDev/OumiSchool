@@ -79,12 +79,20 @@ export default function MathFractionsLesson() {
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <LinearGradient colors={["#3B82F6", "#2563EB"]} style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
+        <Pressable
+          onPress={() => router.back()}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Retour"
+          hitSlop={10}
+        >
           <ArrowLeft size={28} color="white" />
         </Pressable>
 
         <View style={styles.headerContent}>
-          <Text style={styles.title}>Les Fractions</Text>
+          <Text style={styles.title} numberOfLines={1}>
+            Les Fractions
+          </Text>
 
           <View style={styles.progressContainer}>
             <Text style={styles.progressText}>
@@ -244,7 +252,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: "#F0F9FF",
+      backgroundColor: colors.surface,
     },
     header: {
       paddingTop: 56,

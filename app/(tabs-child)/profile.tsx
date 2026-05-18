@@ -1,5 +1,12 @@
 import React, { useMemo } from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+  Alert,
+} from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -94,13 +101,21 @@ export default function ChildProfileScreen() {
         <AnimatedSection delay={100} style={styles.profileHeader}>
           <View style={styles.avatarWrapper}>
             <View style={styles.avatarInner}>
-              <User size={50} color={colors.accent} />
+              {user?.name ? (
+                <Text style={styles.avatarInitial}>
+                  {user.name.charAt(0).toUpperCase()}
+                </Text>
+              ) : (
+                <User size={50} color={colors.accent} />
+              )}
             </View>
           </View>
 
-          <Text style={styles.profileName}>{user?.name || "Élève"}</Text>
-          <Text style={styles.profileRole}>
-            {profile?.child?.name || user?.grade || "Élève"} •{" "}
+          <Text style={styles.profileName} numberOfLines={1}>
+            {user?.name || "Élève"}
+          </Text>
+          <Text style={styles.profileRole} numberOfLines={1}>
+            {profile?.child?.name || user?.grade || "Élève"} ·{" "}
             {Math.round(performanceData?.attendanceRate ?? 0)}% présence
           </Text>
 
@@ -139,6 +154,8 @@ export default function ChildProfileScreen() {
               <Pressable
                 key={index}
                 onPress={item.onPress}
+                accessibilityRole="button"
+                accessibilityLabel={item.title}
                 style={({ pressed }) => [
                   styles.menuItem,
                   pressed && styles.menuItemPressed,
@@ -146,7 +163,9 @@ export default function ChildProfileScreen() {
                 ]}
               >
                 <View style={styles.menuIconBox}>{item.icon}</View>
-                <Text style={styles.menuItemTitle}>{item.title}</Text>
+                <Text style={styles.menuItemTitle} numberOfLines={1}>
+                  {item.title}
+                </Text>
                 <ChevronRight size={18} color={colors.divider} />
               </Pressable>
             ))}
@@ -160,10 +179,25 @@ export default function ChildProfileScreen() {
               styles.logoutButton,
               pressed && styles.btnPressed,
             ]}
-            onPress={async () => {
-              await logoutMutation.mutateAsync().catch(() => {});
-              dispatch(clearPersistedAuth() as any);
-              router.replace("/sign-in");
+            accessibilityRole="button"
+            accessibilityLabel="Se déconnecter"
+            onPress={() => {
+              Alert.alert(
+                "Se déconnecter ?",
+                "Tu devras te reconnecter pour revenir.",
+                [
+                  { text: "Annuler", style: "cancel" },
+                  {
+                    text: "Déconnexion",
+                    style: "destructive",
+                    onPress: async () => {
+                      await logoutMutation.mutateAsync().catch(() => {});
+                      dispatch(clearPersistedAuth() as any);
+                      router.replace("/sign-in");
+                    },
+                  },
+                ],
+              );
             }}
           >
             <LogOut size={20} color="#EF4444" />
@@ -213,11 +247,20 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: "center",
       alignItems: "center",
     },
+    avatarInitial: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 38,
+      fontWeight: "800",
+      color: colors.accent,
+    },
     profileName: {
       fontFamily: FONTS.fredoka,
       fontSize: 24,
+      fontWeight: "700",
       color: colors.textPrimary,
       marginBottom: 4,
+      paddingHorizontal: 24,
+      textAlign: "center",
     },
     profileRole: {
       fontFamily: FONTS.secondary,

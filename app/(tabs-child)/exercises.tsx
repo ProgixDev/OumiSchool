@@ -158,26 +158,30 @@ export default function ChildExercisesScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* HEADER - STYLE DASHBOARD */}
+      {/* HEADER */}
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerLeft}>
           <View style={styles.welcomeRow}>
-            <Text style={styles.headerLabel}>OUMI&apos;SCHOOL</Text>
+            <Text style={styles.headerLabel}>APPRENDS</Text>
             <Sparkles
-              size={12}
+              size={14}
               color={COLORS.primary.DEFAULT}
-              style={{ marginLeft: 4 }}
+              style={{ marginLeft: 6 }}
             />
           </View>
-          <Text style={styles.userName}>Mes Activités</Text>
+          <Text style={styles.userName} numberOfLines={1}>
+            Mes activités
+          </Text>
         </View>
-        <View style={{ width: 42 }} />
       </View>
 
-      {/* TABS - STYLE MODERNE */}
+      {/* TABS */}
       <View style={styles.tabsContainer}>
         <Pressable
           onPress={() => setActiveTab("games")}
+          accessibilityRole="button"
+          accessibilityState={{ selected: activeTab === "games" }}
+          accessibilityLabel="Onglet Mini-jeux"
           style={[styles.tab, activeTab === "games" && styles.tabActive]}
         >
           <Text
@@ -191,6 +195,9 @@ export default function ChildExercisesScreen() {
         </Pressable>
         <Pressable
           onPress={() => setActiveTab("lessons")}
+          accessibilityRole="button"
+          accessibilityState={{ selected: activeTab === "lessons" }}
+          accessibilityLabel="Onglet Leçons"
           style={[styles.tab, activeTab === "lessons" && styles.tabActive]}
         >
           <Text
@@ -238,7 +245,9 @@ export default function ChildExercisesScreen() {
                       >
                         {item.subject.toUpperCase()}
                       </Text>
-                      <Text style={styles.exerciseTitle}>{item.title}</Text>
+                      <Text style={styles.exerciseTitle} numberOfLines={1}>
+                        {item.title}
+                      </Text>
                       <Text
                         style={styles.exerciseDescription}
                         numberOfLines={1}
@@ -258,22 +267,26 @@ export default function ChildExercisesScreen() {
                 </BouncyCard>
               ))}
 
-              {(isLoadingGames || gameResources.length > 0) && (
-                <Text
-                  style={[
-                    styles.sectionLabel,
-                    { color: colors.textSecondary, marginTop: 8 },
-                  ]}
-                >
-                  Jeux interactifs
-                </Text>
-              )}
+              <Text
+                style={[
+                  styles.sectionLabel,
+                  { color: colors.textSecondary, marginTop: 8 },
+                ]}
+              >
+                Jeux interactifs
+              </Text>
               {isLoadingGames ? (
                 <ActivityIndicator
                   size="small"
                   color={colors.accent}
                   style={{ marginVertical: 12 }}
                 />
+              ) : gameResources.length === 0 ? (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyText}>
+                    Aucun jeu interactif pour le moment.
+                  </Text>
+                </View>
               ) : (
                 gameResources.map((resource, index) => {
                   const color = colorForSubject(resource.subject);
@@ -297,7 +310,7 @@ export default function ChildExercisesScreen() {
                           <Text style={[styles.exerciseSubject, { color }]}>
                             {resource.subject.toUpperCase()}
                           </Text>
-                          <Text style={styles.exerciseTitle}>
+                          <Text style={styles.exerciseTitle} numberOfLines={1}>
                             {resource.title}
                           </Text>
                           {resource.description ? (
@@ -377,18 +390,26 @@ export default function ChildExercisesScreen() {
         animationType="fade"
         onRequestClose={() => setOpenError(null)}
       >
-        <View style={styles.errorModalOverlay}>
-          <View style={styles.errorModalContent}>
+        <Pressable
+          style={styles.errorModalOverlay}
+          onPress={() => setOpenError(null)}
+        >
+          <Pressable
+            style={styles.errorModalContent}
+            onPress={(e) => e.stopPropagation()}
+          >
             <Text style={styles.errorModalTitle}>Ouverture impossible</Text>
             <Text style={styles.errorModalMessage}>{openError}</Text>
             <TouchableOpacity
               style={styles.errorModalBtn}
               onPress={() => setOpenError(null)}
+              accessibilityRole="button"
+              accessibilityLabel="Fermer"
             >
               <Text style={styles.errorModalBtnText}>OK</Text>
             </TouchableOpacity>
-          </View>
-        </View>
+          </Pressable>
+        </Pressable>
       </Modal>
     </SafeAreaView>
   );
@@ -396,15 +417,20 @@ export default function ChildExercisesScreen() {
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.surfaceSecondary },
+    container: { flex: 1, backgroundColor: colors.surface },
 
     header: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
       paddingHorizontal: 24,
-      paddingTop: 60,
+      paddingTop: 16,
       paddingBottom: 20,
+    },
+    headerLeft: {
+      flex: 1,
+      flexShrink: 1,
+      marginRight: 12,
     },
     welcomeRow: { flexDirection: "row", alignItems: "center" },
     headerLabel: {
@@ -417,31 +443,9 @@ const createStyles = (colors: ThemeColors) =>
     userName: {
       fontFamily: FONTS.fredoka,
       fontSize: 24,
+      fontWeight: "700",
       color: colors.textPrimary,
-      marginTop: 4,
-    },
-    headerActions: { flexDirection: "row", gap: 10 },
-    iconBtn: {
-      width: 42,
-      height: 42,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
-      justifyContent: "center",
-      alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    notifBadge: {
-      position: "absolute",
-      top: 10,
-      right: 10,
-      width: 7,
-      height: 7,
-      borderRadius: 4,
-      backgroundColor: "#EF4444",
-      zIndex: 1,
-      borderWidth: 1.5,
-      borderColor: "#FFF",
+      marginTop: 2,
     },
 
     // Tabs
@@ -503,57 +507,48 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: "center",
       alignItems: "center",
     },
-    exerciseInfo: { flex: 1 },
-    exerciseHeader: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: 4,
-    },
-    exerciseSubject: { fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
-    exerciseTime: { flexDirection: "row", alignItems: "center", gap: 4 },
-    exerciseTimeText: {
-      fontSize: 11,
-      color: colors.textMuted,
-      fontWeight: "600",
+    exerciseInfo: { flex: 1, minWidth: 0 },
+    exerciseSubject: {
+      fontFamily: FONTS.secondary,
+      fontSize: 10,
+      fontWeight: "800",
+      letterSpacing: 0.6,
+      marginBottom: 2,
     },
     exerciseTitle: {
       fontFamily: FONTS.fredoka,
       fontSize: 17,
+      fontWeight: "700",
       color: colors.textPrimary,
     },
     exerciseDescription: {
+      fontFamily: FONTS.secondary,
       fontSize: 13,
       color: colors.textSecondary,
       marginTop: 2,
     },
-
     playCircle: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       justifyContent: "center",
       alignItems: "center",
     },
-
-    progressRow: {
-      flexDirection: "row",
+    emptyState: {
+      paddingVertical: 24,
+      paddingHorizontal: 16,
       alignItems: "center",
-      gap: 10,
-      marginTop: 10,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      marginBottom: 16,
     },
-    progressBg: {
-      flex: 1,
-      height: 6,
-      backgroundColor: colors.surfaceTertiary,
-      borderRadius: 3,
-      overflow: "hidden",
-    },
-    progressFill: { height: "100%", borderRadius: 3 },
-    progressText: {
-      fontSize: 11,
-      fontWeight: "700",
-      color: colors.textSecondary,
+    emptyText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 13,
+      color: colors.textMuted,
+      textAlign: "center",
     },
 
     aiHint: {

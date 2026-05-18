@@ -18,6 +18,7 @@ import {
   CalendarCheck,
 } from "lucide-react-native";
 import { useRouter } from "expo-router";
+import { useFocusEffect } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { COLORS } from "@/config/colors";
 import { FONTS } from "@/config/fonts";
@@ -68,9 +69,17 @@ export default function ChildDashboard() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const user = useAppSelector((state) => state.auth.user);
-  const { data: sessionsData = [] } = useSessions();
-  const { data: calendarEventsData = [] } = useCalendarEvents();
+  const { data: sessionsData = [], refetch: refetchSessions } = useSessions();
+  const { data: calendarEventsData = [], refetch: refetchCalendar } =
+    useCalendarEvents();
   const subjectMap = useSubjectMap();
+
+  useFocusEffect(
+    React.useCallback(() => {
+      refetchSessions();
+      refetchCalendar();
+    }, [refetchSessions, refetchCalendar]),
+  );
   const [selectedDay, setSelectedDay] = useState(
     DAY_META[new Date().getDay()].jour,
   );
@@ -202,18 +211,19 @@ export default function ChildDashboard() {
     <SafeAreaView style={styles.container} edges={["top"]}>
       {/* HEADER */}
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerLeft}>
           <View style={styles.welcomeRow}>
-            <Text style={styles.headerLabel}>OUMI&apos;SCHOOL</Text>
+            <Text style={styles.headerGreeting}>Salut,</Text>
             <Sparkles
-              size={12}
+              size={14}
               color={COLORS.primary.DEFAULT}
-              style={{ marginLeft: 4 }}
+              style={{ marginLeft: 6 }}
             />
           </View>
-          <Text style={styles.userName}>Bonjour {user?.name || "Élève"}</Text>
+          <Text style={styles.userName} numberOfLines={1}>
+            {user?.name || "Élève"}
+          </Text>
         </View>
-        <View style={{ width: 42 }} />
       </View>
 
       <ScrollView
@@ -235,7 +245,7 @@ export default function ChildDashboard() {
                   : "AUCUN COURS À VENIR"}
               </Text>
             </View>
-            <Text style={styles.classMain}>
+            <Text style={styles.classMain} numberOfLines={2}>
               {nextLesson
                 ? `${nextLesson.subject} : ${nextLesson.title}`
                 : "Ton planning est à jour"}
@@ -252,7 +262,18 @@ export default function ChildDashboard() {
             </View>
             {nextLesson ? (
               <Pressable
-                style={styles.joinButton}
+                style={({ pressed }) => [
+                  styles.joinButton,
+                  pressed && { opacity: 0.85 },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  nextLesson.isSelfDirected
+                    ? "Voir ressources de la prochaine leçon"
+                    : nextLesson.meetingLink
+                      ? "Rejoindre le cours"
+                      : "Voir détails du prochain cours"
+                }
                 onPress={() => {
                   if (
                     nextLesson.isSelfDirected &&
@@ -288,24 +309,18 @@ export default function ChildDashboard() {
               style={[
                 styles.todayImage,
                 {
-                  backgroundColor: (nextLesson?.accent ?? "#6366F1") + "20",
-                  justifyContent: "center",
-                  alignItems: "center",
+                  backgroundColor: nextLesson
+                    ? "rgba(255,255,255,0.18)"
+                    : "rgba(255,255,255,0.12)",
                 },
               ]}
             >
               {nextLesson ? (
-                <Text
-                  style={{
-                    fontSize: 28,
-                    fontWeight: "700",
-                    color: nextLesson.accent ?? "#6366F1",
-                  }}
-                >
-                  {nextLesson.subject.charAt(0).toUpperCase()}
+                <Text style={styles.todayImageInitial}>
+                  {(nextLesson.subject || "?").charAt(0).toUpperCase()}
                 </Text>
               ) : (
-                <CalendarCheck size={32} color="#FFFFFF" />
+                <CalendarCheck size={30} color="white" />
               )}
             </View>
           </View>
@@ -313,22 +328,13 @@ export default function ChildDashboard() {
 
         {/* CALENDRIER & MODE */}
         <View style={styles.sectionContainer}>
-          <View style={styles.sectionHeader}>
+          <View style={styles.sectionTitleRow}>
             <Text style={styles.sectionTitle}>Mon emploi du temps</Text>
-            <View style={styles.weekNav}>
-              <Pressable onPress={() => setWeekOffset((o) => o - 1)}>
-                <ChevronLeft size={18} color={colors.textSecondary} />
-              </Pressable>
-              <Text style={styles.weekLabel}>
-                {PROGRAMME_SEMAINE[0].date}–{PROGRAMME_SEMAINE[6].date}
-              </Text>
-              <Pressable onPress={() => setWeekOffset((o) => o + 1)}>
-                <ChevronRight size={18} color={colors.textSecondary} />
-              </Pressable>
-            </View>
             <View style={styles.toggleContainer}>
               <Pressable
                 onPress={() => setViewMode("day")}
+                accessibilityRole="button"
+                accessibilityLabel="Vue par jour"
                 style={[
                   styles.toggleBtn,
                   viewMode === "day" && styles.toggleActive,
@@ -345,6 +351,8 @@ export default function ChildDashboard() {
               </Pressable>
               <Pressable
                 onPress={() => setViewMode("week")}
+                accessibilityRole="button"
+                accessibilityLabel="Vue par semaine"
                 style={[
                   styles.toggleBtn,
                   viewMode === "week" && styles.toggleActive,
@@ -361,6 +369,29 @@ export default function ChildDashboard() {
               </Pressable>
             </View>
           </View>
+          <View style={styles.weekNavRow}>
+            <Pressable
+              onPress={() => setWeekOffset((o) => o - 1)}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Semaine précédente"
+              style={styles.weekNavBtn}
+            >
+              <ChevronLeft size={18} color={colors.textSecondary} />
+            </Pressable>
+            <Text style={styles.weekLabel}>
+              {PROGRAMME_SEMAINE[0].date} – {PROGRAMME_SEMAINE[6].date}
+            </Text>
+            <Pressable
+              onPress={() => setWeekOffset((o) => o + 1)}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Semaine suivante"
+              style={styles.weekNavBtn}
+            >
+              <ChevronRight size={18} color={colors.textSecondary} />
+            </Pressable>
+          </View>
 
           {viewMode === "day" && (
             <ScrollView
@@ -371,6 +402,7 @@ export default function ChildDashboard() {
             >
               {PROGRAMME_SEMAINE.map((item, index) => {
                 const isActive = selectedDay === item.jour;
+                const isToday = isSameDate(item.fullDate, new Date());
                 return (
                   <Pressable
                     key={index}
@@ -378,10 +410,21 @@ export default function ChildDashboard() {
                       setSelectedDay(item.jour);
                       setViewMode("day");
                     }}
-                    style={[styles.calCard, isActive && styles.calCardActive]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${item.full} ${item.date}`}
+                    accessibilityState={{ selected: isActive }}
+                    style={[
+                      styles.calCard,
+                      isToday && !isActive && styles.calCardToday,
+                      isActive && styles.calCardActive,
+                    ]}
                   >
                     <Text
-                      style={[styles.calDay, isActive && styles.calTextActive]}
+                      style={[
+                        styles.calDay,
+                        isToday && !isActive && styles.calDayToday,
+                        isActive && styles.calTextActive,
+                      ]}
                     >
                       {item.jour}
                     </Text>
@@ -390,6 +433,9 @@ export default function ChildDashboard() {
                     >
                       {item.date}
                     </Text>
+                    {isToday && !isActive && (
+                      <View style={styles.calTodayDot} />
+                    )}
                   </Pressable>
                 );
               })}
@@ -455,22 +501,20 @@ export default function ChildDashboard() {
                         ]}
                       />
                       <View style={styles.lessonContent}>
-                        <View style={{ flex: 1 }}>
-                          <View
-                            style={{
-                              flexDirection: "row",
-                              alignItems: "center",
-                              gap: 6,
-                            }}
+                        <View style={styles.lessonInfo}>
+                          <Text
+                            style={[
+                              styles.subjectTag,
+                              { color: lesson.accent },
+                            ]}
+                            numberOfLines={1}
                           >
-                            <Text
-                              style={[
-                                styles.subjectTag,
-                                { color: lesson.accent },
-                              ]}
-                            >
-                              {lesson.subject}
-                            </Text>
+                            {lesson.subject}
+                          </Text>
+                          <Text style={styles.lessonTitle} numberOfLines={2}>
+                            {lesson.title}
+                          </Text>
+                          <View style={styles.lessonMetaRow}>
                             <View
                               style={[
                                 styles.autonomeBadge,
@@ -482,33 +526,25 @@ export default function ChildDashboard() {
                                   styles.autonomeBadgeText,
                                   { color: lesson.accent },
                                 ]}
+                                numberOfLines={1}
                               >
                                 {lesson.typeLabel}
+                              </Text>
+                            </View>
+                            <View style={styles.durationRow}>
+                              <Clock size={12} color={colors.textMuted} />
+                              <Text style={styles.durationText}>
+                                {lesson.duration}
                               </Text>
                             </View>
                             {lesson.isSelfDirected &&
                             lesson.hasLesson &&
                             lesson.lessonMaterialsCount > 0 ? (
-                              <Text
-                                style={[
-                                  styles.autonomeBadgeText,
-                                  {
-                                    color: colors.textMuted,
-                                    backgroundColor: "transparent",
-                                  },
-                                ]}
-                              >
-                                {lesson.lessonMaterialsCount} contenu
+                              <Text style={styles.materialsHint}>
+                                · {lesson.lessonMaterialsCount} contenu
                                 {lesson.lessonMaterialsCount > 1 ? "s" : ""}
                               </Text>
                             ) : null}
-                          </View>
-                          <Text style={styles.lessonTitle}>{lesson.title}</Text>
-                          <View style={styles.durationRow}>
-                            <Clock size={12} color={colors.textMuted} />
-                            <Text style={styles.durationText}>
-                              {lesson.duration}
-                            </Text>
                           </View>
                         </View>
                         <View
@@ -543,7 +579,13 @@ export default function ChildDashboard() {
             })
           ) : (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyText}>Rien de prévu</Text>
+              <View style={styles.emptyIconWrap}>
+                <CalendarCheck size={26} color={colors.accent} />
+              </View>
+              <Text style={styles.emptyTitle}>Rien de prévu</Text>
+              <Text style={styles.emptyText}>
+                Profite de cette pause pour revoir tes leçons.
+              </Text>
             </View>
           )}
         </View>
@@ -551,18 +593,24 @@ export default function ChildDashboard() {
         {/* ASSISTANT IA */}
         <View style={styles.coachWrapper}>
           <Pressable
-            style={styles.coachCard}
+            style={({ pressed }) => [
+              styles.coachCard,
+              pressed && styles.coachCardPressed,
+            ]}
             onPress={() => router.push("/features/ai-coach")}
+            accessibilityRole="button"
+            accessibilityLabel="Ouvrir l'assistant Oumi"
           >
             <View style={styles.coachIcon}>
               <Brain size={22} color="white" />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={styles.coachTextWrap}>
               <Text style={styles.coachTitle}>Une question difficile ?</Text>
-              <Text style={styles.coachSubtitle}>
+              <Text style={styles.coachSubtitle} numberOfLines={2}>
                 L&apos;assistant Oumi est là pour toi
               </Text>
             </View>
+            <ChevronRight size={20} color="rgba(255,255,255,0.85)" />
           </Pressable>
         </View>
       </ScrollView>
@@ -572,28 +620,33 @@ export default function ChildDashboard() {
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.surfaceSecondary },
+    container: { flex: 1, backgroundColor: colors.surface },
     header: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
       paddingHorizontal: 24,
-      paddingTop: 60,
+      paddingTop: 16,
       paddingBottom: 20,
     },
+    headerLeft: {
+      flex: 1,
+      flexShrink: 1,
+      marginRight: 12,
+    },
     welcomeRow: { flexDirection: "row", alignItems: "center" },
-    headerLabel: {
+    headerGreeting: {
       fontFamily: FONTS.secondary,
-      fontSize: 11,
-      color: colors.accent,
-      letterSpacing: 1.5,
-      fontWeight: "800",
+      fontSize: 16,
+      color: colors.textSecondary,
+      fontWeight: "400",
     },
     userName: {
       fontFamily: FONTS.fredoka,
-      fontSize: 22,
+      fontSize: 24,
+      fontWeight: "700",
       color: colors.textPrimary,
-      marginTop: 4,
+      marginTop: 2,
     },
     scrollBody: { paddingBottom: 100 },
 
@@ -608,9 +661,25 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: "center",
       overflow: "hidden",
     },
-    todayContent: { flex: 1.2, zIndex: 2 },
-    todayImageWrapper: { flex: 0.8, alignItems: "flex-end" },
-    todayImage: { width: 90, height: 90 },
+    todayContent: { flex: 1, zIndex: 2 },
+    todayImageWrapper: {
+      width: 78,
+      alignItems: "flex-end",
+      marginLeft: 12,
+    },
+    todayImage: {
+      width: 72,
+      height: 72,
+      borderRadius: 20,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    todayImageInitial: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 30,
+      fontWeight: "700",
+      color: "white",
+    },
     tagLive: {
       flexDirection: "row",
       alignItems: "center",
@@ -661,54 +730,85 @@ const createStyles = (colors: ThemeColors) =>
     },
 
     sectionContainer: { marginBottom: 20 },
-    sectionHeader: {
+    sectionTitleRow: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
       paddingHorizontal: 24,
-      marginBottom: 15,
+      marginBottom: 10,
+      gap: 12,
     },
     sectionTitle: {
+      flex: 1,
       fontFamily: FONTS.fredoka,
       fontSize: 18,
       color: colors.textPrimary,
     },
-    weekNav: {
+    weekNavRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 6,
+      justifyContent: "space-between",
+      paddingHorizontal: 24,
+      marginBottom: 12,
+    },
+    weekNavBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: "center",
+      alignItems: "center",
     },
     weekLabel: {
-      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      fontSize: 13,
       fontWeight: "700",
       color: colors.textSecondary,
-      minWidth: 55,
-      textAlign: "center",
+      letterSpacing: 0.3,
     },
     toggleContainer: {
       flexDirection: "row",
-      backgroundColor: colors.border,
-      borderRadius: 10,
+      backgroundColor: colors.surfaceTertiary,
+      borderRadius: 12,
       padding: 3,
     },
-    toggleBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-    toggleActive: { backgroundColor: colors.surface, elevation: 2 },
+    toggleBtn: {
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 9,
+    },
+    toggleActive: {
+      backgroundColor: colors.surface,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.06,
+      shadowRadius: 3,
+      elevation: 2,
+    },
     toggleText: {
+      fontFamily: FONTS.secondary,
       fontSize: 12,
       fontWeight: "700",
       color: colors.textSecondary,
     },
     toggleTextActive: { color: colors.accent },
 
-    calendarStrip: { paddingLeft: 24, paddingRight: 24, gap: 10 },
+    calendarStrip: { paddingLeft: 24, paddingRight: 24, gap: 8 },
     calCard: {
-      width: 55,
-      paddingVertical: 15,
+      width: 50,
+      paddingVertical: 12,
       backgroundColor: colors.surface,
-      borderRadius: 18,
+      borderRadius: 16,
       alignItems: "center",
       borderWidth: 1,
       borderColor: colors.border,
+      position: "relative",
+    },
+    calCardToday: {
+      borderColor: colors.accent,
+      borderWidth: 1.5,
     },
     calCardActive: {
       backgroundColor: colors.accent,
@@ -719,14 +819,27 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
       fontWeight: "700",
       textTransform: "uppercase",
+      letterSpacing: 0.5,
+    },
+    calDayToday: {
+      color: colors.accent,
     },
     calDate: {
+      fontFamily: FONTS.fredoka,
       fontSize: 18,
       fontWeight: "800",
       color: colors.textPrimary,
       marginTop: 4,
     },
     calTextActive: { color: "white" },
+    calTodayDot: {
+      position: "absolute",
+      bottom: 6,
+      width: 4,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.accent,
+    },
 
     timelineSection: { paddingHorizontal: 24 },
     dayHeader: { marginTop: 15, marginBottom: 12, alignItems: "flex-start" },
@@ -762,57 +875,109 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       backgroundColor: colors.surface,
       marginLeft: 10,
-      marginBottom: 20,
-      borderRadius: 20,
+      marginBottom: 16,
+      borderRadius: 18,
       flexDirection: "row",
       overflow: "hidden",
       borderWidth: 1,
       borderColor: colors.surfaceTertiary,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.04,
+      shadowRadius: 4,
       elevation: 1,
     },
-    lessonColorBar: { width: 6 },
+    lessonColorBar: { width: 5 },
     lessonContent: {
       flex: 1,
-      padding: 15,
+      padding: 14,
       flexDirection: "row",
       alignItems: "center",
+      gap: 12,
+    },
+    lessonInfo: {
+      flex: 1,
+      minWidth: 0,
     },
     subjectTag: {
+      fontFamily: FONTS.secondary,
       fontSize: 10,
       fontWeight: "800",
       marginBottom: 4,
       textTransform: "uppercase",
+      letterSpacing: 0.6,
     },
     lessonTitle: {
       fontFamily: FONTS.fredoka,
       fontSize: 15,
+      fontWeight: "600",
       color: colors.textPrimary,
+      marginBottom: 8,
+    },
+    lessonMetaRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: 8,
     },
     durationRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 5,
-      marginTop: 4,
+      gap: 4,
     },
     durationText: {
+      fontFamily: FONTS.secondary,
       fontSize: 11,
       color: colors.textMuted,
       fontWeight: "600",
     },
-    lessonThumb: { width: 45, height: 45, borderRadius: 10 },
+    materialsHint: {
+      fontFamily: FONTS.secondary,
+      fontSize: 11,
+      color: colors.textMuted,
+      fontWeight: "500",
+    },
+    lessonThumb: { width: 44, height: 44, borderRadius: 12 },
 
-    emptyState: { padding: 40, alignItems: "center" },
-    emptyText: { color: colors.textMuted, fontFamily: FONTS.secondary },
+    emptyState: {
+      paddingVertical: 32,
+      paddingHorizontal: 24,
+      alignItems: "center",
+      gap: 8,
+    },
+    emptyIconWrap: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 6,
+    },
+    emptyTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 16,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    emptyText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 13,
+      color: colors.textMuted,
+      textAlign: "center",
+    },
 
     autonomeBadge: {
-      borderRadius: 10,
-      paddingHorizontal: 7,
-      paddingVertical: 2,
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
     },
     autonomeBadgeText: {
-      fontSize: 10,
       fontFamily: FONTS.secondary,
-      fontWeight: "600" as const,
+      fontSize: 10,
+      fontWeight: "700",
     },
 
     coachWrapper: { paddingHorizontal: 24, marginTop: 10, paddingBottom: 40 },
@@ -824,6 +989,10 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: "center",
       gap: 14,
     },
+    coachCardPressed: {
+      opacity: 0.85,
+      transform: [{ scale: 0.985 }],
+    },
     coachIcon: {
       width: 48,
       height: 48,
@@ -832,11 +1001,19 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: "center",
       alignItems: "center",
     },
+    coachTextWrap: {
+      flex: 1,
+    },
     coachTitle: {
       fontFamily: FONTS.fredoka,
       fontSize: 16,
+      fontWeight: "700",
       color: "white",
       marginBottom: 2,
     },
-    coachSubtitle: { fontSize: 12, color: "rgba(255,255,255,0.8)" },
+    coachSubtitle: {
+      fontFamily: FONTS.secondary,
+      fontSize: 12,
+      color: "rgba(255,255,255,0.85)",
+    },
   });

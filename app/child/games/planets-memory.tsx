@@ -171,12 +171,20 @@ export default function PlanetsMemoryGame() {
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <LinearGradient colors={["#10B981", "#059669"]} style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
+        <Pressable
+          onPress={() => router.back()}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Retour"
+          hitSlop={10}
+        >
           <ArrowLeft size={28} color="white" />
         </Pressable>
 
         <View style={styles.headerContent}>
-          <Text style={styles.title}>Mémoire des Planètes</Text>
+          <Text style={styles.title} numberOfLines={1}>
+            Mémoire des Planètes
+          </Text>
 
           <View style={styles.statsRow}>
             <View style={styles.statBox}>
@@ -249,6 +257,8 @@ export default function PlanetsMemoryGame() {
             <View style={styles.winButtons}>
               <Pressable
                 onPress={resetGame}
+                accessibilityRole="button"
+                accessibilityLabel="Rejouer"
                 style={({ pressed }) => [
                   styles.playAgainButton,
                   pressed && styles.buttonPressed,
@@ -259,6 +269,8 @@ export default function PlanetsMemoryGame() {
 
               <Pressable
                 onPress={() => router.back()}
+                accessibilityRole="button"
+                accessibilityLabel="Retour au menu"
                 style={({ pressed }) => [
                   styles.backToMenuButton,
                   pressed && styles.buttonPressed,
@@ -281,7 +293,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: "#ECFDF5",
+      backgroundColor: colors.surface,
     },
     header: {
       paddingTop: 56,

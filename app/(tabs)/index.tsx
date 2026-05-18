@@ -254,7 +254,7 @@ export default function HomeScreen() {
       >
         {/* Header simple */}
         <View style={styles.header}>
-          <View>
+          <View style={styles.headerLeft}>
             <Text style={styles.headerLabel}>Bonjour,</Text>
             <Text style={styles.headerTitle} numberOfLines={1}>
               {userName}
@@ -415,6 +415,11 @@ const createStyles = (colors: ThemeColors) =>
       paddingTop: 20,
       paddingBottom: THEME.spacing.lg,
     },
+    headerLeft: {
+      flex: 1,
+      flexShrink: 1,
+      marginRight: 12,
+    },
     headerLabel: {
       fontFamily: FONTS.secondary,
       fontSize: 16,
@@ -424,7 +429,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     headerTitle: {
       fontFamily: FONTS.fredoka,
-      fontSize: 26,
+      fontSize: 24,
       fontWeight: "700",
       color: colors.textPrimary,
     },
@@ -541,6 +546,7 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: FONTS.fredoka,
       fontSize: 18,
       color: colors.textPrimary,
+      marginBottom: THEME.spacing.md,
     },
     seeAllText: {
       fontSize: 14,
@@ -672,7 +678,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.accent,
       borderRadius: THEME.radius.xl,
       padding: THEME.spacing.lg,
-      marginBottom: THEME.spacing.md,
+      marginBottom: THEME.spacing.lg,
     },
     coachIcon: {
       width: 48,
@@ -702,7 +708,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: "row",
       flexWrap: "wrap",
       gap: THEME.spacing.md,
-      marginTop: THEME.spacing.sm,
+      marginTop: THEME.spacing.md,
     },
     quickActionCard: {
       flex: 1,

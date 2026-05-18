@@ -143,12 +143,20 @@ export default function ScienceSolarSystemLesson() {
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <LinearGradient colors={["#10B981", "#059669"]} style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
+        <Pressable
+          onPress={() => router.back()}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Retour"
+          hitSlop={10}
+        >
           <ArrowLeft size={28} color="white" />
         </Pressable>
 
         <View style={styles.headerContent}>
-          <Text style={styles.title}>Le Système Solaire</Text>
+          <Text style={styles.title} numberOfLines={1}>
+            Le Système Solaire
+          </Text>
 
           <View style={styles.progressContainer}>
             <Text style={styles.progressText}>
@@ -319,7 +327,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: "#ECFDF5",
+      backgroundColor: colors.surface,
     },
     header: {
       paddingTop: 56,

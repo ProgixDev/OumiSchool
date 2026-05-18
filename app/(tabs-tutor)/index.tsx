@@ -670,7 +670,11 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: "space-between",
       alignItems: "center",
     },
-    headerLeft: {},
+    headerLeft: {
+      flex: 1,
+      flexShrink: 1,
+      marginRight: 12,
+    },
     headerActions: {
       flexDirection: "row",
       gap: 10,

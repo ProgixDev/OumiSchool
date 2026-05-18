@@ -66,11 +66,12 @@ export default function ChildProgressScreen() {
   );
 
   const subjectProgress = (performanceData?.subjectPerformance ?? []).map(
-    (item) => {
+    (item, index) => {
       const subject = item.subjectId
         ? (subjectNameById.get(item.subjectId) ?? "Matière")
         : "Général";
       return {
+        id: item.subjectId ?? `subject-${index}`,
         subject,
         progress: item.avgScore,
         Icon: iconForSubject(subject),
@@ -128,7 +129,10 @@ export default function ChildProgressScreen() {
       ACTIVITY_TYPE_LABELS[activity.activityType] ?? activity.activityType,
   }));
 
-  const overallProgress = Math.round(performanceData?.avgScore ?? 0);
+  const clamp = (n: number) => Math.max(0, Math.min(100, n));
+  const overallProgress = clamp(
+    Math.round(performanceData?.avgScore ?? 0),
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -139,13 +143,12 @@ export default function ChildProgressScreen() {
         {/* Header avec cercle de progression */}
         <View style={styles.header}>
           <View style={styles.headerTop}>
-            <View>
+            <View style={styles.headerLeft}>
               <Text style={styles.headerLabel}>PROGRESSION</Text>
-              <Text style={styles.headerTitle}>
+              <Text style={styles.headerTitle} numberOfLines={1}>
                 Bravo, {user?.name || "Élève"} !
               </Text>
             </View>
-            <View style={{ width: 42 }} />
           </View>
 
           <View style={styles.mainProgressContainer}>
@@ -170,6 +173,8 @@ export default function ChildProgressScreen() {
             {badges.map((badge) => (
               <View
                 key={badge.id}
+                accessibilityRole="image"
+                accessibilityLabel={`${badge.label} ${badge.earned ? "obtenu" : "verrouillé"}`}
                 style={[styles.badgeCard, !badge.earned && styles.badgeLocked]}
               >
                 <View
@@ -188,6 +193,7 @@ export default function ChildProgressScreen() {
                   />
                 </View>
                 <Text
+                  numberOfLines={2}
                   style={[
                     styles.badgeLabel,
                     !badge.earned && styles.badgeLabelLocked,
@@ -203,63 +209,87 @@ export default function ChildProgressScreen() {
         {/* Progression par matière - Design carte style photo */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Détail par matière</Text>
-          {subjectProgress.map((item, index) => (
-            <AnimatedSection key={item.subject} delay={200 + index * 100}>
-              <View style={styles.subjectCard}>
-                <View style={styles.subjectInfo}>
-                  <View
-                    style={[
-                      styles.miniIcon,
-                      { backgroundColor: colors.accentLight },
-                    ]}
-                  >
-                    <item.Icon size={18} color={colors.accent} />
-                  </View>
-                  <View style={styles.subjectTextContainer}>
-                    <Text style={styles.subjectName}>{item.subject}</Text>
-                    <View style={styles.subjectProgressRow}>
-                      <View style={styles.barContainer}>
-                        <View
-                          style={[
-                            styles.barFill,
-                            {
-                              width: `${item.progress}%`,
-                              backgroundColor: colors.accent,
-                            },
-                          ]}
-                        />
+          {subjectProgress.length > 0 ? (
+            subjectProgress.map((item, index) => {
+              const pct = clamp(Math.round(item.progress));
+              return (
+                <AnimatedSection key={item.id} delay={200 + index * 100}>
+                  <View style={styles.subjectCard}>
+                    <View style={styles.subjectInfo}>
+                      <View
+                        style={[
+                          styles.miniIcon,
+                          { backgroundColor: item.color + "1A" },
+                        ]}
+                      >
+                        <item.Icon size={18} color={item.color} />
                       </View>
-                      <Text style={styles.subjectValue}>{item.progress}%</Text>
+                      <View style={styles.subjectTextContainer}>
+                        <Text style={styles.subjectName} numberOfLines={1}>
+                          {item.subject}
+                        </Text>
+                        <View style={styles.subjectProgressRow}>
+                          <View style={styles.barContainer}>
+                            <View
+                              style={[
+                                styles.barFill,
+                                {
+                                  width: `${pct}%`,
+                                  backgroundColor: item.color,
+                                },
+                              ]}
+                            />
+                          </View>
+                          <Text style={styles.subjectValue}>{pct}%</Text>
+                        </View>
+                      </View>
                     </View>
                   </View>
-                </View>
-              </View>
-            </AnimatedSection>
-          ))}
+                </AnimatedSection>
+              );
+            })
+          ) : (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyText}>
+                Termine quelques sessions pour voir tes progrès par matière.
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* Activités récentes */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Activités récentes</Text>
 
-          {recentActivities.map((activity) => (
-            <View key={activity.id} style={styles.activityCard}>
-              <View style={styles.activityContent}>
-                <View
-                  style={[
-                    styles.activityDot,
-                    { backgroundColor: activity.color },
-                  ]}
-                />
-                <View style={styles.activityInfo}>
-                  <Text style={styles.activityTitle}>{activity.title}</Text>
-                  <Text style={styles.activityMeta}>
-                    {activity.typeLabel} • {activity.subject} • {activity.date}
-                  </Text>
+          {recentActivities.length > 0 ? (
+            recentActivities.map((activity) => (
+              <View key={activity.id} style={styles.activityCard}>
+                <View style={styles.activityContent}>
+                  <View
+                    style={[
+                      styles.activityDot,
+                      { backgroundColor: activity.color },
+                    ]}
+                  />
+                  <View style={styles.activityInfo}>
+                    <Text style={styles.activityTitle} numberOfLines={1}>
+                      {activity.title}
+                    </Text>
+                    <Text style={styles.activityMeta} numberOfLines={1}>
+                      {activity.typeLabel} · {activity.subject} ·{" "}
+                      {activity.date}
+                    </Text>
+                  </View>
                 </View>
               </View>
+            ))
+          ) : (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyText}>
+                Tes activités apparaîtront ici après ta première session.
+              </Text>
             </View>
-          ))}
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -274,7 +304,7 @@ const createStyles = (colors: ThemeColors) =>
     // Header
     header: {
       paddingHorizontal: 24,
-      paddingTop: 60,
+      paddingTop: 16,
       marginBottom: 24,
     },
     headerTop: {
@@ -283,33 +313,22 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: "flex-start",
       marginBottom: 20,
     },
+    headerLeft: {
+      flex: 1,
+    },
     headerLabel: {
       fontFamily: FONTS.secondary,
-      fontSize: 12,
-      color: colors.textMuted,
-      letterSpacing: 1.2,
-      fontWeight: "700",
+      fontSize: 11,
+      color: colors.accent,
+      letterSpacing: 1.5,
+      fontWeight: "800",
     },
     headerTitle: {
       fontFamily: FONTS.fredoka,
       fontSize: 24,
+      fontWeight: "700",
       color: colors.textPrimary,
-      marginTop: 2,
-    },
-    historyButton: {
-      flexDirection: "row",
-      alignItems: "center",
-      backgroundColor: colors.surfaceSecondary,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
-    },
-    historyButtonText: {
-      fontSize: 13,
-      color: colors.textSecondary,
-      marginRight: 4,
+      marginTop: 4,
     },
 
     mainProgressContainer: {
@@ -349,42 +368,31 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
       marginTop: 2,
     },
-    streakContainer: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-      marginTop: 16,
-      backgroundColor: "#FEF3C7",
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 25,
-    },
-    streakText: {
-      fontSize: 14,
-      fontWeight: "600",
-      color: "#92400E",
-    },
-
     // Sections
     section: {
       paddingHorizontal: 24,
       marginBottom: 28,
     },
-    sectionHeader: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: 16,
-    },
     sectionTitle: {
       fontFamily: FONTS.fredoka,
       fontSize: 18,
       color: colors.textPrimary,
+      marginBottom: 12,
     },
-    viewAll: {
-      fontSize: 14,
-      color: colors.accent,
-      fontWeight: "600",
+    emptyState: {
+      paddingVertical: 24,
+      paddingHorizontal: 16,
+      alignItems: "center",
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.surfaceTertiary,
+    },
+    emptyText: {
+      fontFamily: FONTS.secondary,
+      fontSize: 13,
+      color: colors.textMuted,
+      textAlign: "center",
     },
 
     // Badges
@@ -511,25 +519,4 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
     },
 
-    // View More Button
-    viewMoreButton: {
-      marginHorizontal: 24,
-      marginTop: 8,
-      marginBottom: 20,
-      backgroundColor: colors.surfaceSecondary,
-      paddingVertical: 14,
-      borderRadius: 25,
-      alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.surfaceTertiary,
-    },
-    viewMoreText: {
-      color: colors.accent,
-      fontSize: 14,
-      fontWeight: "600",
-    },
-    btnPressed: {
-      opacity: 0.7,
-      transform: [{ scale: 0.98 }],
-    },
   });

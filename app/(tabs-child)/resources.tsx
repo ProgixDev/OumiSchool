@@ -317,6 +317,8 @@ export default function ChildResourcesScreen() {
         <HapticPressable
           hapticType="light"
           onPress={() => setViewerResource(resource)}
+          accessibilityRole="button"
+          accessibilityLabel={`Ouvrir ${resource.title}`}
           style={styles.card}
         >
           {/* Type badge */}
@@ -354,7 +356,7 @@ export default function ChildResourcesScreen() {
   const renderEmptyState = () => (
     <View style={styles.emptyContainer}>
       <View style={styles.emptyIconWrapper}>
-        <BookOpen size={48} color="#C7D2FE" />
+        <BookOpen size={48} color={colors.accent} />
       </View>
       <Text style={styles.emptyTitle}>Ta bibliothèque est vide</Text>
       <Text style={styles.emptySubtitle}>
@@ -366,7 +368,7 @@ export default function ChildResourcesScreen() {
   const renderNoResults = () => (
     <View style={styles.emptyContainer}>
       <View style={styles.emptyIconWrapper}>
-        <Search size={48} color="#C7D2FE" />
+        <Search size={48} color={colors.accent} />
       </View>
       <Text style={styles.emptyTitle}>Aucun résultat</Text>
       <Text style={styles.emptySubtitle}>
@@ -515,17 +517,21 @@ export default function ChildResourcesScreen() {
     <SafeAreaView style={styles.container} edges={["top"]}>
       {/* Header */}
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerLeft}>
           <View style={styles.headerLabelRow}>
             <Sparkles size={13} color={colors.accent} />
-            <Text style={styles.headerLabel}>OUMI{"'"}SCHOOL</Text>
+            <Text style={styles.headerLabel}>BIBLIOTHÈQUE</Text>
           </View>
-          <Text style={styles.title}>Ma Bibliothèque</Text>
+          <Text style={styles.title} numberOfLines={1}>
+            Ma bibliothèque
+          </Text>
         </View>
         <View style={styles.headerActions}>
           <HapticPressable
             hapticType="light"
             onPress={() => refetch()}
+            accessibilityRole="button"
+            accessibilityLabel="Actualiser la bibliothèque"
             style={styles.iconBtn}
           >
             <BookMarked size={20} color={colors.accent} />
@@ -632,18 +638,28 @@ export default function ChildResourcesScreen() {
         animationType="fade"
         onRequestClose={() => setOpenError(null)}
       >
-        <View style={styles.errorModalOverlay}>
-          <View style={styles.errorModalContent}>
+        <TouchableOpacity
+          activeOpacity={1}
+          style={styles.errorModalOverlay}
+          onPress={() => setOpenError(null)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            style={styles.errorModalContent}
+            onPress={() => {}}
+          >
             <Text style={styles.errorModalTitle}>Ouverture impossible</Text>
             <Text style={styles.errorModalMessage}>{openError}</Text>
             <TouchableOpacity
               style={styles.errorModalBtn}
               onPress={() => setOpenError(null)}
+              accessibilityRole="button"
+              accessibilityLabel="Fermer"
             >
               <Text style={styles.errorModalBtnText}>OK</Text>
             </TouchableOpacity>
-          </View>
-        </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
     </SafeAreaView>
   );
@@ -656,7 +672,7 @@ const createStyles = (colors: ThemeColors) =>
     // Container
     container: {
       flex: 1,
-      backgroundColor: colors.surfaceSecondary,
+      backgroundColor: colors.surface,
     },
 
     // Header
@@ -665,8 +681,13 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: "space-between",
       alignItems: "center",
       paddingHorizontal: 24,
-      paddingTop: 60,
+      paddingTop: 16,
       paddingBottom: 20,
+    },
+    headerLeft: {
+      flex: 1,
+      flexShrink: 1,
+      marginRight: 12,
     },
     headerLabelRow: {
       flexDirection: "row",
@@ -683,8 +704,9 @@ const createStyles = (colors: ThemeColors) =>
     title: {
       fontFamily: FONTS.fredoka,
       fontSize: 24,
+      fontWeight: "700",
       color: colors.textPrimary,
-      marginTop: 4,
+      marginTop: 2,
     },
     headerActions: {
       flexDirection: "row",
@@ -795,11 +817,11 @@ const createStyles = (colors: ThemeColors) =>
     chipText: {
       fontFamily: FONTS.secondary,
       fontSize: 13,
-      color: "#475569",
+      color: colors.textSecondary,
       fontWeight: "600",
     },
     chipTextActive: {
-      color: "#FFFFFF",
+      color: "white",
     },
 
     // Type filters
@@ -817,8 +839,8 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.border,
     },
     typeChipActive: {
-      backgroundColor: colors.textPrimary,
-      borderColor: colors.textPrimary,
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
     },
     typeChipText: {
       fontFamily: FONTS.secondary,
@@ -827,7 +849,7 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: "600",
     },
     typeChipTextActive: {
-      color: "#FFFFFF",
+      color: "white",
     },
 
     // Results
@@ -926,13 +948,15 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: 80,
     },
     emptyIconWrapper: {
-      width: 100,
-      height: 100,
-      borderRadius: 50,
+      width: 96,
+      height: 96,
+      borderRadius: 48,
       backgroundColor: colors.accentLight,
       justifyContent: "center",
       alignItems: "center",
-      marginBottom: 24,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
     emptyTitle: {
       fontFamily: FONTS.fredoka,
