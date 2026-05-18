@@ -51,6 +51,7 @@ async function assertCanRecordForChild(
   userId: string,
   role: string,
   childId: string,
+  activityType?: string,
 ): Promise<void> {
   if (role === UserRole.ADMIN) return;
 
@@ -65,7 +66,27 @@ async function assertCanRecordForChild(
     return;
   }
 
-  throw new ForbiddenError("Only tutors and admins can record performance");
+  if (role === UserRole.CHILD) {
+    const allowed = new Set<string>([
+      ActivityType.GAME,
+      ActivityType.RESOURCE,
+      ActivityType.LESSON,
+    ]);
+    if (!activityType || !allowed.has(activityType)) {
+      throw new ForbiddenError(
+        "Children can only record game, resource or lesson activity",
+      );
+    }
+    const child = await prisma.child.findFirst({
+      where: { id: childId, userId, deletedAt: null },
+    });
+    if (!child) {
+      throw new ForbiddenError("Not authorized to record for this child");
+    }
+    return;
+  }
+
+  throw new ForbiddenError("Not authorized to record performance");
 }
 
 // ─── Service functions ────────────────────────────────────────────────────────
@@ -238,7 +259,7 @@ export async function recordActivity(
   childId: string,
   data: RecordActivityInput,
 ) {
-  await assertCanRecordForChild(userId, role, childId);
+  await assertCanRecordForChild(userId, role, childId, data.activityType);
 
   const child = await prisma.child.findUnique({ where: { id: childId } });
   if (!child || child.deletedAt) throw new NotFoundError("Child not found");

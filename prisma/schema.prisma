@@ -264,8 +264,8 @@ model PerformanceRecord {
   id           String   @id @default(uuid())
   childId      String
   child        Child    @relation(fields: [childId], references: [id])
-  subjectId    String // references Subject.id
-  activityType String // ActivityType: lesson | exercise | quiz | resource
+  subjectId    String? // references Subject.id (optional — games/resource views may lack subject)
+  activityType String // ActivityType: lesson | exercise | quiz | resource | game
   title        String
   score        Float? // 0–100, null if attendance-only
   attended     Boolean  @default(true)

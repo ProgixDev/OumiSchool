@@ -89,6 +89,7 @@ export const ActivityType = {
   EXERCISE: "exercise",
   QUIZ: "quiz",
   RESOURCE: "resource",
+  GAME: "game",
 } as const;
 export type ActivityType = (typeof ActivityType)[keyof typeof ActivityType];
 

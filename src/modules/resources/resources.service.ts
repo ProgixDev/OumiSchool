@@ -248,9 +248,11 @@ export async function listResources(
 
   return records.map((record) => {
     const isTutorResource = record.uploader?.role === UserRole.TUTOR;
+    const isGameRecord = record.isGame === true;
     let hasEntitlement = false;
     if (!isOwner) {
       hasEntitlement =
+        isGameRecord ||
         (isTutorResource && hasActiveSubscription) ||
         entitledIds.has(record.id);
     }
@@ -258,7 +260,9 @@ export async function listResources(
     const base = {
       ...stripFileUrl(record),
       hasEntitlement,
-      ...(isTutorResource ? { isPaid: false, price: null } : {}),
+      ...(isTutorResource || isGameRecord
+        ? { isPaid: false, price: null }
+        : {}),
     };
     const activity = activityMap.get(record.id);
     if (activity) {
@@ -531,13 +535,14 @@ export async function getSecureDownloadUrl(
 
   const isOwner = resource.uploaderId === userId;
   const isTutorResource = resource.uploader?.role === UserRole.TUTOR;
+  const isGameResource = resource.isGame === true;
   const subscriptionActive =
     isTutorResource && !isOwner
       ? await hasActiveSubscriptionForUser(userId)
       : false;
   const tutorBundleAccess = isTutorResource && subscriptionActive;
 
-  if (!isOwner && !tutorBundleAccess) {
+  if (!isOwner && !tutorBundleAccess && !isGameResource) {
     const resolved = await resolveParentForUser(userId);
     if (!resolved) {
       throw new ForbiddenError("Accès refusé");
@@ -567,7 +572,6 @@ export async function getSecureDownloadUrl(
     BUCKET_RESOURCES,
     resource.fileUrl,
     RESOURCE_DOWNLOAD_TTL_SECONDS,
-    { download: buildDownloadName(resource.title, resource.fileUrl) },
   );
 }
 
@@ -587,6 +591,16 @@ export async function getResourceWithEntitlement(
   const fullResource = await repo.findById(resourceId);
   if (userId && fullResource?.uploaderId === userId) {
     return { ...resource, hasEntitlement: true };
+  }
+
+  // Mini-games are free for all authenticated users
+  if (fullResource?.isGame === true) {
+    return {
+      ...resource,
+      isPaid: false,
+      price: null,
+      hasEntitlement: !!userId,
+    };
   }
 
   // Tutor-uploaded resources are free; access bundled with active subscription
@@ -698,14 +712,19 @@ export async function generateViewToken(
 
   // Admins and the resource owner can always generate a token.
   // Tutor-uploaded resources are bundled with any active subscription.
+  // Mini-games are free for all authenticated users.
   const isTutorResource = resource.uploader?.role === UserRole.TUTOR;
   const isOwner = resource.uploaderId === userId;
+  const isGameResource = resource.isGame === true;
   const tutorBundleAccess =
     isTutorResource && !isOwner
       ? await hasActiveSubscriptionForUser(userId)
       : false;
   const isPrivileged =
-    user.role === UserRole.ADMIN || isOwner || tutorBundleAccess;
+    user.role === UserRole.ADMIN ||
+    isOwner ||
+    tutorBundleAccess ||
+    isGameResource;
 
   if (!isPrivileged) {
     // Parent/child flow — validate entitlement the same way as secure download
@@ -844,8 +863,10 @@ export async function serveResource(
   await repo.incrementViewCount(resourceId);
 
   const resourceType = resource.type;
+  const fileExt = (resource.fileUrl ?? "").toLowerCase().split(".").pop() ?? "";
+  const isHtmlFile = fileExt === "html" || fileExt === "htm";
 
-  if (resourceType === ResourceType.INTERACTIVE) {
+  if (resourceType === ResourceType.INTERACTIVE && isHtmlFile) {
     const buffer = await downloadObject(BUCKET_RESOURCES, resource.fileUrl);
     return { kind: "inline", buffer, resourceType };
   }
