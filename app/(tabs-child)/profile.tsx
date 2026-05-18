@@ -49,6 +49,20 @@ export default function ChildProfileScreen() {
     (session) => session?.childId === childId || session?.child?.id === childId,
   ).length;
 
+  const gamesPlayed = activitiesData.filter(
+    (a) => a.activityType === "game",
+  ).length;
+  const lessonsCompleted = activitiesData.filter(
+    (a) => a.activityType === "lesson",
+  ).length;
+  const streakDays = performanceData?.learningStreakDays ?? 0;
+  const earnedBadges = [
+    (performanceData?.avgScore ?? 0) >= 60,
+    (performanceData?.attendanceRate ?? 0) >= 70,
+    activitiesData.length >= 5,
+    (performanceData?.avgScore ?? 0) >= 85,
+  ].filter(Boolean).length;
+
   const menuItems = [
     {
       icon: <Settings size={22} color={colors.textSecondary} />,
@@ -60,32 +74,25 @@ export default function ChildProfileScreen() {
   const stats = [
     {
       label: "Leçons",
-      value: String(mySessionsCount),
+      value: String(lessonsCompleted || mySessionsCount),
       Icon: BookOpen,
       color: "#6366F1",
     },
     {
       label: "Jeux",
-      value: String(activitiesData.length),
+      value: String(gamesPlayed),
       Icon: Gamepad2,
       color: "#0EA5E9",
     },
     {
-      label: "Jours",
-      value: String(Math.round(performanceData?.attendanceRate ?? 0)),
+      label: "Série",
+      value: String(streakDays),
       Icon: Calendar,
       color: "#6366F1",
     },
     {
       label: "Badges",
-      value: String(
-        [
-          (performanceData?.avgScore ?? 0) >= 60,
-          (performanceData?.attendanceRate ?? 0) >= 70,
-          activitiesData.length >= 5,
-          (performanceData?.avgScore ?? 0) >= 85,
-        ].filter(Boolean).length,
-      ),
+      value: String(earnedBadges),
       Icon: Award,
       color: "#0EA5E9",
     },
@@ -115,7 +122,7 @@ export default function ChildProfileScreen() {
             {user?.name || "Élève"}
           </Text>
           <Text style={styles.profileRole} numberOfLines={1}>
-            {profile?.child?.name || user?.grade || "Élève"} ·{" "}
+            {user?.grade ?? "Élève"} ·{" "}
             {Math.round(performanceData?.attendanceRate ?? 0)}% présence
           </Text>
 
