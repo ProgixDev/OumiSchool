@@ -213,7 +213,7 @@ Tapping a self-directed session opens the lesson with its list of manuals/exerci
 
 ---
 
-### [ ] 14. OUMI AI assistant doesn't work for child
+### [x] 14. OUMI AI assistant doesn't work for child
 **What client said:** "J'ai beau cliquer dessus, le bouton ne fonctionne pas."
 **What it means:** Tapping the AI/OUMI button in child space does nothing. Button is dead.
 **How to access in app:**

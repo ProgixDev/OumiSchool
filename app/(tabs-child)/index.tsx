@@ -15,6 +15,7 @@ import {
   Brain,
   GraduationCap,
   BookOpen,
+  CalendarCheck,
 } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -249,31 +250,38 @@ export default function ChildDashboard() {
                 {nextLesson ? `${nextLesson.day} à ${nextLesson.time}` : "—"}
               </Text>
             </View>
-            <Pressable
-              style={[
-                styles.joinButton,
-                !nextLesson?.meetingLink &&
-                  !nextLesson?.isSelfDirected && { opacity: 0.5 },
-              ]}
-              onPress={() => {
-                if (nextLesson?.isSelfDirected && nextLesson.calendarEventId) {
-                  router.push(`/calendar-event/${nextLesson.calendarEventId}`);
-                } else if (nextLesson?.meetingLink) {
-                  Linking.openURL(nextLesson.meetingLink);
-                } else if (nextLesson) {
-                  router.push(`/sessions/${nextLesson.id}`);
-                }
-              }}
-            >
-              <Text style={styles.joinButtonText}>
-                {nextLesson?.isSelfDirected
-                  ? "Voir ressources"
-                  : nextLesson?.meetingLink
-                    ? "Rejoindre"
-                    : "Voir détails"}
+            {nextLesson ? (
+              <Pressable
+                style={styles.joinButton}
+                onPress={() => {
+                  if (
+                    nextLesson.isSelfDirected &&
+                    nextLesson.calendarEventId
+                  ) {
+                    router.push(
+                      `/calendar-event/${nextLesson.calendarEventId}`,
+                    );
+                  } else if (nextLesson.meetingLink) {
+                    Linking.openURL(nextLesson.meetingLink);
+                  } else {
+                    router.push(`/sessions/${nextLesson.id}`);
+                  }
+                }}
+              >
+                <Text style={styles.joinButtonText}>
+                  {nextLesson.isSelfDirected
+                    ? "Voir ressources"
+                    : nextLesson.meetingLink
+                      ? "Rejoindre"
+                      : "Voir détails"}
+                </Text>
+                <ChevronRight size={16} color={colors.accent} />
+              </Pressable>
+            ) : (
+              <Text style={styles.emptyHint}>
+                Demande à ton parent de planifier une session.
               </Text>
-              <ChevronRight size={16} color={colors.accent} />
-            </Pressable>
+            )}
           </View>
           <View style={styles.todayImageWrapper}>
             <View
@@ -286,15 +294,19 @@ export default function ChildDashboard() {
                 },
               ]}
             >
-              <Text
-                style={{
-                  fontSize: 28,
-                  fontWeight: "700",
-                  color: nextLesson?.accent ?? "#6366F1",
-                }}
-              >
-                {(nextLesson?.subject ?? "?").charAt(0).toUpperCase()}
-              </Text>
+              {nextLesson ? (
+                <Text
+                  style={{
+                    fontSize: 28,
+                    fontWeight: "700",
+                    color: nextLesson.accent ?? "#6366F1",
+                  }}
+                >
+                  {nextLesson.subject.charAt(0).toUpperCase()}
+                </Text>
+              ) : (
+                <CalendarCheck size={32} color="#FFFFFF" />
+              )}
             </View>
           </View>
         </AnimatedSection>
@@ -641,6 +653,12 @@ const createStyles = (colors: ThemeColors) =>
       gap: 8,
     },
     joinButtonText: { color: colors.accent, fontSize: 14, fontWeight: "800" },
+    emptyHint: {
+      color: "rgba(255,255,255,0.85)",
+      fontSize: 13,
+      fontStyle: "italic",
+      lineHeight: 18,
+    },
 
     sectionContainer: { marginBottom: 20 },
     sectionHeader: {
