@@ -578,7 +578,7 @@ export default function ParentSubscriptionScreen() {
               </View>
             </View>
             <Text style={styles.currentPlanPrice}>
-              {subscription.plan.price}\u20AC / mois
+              {subscription.plan.price}€ / mois
             </Text>
             <View style={styles.currentPlanStats}>
               {subscription.plan.maxChildren != null && (

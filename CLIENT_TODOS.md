@@ -170,7 +170,7 @@ Currently the "Plan" section only shows upcoming events but has NO way to create
 
 ---
 
-### [ ] 11. Child schedule must show parent-planned self-directed sessions
+### [x] 11. Child schedule must show parent-planned self-directed sessions
 **What client said:** "il faudrait qu'on puisse avoir ici dans l'emploi du temps, exactement cours en ligne. Quand c'est une session d'apprentissage individuelle, cours individuel ou cours en présentiel à la maison. L'enfant n'a plus qu'à cliquer, se connecter."
 **What it means:** The child's home schedule currently shows only tutor sessions. It must also show self-directed sessions that the parent planned. Each session type must have a clear label:
 - Tutor session → "Cours en ligne" (with join link)

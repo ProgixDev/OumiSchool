@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  Modal,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -29,14 +30,14 @@ import { useTheme } from "@/hooks/use-theme";
 import type { ThemeColors } from "@/constants/theme";
 import { useCalendarEvent, useUpdateCalendarEvent } from "@/hooks/api/calendar";
 import { useSubjectMap } from "@/hooks/api/subjects";
-import { useResources } from "@/hooks/api/resources";
+import {
+  useResources,
+  useTrackResourceDownload,
+  useRecordResourceView,
+} from "@/hooks/api/resources";
 import { useAppSelector } from "@/store/hooks";
 import { CalendarEventResource } from "@/hooks/api/calendar/api";
-import {
-  WebViewViewer,
-  PdfViewer,
-  VideoViewer,
-} from "@/components/resource-viewers";
+import { useOpenResourceExternally } from "@/hooks/useOpenResourceExternally";
 
 function resourceTypeIcon(type: string, color: string, size = 18) {
   switch (type) {
@@ -86,10 +87,10 @@ export default function CalendarEventDetailScreen() {
     [event?.lesson?.materials, isChild],
   );
 
-  // Resource viewer state
-  const [viewerResource, setViewerResource] =
-    useState<CalendarEventResource | null>(null);
-  const [viewerVisible, setViewerVisible] = useState(false);
+  const { open: openResourceExternally } = useOpenResourceExternally();
+  const trackDownload = useTrackResourceDownload();
+  const recordView = useRecordResourceView();
+  const [openError, setOpenError] = useState<string | null>(null);
 
   const subject = event?.subjectId ? subjectMap.get(event.subjectId) : null;
   const accentColor = subject?.color ?? colors.accent;
@@ -126,14 +127,14 @@ export default function CalendarEventDetailScreen() {
     }
   };
 
-  const launchResource = (resource: CalendarEventResource) => {
-    setViewerResource(resource);
-    setViewerVisible(true);
-  };
-
-  const closeViewer = () => {
-    setViewerVisible(false);
-    setViewerResource(null);
+  const launchResource = async (resource: CalendarEventResource) => {
+    const result = await openResourceExternally(resource.id);
+    if (result.success) {
+      trackDownload.mutate(resource.id);
+      recordView.mutate(resource.id);
+    } else {
+      setOpenError(result.error);
+    }
   };
 
   if (isLoading) {
@@ -158,9 +159,6 @@ export default function CalendarEventDetailScreen() {
       </SafeAreaView>
     );
   }
-
-  const isVideo = viewerResource?.type === "video";
-  const isPdf = viewerResource?.type === "document";
 
   return (
     <SafeAreaView style={styles.container}>
@@ -372,33 +370,25 @@ export default function CalendarEventDetailScreen() {
         <View style={{ height: 40 }} />
       </ScrollView>
 
-      {/* Resource viewers */}
-      {viewerResource && (
-        <>
-          {isVideo ? (
-            <VideoViewer
-              visible={viewerVisible}
-              resourceId={viewerResource.id}
-              resourceTitle={viewerResource.title}
-              onClose={closeViewer}
-            />
-          ) : isPdf ? (
-            <PdfViewer
-              visible={viewerVisible}
-              resourceId={viewerResource.id}
-              resourceTitle={viewerResource.title}
-              onClose={closeViewer}
-            />
-          ) : (
-            <WebViewViewer
-              visible={viewerVisible}
-              resourceId={viewerResource.id}
-              resourceTitle={viewerResource.title}
-              onClose={closeViewer}
-            />
-          )}
-        </>
-      )}
+      <Modal
+        visible={!!openError}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOpenError(null)}
+      >
+        <View style={styles.errorModalOverlay}>
+          <View style={styles.errorModalContent}>
+            <Text style={styles.errorModalTitle}>Ouverture impossible</Text>
+            <Text style={styles.errorModalMessage}>{openError}</Text>
+            <TouchableOpacity
+              style={styles.errorModalBtn}
+              onPress={() => setOpenError(null)}
+            >
+              <Text style={styles.errorModalBtnText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -690,5 +680,44 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: FONTS.secondary,
       fontSize: 16,
       marginTop: 40,
+    },
+    errorModalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 24,
+    },
+    errorModalContent: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      padding: 24,
+      width: "100%",
+      alignItems: "center",
+    },
+    errorModalTitle: {
+      fontFamily: FONTS.fredoka,
+      fontSize: 18,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      marginBottom: 8,
+    },
+    errorModalMessage: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+      marginBottom: 20,
+      lineHeight: 20,
+    },
+    errorModalBtn: {
+      paddingVertical: 12,
+      paddingHorizontal: 32,
+      backgroundColor: colors.primary,
+      borderRadius: 20,
+    },
+    errorModalBtnText: {
+      color: "#FFFFFF",
+      fontSize: 15,
+      fontWeight: "600",
     },
   });

@@ -110,9 +110,10 @@ export default function ChildDashboard() {
           "Cours",
         );
         const seed = subject || session.id;
+        const sessionTypeLabel =
+          session.mode === "online" ? "Cours en ligne" : "Cours à domicile";
         const title =
-          (session as any)?.lesson?.title ??
-          `${subject} (${session.mode === "online" ? "En ligne" : "Présentiel"})`;
+          (session as any)?.lesson?.title ?? `${subject} — ${sessionTypeLabel}`;
         return {
           id: session.id,
           day,
@@ -123,6 +124,7 @@ export default function ChildDashboard() {
           }),
           subject,
           title,
+          typeLabel: sessionTypeLabel,
           duration: `${durationMin} min`,
           accent: getLessonColor(seed),
           meetingLink: (session as any).meetingLink ?? null,
@@ -160,6 +162,7 @@ export default function ChildDashboard() {
           }),
           subject: subjectName,
           title: hasLesson ? e.lesson!.title : e.title,
+          typeLabel: "Cours individuel",
           duration: `${durationMin} min`,
           accent,
           meetingLink: null,
@@ -456,23 +459,21 @@ export default function ChildDashboard() {
                             >
                               {lesson.subject}
                             </Text>
-                            {lesson.isSelfDirected && (
-                              <View
+                            <View
+                              style={[
+                                styles.autonomeBadge,
+                                { backgroundColor: lesson.accent + "22" },
+                              ]}
+                            >
+                              <Text
                                 style={[
-                                  styles.autonomeBadge,
-                                  { backgroundColor: lesson.accent + "22" },
+                                  styles.autonomeBadgeText,
+                                  { color: lesson.accent },
                                 ]}
                               >
-                                <Text
-                                  style={[
-                                    styles.autonomeBadgeText,
-                                    { color: lesson.accent },
-                                  ]}
-                                >
-                                  {lesson.hasLesson ? "Leçon" : "Autonome"}
-                                </Text>
-                              </View>
-                            )}
+                                {lesson.typeLabel}
+                              </Text>
+                            </View>
                             {lesson.isSelfDirected &&
                             lesson.hasLesson &&
                             lesson.lessonMaterialsCount > 0 ? (

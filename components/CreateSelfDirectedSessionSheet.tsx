@@ -7,6 +7,7 @@ import {
   TextInput,
   ActivityIndicator,
 } from "react-native";
+import { useRouter } from "expo-router";
 import { PlatformDatePicker } from "@/components/ui/PlatformDatePicker";
 import {
   BookOpen,
@@ -26,7 +27,7 @@ import LessonPickerSheet from "@/components/LessonPickerSheet";
 import { useTheme } from "@/hooks/use-theme";
 import { ThemeColors } from "@/constants/theme";
 import { FONTS } from "@/config/fonts";
-import { useChild } from "@/hooks/api/parent";
+import { useChild, useChildren } from "@/hooks/api/parent";
 import { useSubjects } from "@/hooks/api/subjects";
 import { useResources } from "@/hooks/api/resources";
 import {
@@ -92,9 +93,29 @@ export default function CreateSelfDirectedSessionSheet({
 }: CreateSelfDirectedSessionSheetProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const router = useRouter();
   const isEdit = !!editEvent;
 
-  const children: Child[] = useAppSelector((s) => s.children.children);
+  const reduxChildren: Child[] = useAppSelector((s) => s.children.children);
+  const { data: apiChildren = [] } = useChildren();
+  // Prefer Redux when populated (richer fields like color); fall back to API
+  const children: Child[] = useMemo(() => {
+    if (reduxChildren.length > 0) return reduxChildren;
+    return apiChildren.map((c) => ({
+      id: c.id,
+      name: c.name,
+      dateOfBirth: c.dateOfBirth ?? "",
+      grade: c.grade ?? "",
+      avatar: c.avatarUrl ?? "",
+      color: colors.accent,
+      parentId: c.parentId,
+      progress: 0,
+      lessonsCompleted: 0,
+      totalLessons: 0,
+      weeklyActivity: 0,
+      monthlyGrowth: 0,
+    }));
+  }, [reduxChildren, apiChildren, colors.accent]);
   const { data: subjects = [] } = useSubjects();
   const { data: resources = [] } = useResources({ status: "PUBLISHED" });
 
@@ -363,12 +384,15 @@ export default function CreateSelfDirectedSessionSheet({
 
   useEffect(() => {
     if (!selectedSubjectId) {
-      setResourceIds([]);
+      setResourceIds((prev) => (prev.length === 0 ? prev : []));
       return;
     }
 
     const allowedResourceIds = new Set(filteredResources.map((r) => r.id));
-    setResourceIds((prev) => prev.filter((id) => allowedResourceIds.has(id)));
+    setResourceIds((prev) => {
+      const next = prev.filter((id) => allowedResourceIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
   }, [selectedSubjectId, filteredResources]);
 
   const combinedStart = useMemo(() => {
@@ -401,6 +425,7 @@ export default function CreateSelfDirectedSessionSheet({
 
   const isValid =
     !!selectedChildId && combinedStart < combinedEnd && !isDurationTooLong;
+
 
   const toUserErrorMessage = (error: unknown): string => {
     const message = error instanceof Error ? error.message.toLowerCase() : "";
@@ -536,22 +561,24 @@ export default function CreateSelfDirectedSessionSheet({
             >
               <Text style={styles.cancelBtnText}>Annuler</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.submitBtn,
-                (!isValid || isBusy) && styles.submitBtnDisabled,
-              ]}
-              onPress={handleSubmit}
-              disabled={!isValid || isBusy}
-            >
-              {isBusy ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <Text style={styles.submitBtnText}>
-                  {isEdit ? "Enregistrer" : "Créer"}
-                </Text>
-              )}
-            </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <TouchableOpacity
+                style={[
+                  styles.submitBtn,
+                  (!isValid || isBusy) && styles.submitBtnDisabled,
+                ]}
+                onPress={handleSubmit}
+                disabled={!isValid || isBusy}
+              >
+                {isBusy ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Text style={styles.submitBtnText}>
+                    {isEdit ? "Enregistrer" : "Créer"}
+                  </Text>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
         }
       >
@@ -607,6 +634,28 @@ export default function CreateSelfDirectedSessionSheet({
               : "Remplissez la session manuellement ou choisissez une leçon existante."}
           </Text>
         </View>
+
+        {/* No children — empty state */}
+        {!selectedChildId && children.length === 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>Enfant</Text>
+            <View style={styles.noChildrenBox}>
+              <Text style={styles.noChildrenTitle}>Aucun enfant enregistré</Text>
+              <Text style={styles.noChildrenText}>
+                Ajoutez un enfant avant de planifier une session.
+              </Text>
+              <TouchableOpacity
+                style={styles.noChildrenBtn}
+                onPress={() => {
+                  onClose();
+                  router.push("/(tabs)/children-tab");
+                }}
+              >
+                <Text style={styles.noChildrenBtnText}>Ajouter un enfant</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
 
         {/* Child target */}
         {(!!selectedChildId || children.length > 0) && (
@@ -1335,6 +1384,45 @@ const createStyles = (colors: ThemeColors) =>
     submitBtnText: {
       color: "#fff",
       fontSize: 15,
+      fontFamily: FONTS.secondary,
+    },
+    validationHint: {
+      marginTop: 6,
+      fontSize: 12,
+      color: "#EF4444",
+      fontFamily: FONTS.secondary,
+      textAlign: "center",
+    },
+    noChildrenBox: {
+      padding: 16,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      gap: 8,
+    },
+    noChildrenTitle: {
+      fontSize: 14,
+      fontFamily: FONTS.fredoka,
+      color: colors.textPrimary,
+    },
+    noChildrenText: {
+      fontSize: 12,
+      fontFamily: FONTS.secondary,
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
+    noChildrenBtn: {
+      marginTop: 8,
+      backgroundColor: colors.accent,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 10,
+    },
+    noChildrenBtnText: {
+      color: "#fff",
+      fontSize: 13,
       fontFamily: FONTS.secondary,
     },
   });
