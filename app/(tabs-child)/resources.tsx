@@ -178,47 +178,64 @@ export default function ChildResourcesScreen() {
 
   // ─── Render Helpers ───────────────────────────────────────────────────
 
-  const renderGradeChips = () => (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.chipsContainer}
-    >
-      <HapticPressable
-        hapticType="selection"
-        onPress={() => setSelectedGrade(null)}
-        style={[styles.chip, !selectedGrade && styles.chipActive]}
-      >
-        <GraduationCap
-          size={14}
-          color={!selectedGrade ? "#FFFFFF" : colors.accent}
-        />
-        <Text
-          style={[styles.chipText, !selectedGrade && styles.chipTextActive]}
-        >
-          Tous
-        </Text>
-      </HapticPressable>
-      {GRADE_OPTIONS.map((grade) => {
-        const isActive = selectedGrade === grade;
-        return (
-          <HapticPressable
-            key={grade}
-            hapticType="selection"
-            onPress={() => setSelectedGrade(isActive ? null : grade)}
-            style={[styles.chip, isActive && styles.chipActive]}
-          >
-            <Text
-              style={[styles.chipText, isActive && styles.chipTextActive]}
-              numberOfLines={1}
-            >
-              {grade}
+  const renderGradeChips = () => {
+    // When child has a registered grade, server enforces scope —
+    // show a static badge instead of a chooser to avoid confusion.
+    if (childGrade) {
+      return (
+        <View style={[styles.chipsContainer, { flexDirection: "row" }]}>
+          <View style={[styles.chip, styles.chipActive]}>
+            <GraduationCap size={14} color="#FFFFFF" />
+            <Text style={[styles.chipText, styles.chipTextActive]}>
+              {childGrade}
             </Text>
-          </HapticPressable>
-        );
-      })}
-    </ScrollView>
-  );
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipsContainer}
+      >
+        <HapticPressable
+          hapticType="selection"
+          onPress={() => setSelectedGrade(null)}
+          style={[styles.chip, !selectedGrade && styles.chipActive]}
+        >
+          <GraduationCap
+            size={14}
+            color={!selectedGrade ? "#FFFFFF" : colors.accent}
+          />
+          <Text
+            style={[styles.chipText, !selectedGrade && styles.chipTextActive]}
+          >
+            Tous
+          </Text>
+        </HapticPressable>
+        {GRADE_OPTIONS.map((grade) => {
+          const isActive = selectedGrade === grade;
+          return (
+            <HapticPressable
+              key={grade}
+              hapticType="selection"
+              onPress={() => setSelectedGrade(isActive ? null : grade)}
+              style={[styles.chip, isActive && styles.chipActive]}
+            >
+              <Text
+                style={[styles.chipText, isActive && styles.chipTextActive]}
+                numberOfLines={1}
+              >
+                {grade}
+              </Text>
+            </HapticPressable>
+          );
+        })}
+      </ScrollView>
+    );
+  };
 
   const renderSubjectChips = () => (
     <ScrollView

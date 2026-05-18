@@ -225,7 +225,7 @@ Tapping a self-directed session opens the lesson with its list of manuals/exerci
 
 ---
 
-### [ ] 15. Resources not filtered by child's grade/cycle — two-layer fix required
+### [x] 15. Resources not filtered by child's grade/cycle — two-layer fix required
 **What client said:** "on se rend compte qu'il a accès à toute la bibliothèque et à toutes les ressources. Ce que l'on souhaitait, c'était que l'enfant n'ait accès qu'à ce que les parents lui donnent accès. Il faudrait qu'un parent qui inscrit son enfant qui est en cycle 3 puisse avoir accès à toutes les ressources du cycle 3."
 **What it means:** Two-layer fix needed:
 - **Layer 1 — Admin:** When creating a resource in the admin panel, must be able to tag it with subject AND grade/cycle (Cycle 2, Cycle 3, 6ème, 5ème, etc.). Without this tag, filtering has no data.
