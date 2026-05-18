@@ -112,9 +112,29 @@ export async function listResources(
   userId?: string,
 ) {
   const isOwner = !!filters.uploaderId && filters.uploaderId === userId;
+
+  // CHILD scope enforcement: server-side, ignore any grade param from client
+  // and pin to the child's registered grade. Untagged resources still show.
+  let effectiveFilters = filters;
+  if (userId && !isOwner) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+    if (user?.role === UserRole.CHILD) {
+      const child = await prisma.child.findFirst({
+        where: { userId, deletedAt: null },
+        select: { grade: true },
+      });
+      if (child?.grade) {
+        effectiveFilters = { ...filters, grade: child.grade };
+      }
+    }
+  }
+
   const records = isOwner
     ? await repo.findByUploader(filters.uploaderId!)
-    : await repo.findPublished(filters);
+    : await repo.findPublished(effectiveFilters);
 
   let entitledIds = new Set<string>();
   let hasActiveSubscription = false;
