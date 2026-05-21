@@ -415,7 +415,9 @@ export default function ParentSubscriptionScreen() {
     setConfirmVisible(false);
     setProcessingPlanId(serverPlanId);
     try {
-      const { success } = await payForSubscription(serverPlanId);
+      const result = await payForSubscription(serverPlanId);
+      console.log("[subscription] payForSubscription result:", result);
+      const { success } = result;
       if (success) {
         showFeedback(
           "success",
