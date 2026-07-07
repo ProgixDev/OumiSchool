@@ -1,0 +1,823 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// NOTE: All enum-like fields use String type.
+// Allowed values are enforced at the service layer via TypeScript constants.
+// See src/shared/constants/enums.ts for all valid values.
+
+///////////////////////////
+// SUBJECTS
+///////////////////////////
+
+model Subject {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  color     String // hex color e.g. "#4F46E5"
+  icon      String? // icon name/identifier for the UI
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+///////////////////////////
+// USERS
+///////////////////////////
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String
+  role          String // UserRole: ADMIN | PARENT | TUTOR | CHILD
+  status        String   @default("ACTIVE") // AccountStatus: ACTIVE | INACTIVE | SUSPENDED
+  emailVerified Boolean  @default(false)
+  expoPushToken String? // Expo push token for native push notifications
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  parent Parent?
+  tutor  Tutor?
+  child  Child?
+
+  notifications       Notification[]
+  messagesSent        Message[]                 @relation("SentMessages")
+  messagesRead        MessageRead[]
+  conversationMembers ConversationParticipant[]
+  uploadedResources   Resource[]
+  chatSessions        ChatSession[]
+  lessons             Lesson[]
+
+  @@index([email])
+  @@index([role])
+  @@index([status])
+}
+
+///////////////////////////
+// PARENT
+///////////////////////////
+
+model Parent {
+  id                      String    @id @default(uuid())
+  userId                  String    @unique
+  user                    User      @relation(fields: [userId], references: [id])
+  firstName               String
+  lastName                String
+  phone                   String?
+  location                String?
+  avatarUrl               String?
+  preferredLanguage       String?   @default("en")
+  timezone                String?   @default("UTC")
+  notificationPreferences Json?
+  privacySettings         Json?
+  deletionRequestedAt     DateTime?
+  deletionRequestReason   String?
+  stripeCustomerId        String?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  notes String?
+
+  subscription          Subscription?
+  children              Child[]
+  sessions              Session[]
+  reviews               Review[]
+  paymentMethods        PaymentMethod[]
+  orders                Order[]
+  entitlements          ResourceEntitlement[]
+  monthlyDownloadQuotas MonthlyDownloadQuota[]
+  favoriteTutors        FavoriteTutor[]
+  viewTokens            ResourceViewToken[]
+
+  @@index([userId])
+}
+
+///////////////////////////
+// CHILD
+///////////////////////////
+
+model Child {
+  id               String    @id @default(uuid())
+  parentId         String
+  parent           Parent    @relation(fields: [parentId], references: [id])
+  userId           String?   @unique
+  user             User?     @relation(fields: [userId], references: [id])
+  name             String
+  dateOfBirth      DateTime
+  grade            String
+  avatarUrl        String?
+  // Denormalized performance aggregates — updated on every PerformanceRecord write
+  avgScore         Float     @default(0)
+  attendanceRate   Int       @default(0) // percentage 0-100
+  enrolledSubjects String[] // subjectIds with at least one activity
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  sessions           Session[]
+  groupSessions      SessionChild[]
+  performanceRecords PerformanceRecord[]
+  reviews            Review[]
+  calendarEvents     CalendarEvent[]
+
+  @@index([parentId])
+}
+
+///////////////////////////
+// TUTOR
+///////////////////////////
+
+model Tutor {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id])
+  approvalStatus String   @default("PENDING") // TutorApprovalStatus: PENDING | APPROVED | REJECTED | DEACTIVATED
+  firstName      String?
+  lastName       String?
+  bio            String?
+  hourlyRate     Float
+  rating         Float    @default(0)
+  reviewsCount   Int      @default(0)
+  sessionPricing Json? // TutorSessionPricing: { individual?: {online?, presential?}, group?: {online?, presential?, maxStudents?} }
+  subjects       String[]
+  languages      String[]
+  location       String?
+  avatarUrl      String?
+  experience     String?
+  qualifications String[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  stripeConnectAccountId   String?   @unique
+  stripeConnectStatus      String? // pending | active | rejected | restricted
+  stripeConnectOnboardedAt DateTime?
+
+  availability   AvailabilitySlot[]
+  sessions       Session[]
+  revenues       Revenue[]
+  lessonSeries   LessonSeries[]
+  reviews        Review[]
+  payouts        Payout[]
+  payoutMethods  TutorPayoutMethod[]
+  favoriteTutors FavoriteTutor[]
+
+  @@index([approvalStatus])
+}
+
+///////////////////////////
+// AVAILABILITY
+///////////////////////////
+
+model AvailabilitySlot {
+  id        String   @id @default(uuid())
+  tutorId   String
+  tutor     Tutor    @relation(fields: [tutorId], references: [id])
+  dayOfWeek Int // 0 = Sunday … 6 = Saturday
+  startTime String // "HH:MM" — time of day, not a timestamp
+  endTime   String // "HH:MM"
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([tutorId])
+}
+
+///////////////////////////
+// SESSIONS
+///////////////////////////
+
+model Session {
+  id          String    @id @default(uuid())
+  tutorId     String
+  tutor       Tutor     @relation(fields: [tutorId], references: [id])
+  childId     String
+  child       Child     @relation(fields: [childId], references: [id])
+  parentId    String
+  parent      Parent    @relation(fields: [parentId], references: [id])
+  subjectId   String? // references Subject.id
+  seriesId    String? // references LessonSeries.id — set when session is part of a series
+  lessonId    String? // references Lesson.id — set when session covers a specific lesson
+  mode        String    @default("online") // SessionMode: online | presential
+  type        String    @default("individual") // SessionType: individual | group
+  recurring   Boolean   @default(false)
+  startTime   DateTime
+  endTime     DateTime
+  status      String    @default("REQUESTED") // SessionStatus: PENDING_PAYMENT | REQUESTED | ACCEPTED | REJECTED | SCHEDULED | COMPLETED | CANCELLED
+  price       Float
+  orderId     String?
+  meetingLink String?
+  completedAt DateTime?
+  cancelledAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  revenue         Revenue?
+  sessionChildren SessionChild[]
+
+  @@index([tutorId])
+  @@index([parentId])
+  @@index([childId])
+  @@index([status])
+  @@index([startTime, endTime])
+}
+
+model SessionChild {
+  id        String  @id @default(uuid())
+  sessionId String
+  session   Session @relation(fields: [sessionId], references: [id])
+  childId   String
+  child     Child   @relation(fields: [childId], references: [id])
+
+  @@unique([sessionId, childId])
+  @@index([sessionId])
+  @@index([childId])
+}
+
+///////////////////////////
+// REVIEWS
+///////////////////////////
+
+model Review {
+  id        String   @id @default(uuid())
+  tutorId   String
+  tutor     Tutor    @relation(fields: [tutorId], references: [id])
+  parentId  String
+  parent    Parent   @relation(fields: [parentId], references: [id])
+  childId   String
+  child     Child    @relation(fields: [childId], references: [id])
+  sessionId String?  @unique // optional: link to a completed session
+  rating    Int // 1–5
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@index([tutorId])
+  @@index([parentId])
+}
+
+///////////////////////////
+// PERFORMANCE
+///////////////////////////
+
+model PerformanceRecord {
+  id           String   @id @default(uuid())
+  childId      String
+  child        Child    @relation(fields: [childId], references: [id])
+  subjectId    String? // references Subject.id (optional — games/resource views may lack subject)
+  activityType String // ActivityType: lesson | exercise | quiz | resource | game
+  title        String
+  score        Float? // 0–100, null if attendance-only
+  attended     Boolean  @default(true)
+  recordedAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  @@index([childId])
+  @@index([subjectId])
+  @@index([childId, subjectId])
+}
+
+///////////////////////////
+// LESSONS
+///////////////////////////
+
+model LessonSeries {
+  id          String   @id @default(uuid())
+  tutorId     String
+  tutor       Tutor    @relation(fields: [tutorId], references: [id])
+  subjectId   String // references Subject.id
+  title       String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lessons Lesson[]
+
+  @@index([tutorId])
+  @@index([subjectId])
+}
+
+model Lesson {
+  id            String        @id @default(uuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id])
+  subjectId     String // references Subject.id
+  seriesId      String?
+  series        LessonSeries? @relation(fields: [seriesId], references: [id])
+  title         String
+  description   String?
+  grade         String?
+  orderInSeries Int?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  materials      LessonMaterial[]
+  calendarEvents CalendarEvent[]
+
+  @@index([userId])
+  @@index([subjectId])
+  @@index([seriesId])
+}
+
+model LessonMaterial {
+  id         String  @id @default(uuid())
+  lessonId   String
+  lesson     Lesson  @relation(fields: [lessonId], references: [id])
+  title      String
+  resourceId String? // optional link to Resource.id
+  locked     Boolean @default(false) // true = author lacks entitlement; hidden from child
+}
+
+///////////////////////////
+// SUBSCRIPTIONS & BILLING
+///////////////////////////
+
+model Plan {
+  id                    String   @id @default(uuid())
+  name                  String   @unique
+  price                 Float
+  description           String?
+  features              String[]
+  maxChildren           Int? // null = unlimited
+  includesFreeResources Boolean  @default(false)
+  includesPaidResources Boolean  @default(false)
+  maxResourceDownloads  Int      @default(0)
+  hasPrioritySupport    Boolean  @default(false)
+  hasAdvancedAnalytics  Boolean  @default(false)
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id        String   @id @default(uuid())
+  parentId  String   @unique
+  parent    Parent   @relation(fields: [parentId], references: [id])
+  planId    String
+  plan      Plan     @relation(fields: [planId], references: [id])
+  status    String   @default("ACTIVE") // SubscriptionStatus: ACTIVE | INACTIVE | CANCELLED | EXPIRED
+  startedAt DateTime @default(now())
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  invoices Invoice[]
+
+  @@index([parentId])
+  @@index([status])
+}
+
+model Invoice {
+  id             String       @id @default(uuid())
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  amount         Float
+  paid           Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  payment Payment?
+
+  @@index([subscriptionId])
+}
+
+model Payment {
+  id        String   @id @default(uuid())
+  invoiceId String   @unique
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id])
+  amount    Float
+  method    String? // e.g. "card", "paypal"
+  reference String? // external payment ref
+  createdAt DateTime @default(now())
+}
+
+///////////////////////////
+// REVENUE
+///////////////////////////
+
+model Revenue {
+  id         String    @id @default(uuid())
+  tutorId    String
+  tutor      Tutor     @relation(fields: [tutorId], references: [id])
+  sessionId  String?   @unique
+  session    Session?  @relation(fields: [sessionId], references: [id])
+  resourceId String?
+  resource   Resource? @relation(fields: [resourceId], references: [id])
+  gross      Float
+  commission Float
+  net        Float
+  createdAt  DateTime  @default(now())
+
+  payoutLink PayoutRevenue?
+
+  @@index([tutorId])
+}
+
+model Payout {
+  id            String             @id @default(uuid())
+  tutorId       String
+  tutor         Tutor              @relation(fields: [tutorId], references: [id])
+  methodId      String?
+  method        TutorPayoutMethod? @relation(fields: [methodId], references: [id])
+  provider      String             @default("manual") // stripe | paypal | manual
+  providerRef   String?
+  providerFee   Int? // cents, tutor-absorbed
+  amount        Float
+  reference     String?
+  periodStart   DateTime?
+  periodEnd     DateTime?
+  status        String             @default("RECORDED") // RECORDED | PENDING | PROCESSING | PAID | FAILED | CANCELLED
+  failureReason String?
+  requestedAt   DateTime?
+  approvedAt    DateTime?
+  paidAt        DateTime?
+  failedAt      DateTime?
+  createdAt     DateTime           @default(now())
+
+  revenues PayoutRevenue[]
+
+  @@index([tutorId])
+  @@index([status])
+  @@index([provider])
+  @@index([createdAt])
+}
+
+model PayoutRevenue {
+  id        String   @id @default(uuid())
+  payoutId  String
+  payout    Payout   @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  revenueId String   @unique
+  revenue   Revenue  @relation(fields: [revenueId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([payoutId])
+}
+
+///////////////////////////
+// MESSAGING
+///////////////////////////
+
+model Conversation {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  participants ConversationParticipant[]
+  messages     Message[]
+}
+
+model ConversationParticipant {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  senderId       String
+  sender         User         @relation("SentMessages", fields: [senderId], references: [id])
+  content        String
+  deletedAt      DateTime? // soft delete only
+  createdAt      DateTime     @default(now())
+
+  reads MessageRead[]
+
+  @@index([conversationId])
+  @@index([senderId])
+}
+
+model MessageRead {
+  id        String   @id @default(uuid())
+  messageId String
+  message   Message  @relation(fields: [messageId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  readAt    DateTime @default(now())
+
+  @@unique([messageId, userId])
+}
+
+///////////////////////////
+// RESOURCES
+///////////////////////////
+
+model Resource {
+  id          String    @id @default(uuid())
+  title       String
+  description String?
+  subject     String
+  type        String    @default("document") // ResourceType: document | video | audio | image | interactive | other
+  status      String    @default("DRAFT") // ResourceStatus: DRAFT | PUBLISHED | ARCHIVED
+  fileUrl     String
+  fileSize    String?
+  isPaid      Boolean   @default(false)
+  isGame      Boolean   @default(false)
+  price       Int? // price in cents (e.g. 999 = $9.99)
+  grade       String?
+  uploaderId  String
+  uploader    User      @relation(fields: [uploaderId], references: [id])
+  views       Int       @default(0)
+  downloads   Int       @default(0)
+  tags        String[]
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  entitlements           ResourceEntitlement[]
+  revenues               Revenue[]
+  viewTokens             ResourceViewToken[]
+  calendarEventResources CalendarEventResource[]
+
+  @@index([status])
+  @@index([uploaderId])
+  @@index([subject])
+  @@index([isPaid])
+  @@index([isGame])
+  @@index([grade])
+}
+
+///////////////////////////
+// NOTIFICATIONS
+///////////////////////////
+
+model Notification {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  type        String // NotificationType: SESSION_ACCEPTED | SESSION_CANCELLED | SESSION_COMPLETED | PAYMENT_RECEIVED | SUBSCRIPTION_EXPIRING | NEW_MESSAGE
+  payload     Json
+  read        Boolean   @default(false)
+  dismissedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+  @@index([read])
+}
+
+///////////////////////////
+// PAYMENT METHODS
+///////////////////////////
+
+model PaymentMethod {
+  id         String   @id @default(uuid())
+  parentId   String
+  parent     Parent   @relation(fields: [parentId], references: [id])
+  type       String // PaymentMethodType: card | paypal | bank
+  last4      String?
+  expiryDate String?
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([parentId])
+}
+
+///////////////////////////
+// TUTOR PAYOUT METHODS
+///////////////////////////
+
+model TutorPayoutMethod {
+  id             String   @id @default(uuid())
+  tutorId        String
+  tutor          Tutor    @relation(fields: [tutorId], references: [id])
+  type           String // stripe_connect | paypal
+  label          String
+  accountDetails Json? // encrypted per-type blob (PayPal: { emailCiphertext }); null for stripe_connect
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  payouts Payout[]
+
+  @@index([tutorId])
+}
+
+///////////////////////////
+// FAVORITE TUTORS
+///////////////////////////
+
+model FavoriteTutor {
+  id        String   @id @default(uuid())
+  parentId  String
+  parent    Parent   @relation(fields: [parentId], references: [id])
+  tutorId   String
+  tutor     Tutor    @relation(fields: [tutorId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([parentId, tutorId])
+  @@index([parentId])
+  @@index([tutorId])
+}
+
+///////////////////////////
+// PASSWORD RESET TOKENS
+///////////////////////////
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  token     String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([token])
+}
+
+///////////////////////////
+// CALENDAR
+///////////////////////////
+
+model CalendarEvent {
+  id          String    @id @default(uuid())
+  childId     String
+  child       Child     @relation(fields: [childId], references: [id])
+  title       String
+  description String?
+  startTime   DateTime
+  endTime     DateTime?
+  allDay      Boolean   @default(false)
+  color       String?
+  completed   Boolean   @default(false)
+  type        String    @default("event") // CalendarEventType: event | self_directed
+  subjectId   String? // references Subject.id (no FK, follows project convention)
+  lessonId    String?
+  lesson      Lesson?   @relation(fields: [lessonId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  resources CalendarEventResource[]
+
+  @@index([childId])
+  @@index([startTime])
+  @@index([type])
+  @@index([lessonId])
+}
+
+model CalendarEventResource {
+  id              String        @id @default(uuid())
+  calendarEventId String
+  calendarEvent   CalendarEvent @relation(fields: [calendarEventId], references: [id], onDelete: Cascade)
+  resourceId      String
+  resource        Resource      @relation(fields: [resourceId], references: [id])
+  createdAt       DateTime      @default(now())
+
+  @@unique([calendarEventId, resourceId])
+  @@index([calendarEventId])
+  @@index([resourceId])
+}
+
+///////////////////////////
+// EMAIL OTP
+///////////////////////////
+
+model EmailOtp {
+  id        String    @id @default(uuid())
+  userId    String
+  code      String // 6-digit numeric code
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+///////////////////////////
+// PLATFORM SETTINGS
+///////////////////////////
+
+model PlatformSetting {
+  id              String   @id @default(uuid())
+  commissionPct   Float
+  minPayoutAmount Int      @default(5000) // cents — €50
+  holdPeriodDays  Int      @default(7)
+  updatedAt       DateTime @updatedAt
+}
+
+model MonthlyDownloadQuota {
+  id        String   @id @default(uuid())
+  parentId  String
+  parent    Parent   @relation(fields: [parentId], references: [id])
+  year      Int
+  month     Int
+  downloads Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([parentId, year, month])
+  @@index([parentId])
+}
+
+///////////////////////////
+// ORDERS & PAYMENTS
+///////////////////////////
+
+model Order {
+  id                    String                @id @default(cuid())
+  parentId              String
+  parent                Parent                @relation(fields: [parentId], references: [id])
+  type                  String // OrderType: RESOURCE | SESSION | SUBSCRIPTION
+  status                String // OrderStatus: PENDING | PAID | FAILED | REFUNDED | CANCELLED
+  stripePaymentIntentId String?               @unique
+  amount                Int // total in cents
+  currency              String                @default("cad")
+  idempotencyKey        String?               @unique
+  metadata              Json?
+  items                 OrderItem[]
+  entitlements          ResourceEntitlement[]
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  @@index([parentId])
+  @@index([status])
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  order       Order   @relation(fields: [orderId], references: [id])
+  resourceId  String?
+  sessionId   String?
+  description String
+  unitAmount  Int
+  quantity    Int     @default(1)
+}
+
+model ResourceEntitlement {
+  id         String    @id @default(cuid())
+  parentId   String
+  parent     Parent    @relation(fields: [parentId], references: [id])
+  resourceId String
+  resource   Resource  @relation(fields: [resourceId], references: [id])
+  orderId    String?
+  order      Order?    @relation(fields: [orderId], references: [id])
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([parentId, resourceId])
+}
+
+model StripeEventLog {
+  id          String    @id @default(cuid())
+  eventId     String    @unique
+  type        String
+  processed   Boolean   @default(false)
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+///////////////////////////
+// AI CHAT
+///////////////////////////
+
+model ChatSession {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  title     String?
+  role      String // child | parent | tutor
+  status    String    @default("active") // active | archived | deleted
+  childId   String? // for parent sessions — which child is the context
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  messages ChatMessage[]
+
+  @@index([userId, role, status])
+  @@index([userId, updatedAt])
+}
+
+model ChatMessage {
+  id        String      @id @default(uuid())
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role      String // user | assistant | system
+  content   String
+  tokens    Int? // total tokens used (for assistant messages)
+  createdAt DateTime    @default(now())
+
+  @@index([sessionId, createdAt])
+}
+
+///////////////////////////
+// RESOURCE VIEW TOKENS
+///////////////////////////
+
+model ResourceViewToken {
+  id         String   @id @default(uuid())
+  resourceId String
+  resource   Resource @relation(fields: [resourceId], references: [id])
+  parentId   String
+  parent     Parent   @relation(fields: [parentId], references: [id])
+  token      String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([token])
+  @@index([resourceId])
+}
