@@ -1,0 +1,224 @@
+import React, {
+  useState,
+  useRef,
+  useImperativeHandle,
+  forwardRef,
+} from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  Keyboard,
+} from "react-native";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withSequence,
+} from "react-native-reanimated";
+import * as Haptics from "expo-haptics";
+import { Send, Sparkles } from "lucide-react-native";
+import { COLORS } from "@/config/colors";
+import { FONTS } from "@/config/fonts";
+
+interface InputBarProps {
+  value: string;
+  onChangeText: (text: string) => void;
+  onSend: () => void;
+  placeholder?: string;
+  disabled?: boolean;
+  showContextBanner?: boolean;
+  contextBannerText?: string;
+  onContextBannerPress?: () => void;
+  mode?: "child" | "parent" | "tutor";
+}
+
+export interface InputBarRef {
+  focus: () => void;
+}
+
+const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
+
+export const InputBar = forwardRef<InputBarRef, InputBarProps>(
+  function InputBar(
+    {
+      value,
+      onChangeText,
+      onSend,
+      placeholder = "Écrivez votre message...",
+      disabled = false,
+      showContextBanner = false,
+      contextBannerText,
+      onContextBannerPress,
+      mode = "child",
+    },
+    ref,
+  ) {
+    const [isFocused, setIsFocused] = useState(false);
+    const textInputRef = useRef<TextInput>(null);
+
+    useImperativeHandle(ref, () => ({
+      focus: () => textInputRef.current?.focus(),
+    }));
+    const sendButtonScale = useSharedValue(1);
+
+    const sendAnimatedStyle = useAnimatedStyle(() => ({
+      transform: [{ scale: sendButtonScale.value }],
+    }));
+
+    const MODE_COLORS: Record<string, string> = {
+      parent: "#A78BFA",
+      tutor: "#34D399",
+    };
+
+    const handleSend = () => {
+      if (!value.trim() || disabled) return;
+
+      if (process.env.EXPO_OS === "ios") {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
+
+      sendButtonScale.value = withSequence(
+        withSpring(0.8),
+        withSpring(1.1),
+        withSpring(1),
+      );
+
+      Keyboard.dismiss();
+      onSend();
+    };
+
+    const modeColor = MODE_COLORS[mode] ?? COLORS.primary.DEFAULT;
+
+    return (
+      <View
+        style={{
+          paddingHorizontal: 10,
+          paddingVertical: 6,
+          backgroundColor: "rgba(15, 23, 42, 0.98)",
+          borderTopWidth: 1,
+          borderTopColor: "rgba(255,255,255,0.1)",
+        }}
+      >
+        {showContextBanner && (
+          <TouchableOpacity
+            onPress={onContextBannerPress}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              paddingVertical: 7,
+              paddingHorizontal: 12,
+              borderRadius: 12,
+              marginBottom: 8,
+              gap: 6,
+              borderWidth: 1,
+              borderColor: "rgba(139, 92, 246, 0.3)",
+              backgroundColor: "rgba(139, 92, 246, 0.15)",
+            }}
+          >
+            <Sparkles size={16} color={modeColor} />
+            <Text
+              style={{
+                fontFamily: FONTS.secondary,
+                fontSize: 13,
+                fontWeight: "600",
+                flex: 1,
+                color: modeColor,
+              }}
+            >
+              {contextBannerText}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        <View
+          style={[
+            {
+              flexDirection: "row",
+              alignItems: "flex-end",
+              backgroundColor: "rgba(30, 41, 59, 0.8)",
+              borderRadius: 22,
+              paddingLeft: 14,
+              paddingRight: 6,
+              paddingVertical: 4,
+              marginBottom: 4,
+              borderWidth: 1,
+              borderColor: isFocused
+                ? modeColor + "60"
+                : "rgba(255,255,255,0.1)",
+            },
+            disabled && { opacity: 0.5 },
+          ]}
+        >
+          <TextInput
+            ref={textInputRef}
+            style={{
+              flex: 1,
+              fontFamily: FONTS.secondary,
+              fontSize: 14,
+              color: "white",
+              maxHeight: 100,
+              paddingVertical: 6,
+              paddingHorizontal: 6,
+            }}
+            placeholder={placeholder}
+            placeholderTextColor="rgba(255,255,255,0.4)"
+            value={value}
+            onChangeText={onChangeText}
+            multiline
+            maxLength={500}
+            editable={!disabled}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+          />
+
+          <AnimatedTouchable
+            onPress={handleSend}
+            disabled={!value.trim() || disabled}
+            style={[
+              sendAnimatedStyle,
+              {
+                width: 30,
+                height: 30,
+                borderRadius: 15,
+                justifyContent: "center",
+                alignItems: "center",
+                marginRight: 4,
+                backgroundColor:
+                  value.trim() && !disabled
+                    ? modeColor
+                    : "rgba(255,255,255,0.1)",
+              },
+            ]}
+          >
+            <Send
+              size={17}
+              color={
+                value.trim() && !disabled ? "white" : "rgba(255,255,255,0.3)"
+              }
+            />
+          </AnimatedTouchable>
+        </View>
+
+        <Text
+          style={{
+            fontFamily: FONTS.secondary,
+            fontSize: 11,
+            color: "rgba(255,255,255,0.4)",
+            textAlign: "center",
+          }}
+        >
+          Mode{" "}
+          {mode === "parent"
+            ? "Parent"
+            : mode === "tutor"
+              ? "Tuteur"
+              : "Apprentissage"}{" "}
+          • IA active
+        </Text>
+      </View>
+    );
+  },
+);

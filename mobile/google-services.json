@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "897309606433",
+    "project_id": "oumischool-mobile",
+    "storage_bucket": "oumischool-mobile.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:897309606433:android:6ea4c49d09bba763891960",
+        "android_client_info": {
+          "package_name": "com.achrefdev.oumischool"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGPKx7BotsKKLbNxxJwvLN8ArbE1qXfqo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
