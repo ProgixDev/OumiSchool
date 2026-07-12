@@ -78,6 +78,12 @@ export async function getOverviewMetrics() {
     repo.computePlatformSatisfactionRate(),
   ]);
 
+  const classesYesterday =
+    classesScheduledPerDay.length >= 2
+      ? classesScheduledPerDay[classesScheduledPerDay.length - 2].count
+      : 0;
+  const classesTodayTrend = classesToday - classesYesterday;
+
   return {
     users,
     totalTutors,
@@ -89,6 +95,7 @@ export async function getOverviewMetrics() {
     activeSubscriptions,
     sessions,
     classesToday,
+    classesTodayTrend,
     classesScheduledPerDay,
     activeSessions,
     revenueSummary,
@@ -112,6 +119,8 @@ export async function getOverviewMetrics() {
       subjectId: s.subjectId,
       startTime: s.startTime,
       endTime: s.endTime,
+      studentsCount:
+        s.sessionChildren.length > 0 ? s.sessionChildren.length : 1,
     })),
   };
 }

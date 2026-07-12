@@ -19,6 +19,8 @@ export interface AdminParent {
   userId: string;
   firstName: string;
   lastName: string;
+  phone: string | null;
+  location: string | null;
   notes: string | null;
   user: AdminParentUser;
   children: AdminParentChild[];

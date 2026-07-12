@@ -16,6 +16,7 @@ export interface OverviewUpcomingClass {
   subjectId: string | null;
   startTime: string;
   endTime: string;
+  studentsCount: number;
 }
 
 export interface OverviewMetrics {
@@ -25,6 +26,7 @@ export interface OverviewMetrics {
   activeSubscriptions: number;
   sessions: number;
   classesToday: number;
+  classesTodayTrend: number;
   activeSessions: number;
   satisfactionRate: number | null;
   recentActivity: OverviewRecentActivity[];

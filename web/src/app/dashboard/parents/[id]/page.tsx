@@ -12,6 +12,8 @@ import {
   useSuspendParent,
 } from "@/hooks/parents";
 import type { AdminOrder } from "@/hooks/parents/api";
+import { usePlans } from "@/hooks/settings";
+import type { Plan } from "@/hooks/settings";
 import { adaptParent, getPlanMeta, getParentInitials } from "@/lib/parents";
 import { formatCurrency } from "@/lib/utils";
 import type { Parent } from "@/types";
@@ -39,8 +41,14 @@ const PARENT_COLOR = "oklch(0.52 0.14 250)";
 
 // ─── Overview Tab ─────────────────────────────────────────────────────────────
 
-function ParentOverviewTab({ parent }: { parent: Parent }) {
-  const plan = getPlanMeta(parent.planId);
+function ParentOverviewTab({
+  parent,
+  plans,
+}: {
+  parent: Parent;
+  plans: Plan[];
+}) {
+  const plan = getPlanMeta(parent.planId, plans);
 
   return (
     <div className="space-y-6">
@@ -420,8 +428,8 @@ function ParentPaymentsTab({
 
 // ─── Plan Tab ─────────────────────────────────────────────────────────────────
 
-function ParentPlanTab({ parent }: { parent: Parent }) {
-  const plan = getPlanMeta(parent.planId);
+function ParentPlanTab({ parent, plans }: { parent: Parent; plans: Plan[] }) {
+  const plan = getPlanMeta(parent.planId, plans);
 
   if (!plan) {
     return (
@@ -614,6 +622,7 @@ export default function ParentDetailPage({
   const { id } = use(params);
   const { data: parentData, isLoading } = useParentDetail(id);
   const { data: ordersData = [] } = useParentOrders(id);
+  const { data: plans = [] } = usePlans();
   const activateParent = useActivateParent();
   const deactivateParent = useDeactivateParent();
   const suspendParent = useSuspendParent();
@@ -627,7 +636,7 @@ export default function ParentDetailPage({
   }
 
   const currentParent = adaptParent(parentData);
-  const plan = getPlanMeta(currentParent.planId);
+  const plan = getPlanMeta(currentParent.planId, plans);
   const initials = getParentInitials(currentParent.name);
 
   const handleActivate = async () => {
@@ -827,7 +836,7 @@ export default function ParentDetailPage({
             </TabsList>
 
             <TabsContent value="overview">
-              <ParentOverviewTab parent={currentParent} />
+              <ParentOverviewTab parent={currentParent} plans={plans} />
             </TabsContent>
 
             <TabsContent value="children">
@@ -839,7 +848,7 @@ export default function ParentDetailPage({
             </TabsContent>
 
             <TabsContent value="plan">
-              <ParentPlanTab parent={currentParent} />
+              <ParentPlanTab parent={currentParent} plans={plans} />
             </TabsContent>
           </Tabs>
         </div>

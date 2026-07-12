@@ -22,11 +22,13 @@ import {
   useParents,
   useSuspendParent,
 } from "@/hooks/parents";
+import { usePlans } from "@/hooks/settings";
+import type { Plan } from "@/hooks/settings";
 import {
   adaptParent,
   getPlanMeta,
   getParentInitials,
-  PLAN_META,
+  getPlanFilterOptions,
 } from "@/lib/parents";
 import { formatCurrency } from "@/lib/utils";
 import { Parent } from "@/types";
@@ -55,7 +57,7 @@ const PARENT_COLOR = "oklch(0.52 0.14 250)";
 
 // ─── Quick-view modal content ─────────────────────────────────────────────────
 
-function ParentQuickView({ parent }: { parent: Parent }) {
+function ParentQuickView({ parent, plans }: { parent: Parent; plans: Plan[] }) {
   const initials = getParentInitials(parent.name);
 
   return (
@@ -78,7 +80,7 @@ function ParentQuickView({ parent }: { parent: Parent }) {
             <PaymentStatusBadge status={parent.paymentStatus} />
             {parent.planId &&
               (() => {
-                const plan = getPlanMeta(parent.planId);
+                const plan = getPlanMeta(parent.planId, plans);
                 return plan ? (
                   <span
                     className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
@@ -204,7 +206,7 @@ function ParentQuickView({ parent }: { parent: Parent }) {
 
       {parent.planId &&
         (() => {
-          const plan = getPlanMeta(parent.planId);
+          const plan = getPlanMeta(parent.planId, plans);
           if (!plan) return null;
           return (
             <div>
@@ -369,9 +371,10 @@ function ParentActions({
 
 function buildColumns(
   onView: (p: Parent) => void,
-  onActivate?: (p: Parent) => void,
-  onSuspend?: (p: Parent) => void,
-  onDeactivate?: (p: Parent) => void,
+  onActivate: ((p: Parent) => void) | undefined,
+  onSuspend: ((p: Parent) => void) | undefined,
+  onDeactivate: ((p: Parent) => void) | undefined,
+  plans: Plan[],
 ): ColumnDef<Parent>[] {
   return [
     {
@@ -446,7 +449,7 @@ function buildColumns(
       render: (parent) => {
         if (!parent.planId)
           return <span className="text-xs text-muted-foreground">—</span>;
-        const plan = getPlanMeta(parent.planId);
+        const plan = getPlanMeta(parent.planId, plans);
         if (!plan) return null;
         return (
           <span
@@ -500,35 +503,6 @@ function buildColumns(
 
 // ─── Static data ─────────────────────────────────────────────────────────────
 
-const filters = [
-  {
-    key: "status",
-    label: "Statut",
-    options: [
-      { label: "Actif", value: "active" },
-      { label: "Inactif", value: "inactive" },
-      { label: "Suspendu", value: "suspended" },
-    ],
-  },
-  {
-    key: "paymentStatus",
-    label: "Paiement",
-    options: [
-      { label: "Payé", value: "paid" },
-      { label: "En attente", value: "pending" },
-      { label: "En retard", value: "overdue" },
-    ],
-  },
-  {
-    key: "planId",
-    label: "Plan",
-    options: Object.entries(PLAN_META).map(([id, plan]) => ({
-      label: plan.name,
-      value: id,
-    })),
-  },
-];
-
 const defaultFormState: {
   name: string;
   email: string;
@@ -546,6 +520,7 @@ const defaultFormState: {
 export default function ParentsPage() {
   const router = useRouter();
   const { data: parentsData = [], isLoading } = useParents();
+  const { data: plans = [] } = usePlans();
   const createParent = useCreateParent();
   const activateParent = useActivateParent();
   const suspendParent = useSuspendParent();
@@ -554,6 +529,32 @@ export default function ParentsPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [viewParent, setViewParent] = useState<Parent | null>(null);
   const [form, setForm] = useState(defaultFormState);
+
+  const filters = [
+    {
+      key: "status",
+      label: "Statut",
+      options: [
+        { label: "Actif", value: "active" },
+        { label: "Inactif", value: "inactive" },
+        { label: "Suspendu", value: "suspended" },
+      ],
+    },
+    {
+      key: "paymentStatus",
+      label: "Paiement",
+      options: [
+        { label: "Payé", value: "paid" },
+        { label: "En attente", value: "pending" },
+        { label: "En retard", value: "overdue" },
+      ],
+    },
+    {
+      key: "planId",
+      label: "Plan",
+      options: getPlanFilterOptions(plans),
+    },
+  ];
 
   const parents = parentsData.map(adaptParent);
 
@@ -596,6 +597,7 @@ export default function ParentsPage() {
     handleActivate,
     handleSuspend,
     handleDeactivate,
+    plans,
   );
 
   return (
@@ -860,7 +862,7 @@ export default function ParentsPage() {
           },
         }}
       >
-        {viewParent && <ParentQuickView parent={viewParent} />}
+        {viewParent && <ParentQuickView parent={viewParent} plans={plans} />}
       </Modal>
 
       {/* Add Parent Modal */}

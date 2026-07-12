@@ -24,8 +24,10 @@ import {
   adaptParent,
   getPlanMeta,
   getParentInitials,
-  PLAN_META,
+  getPlanFilterOptions,
 } from "@/lib/parents";
+import { usePlans } from "@/hooks/settings";
+import type { Plan } from "@/hooks/settings";
 import { formatCurrency } from "@/lib/utils";
 import { Parent } from "@/types";
 import {
@@ -46,6 +48,7 @@ const SUBSCRIPTION_COLOR = "oklch(0.52 0.14 250)";
 function SubscriptionQuickView({ parentId }: { parentId: string }) {
   const { data: parentData, isLoading } = useParentDetail(parentId);
   const { data: ordersData } = useOrders({ parentId });
+  const { data: plans = [] } = usePlans();
   const parent = parentData ? adaptParent(parentData) : null;
   const orders = ordersData || [];
 
@@ -59,7 +62,7 @@ function SubscriptionQuickView({ parentId }: { parentId: string }) {
 
   if (!parent) return null;
 
-  const plan = parent.planId ? getPlanMeta(parent.planId) : null;
+  const plan = parent.planId ? getPlanMeta(parent.planId, plans) : null;
 
   return (
     <div className="space-y-6">
@@ -360,6 +363,7 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
 
 function buildSubscriptionColumns(
   onView: (p: Parent) => void,
+  plans: Plan[],
 ): ColumnDef<Parent>[] {
   return [
     {
@@ -395,7 +399,7 @@ function buildSubscriptionColumns(
       render: (parent) => {
         if (!parent.planId)
           return <span className="text-xs text-muted-foreground">—</span>;
-        const plan = getPlanMeta(parent.planId);
+        const plan = getPlanMeta(parent.planId, plans);
         if (!plan) return null;
         return (
           <span
@@ -625,27 +629,6 @@ function buildOrderColumns(
   ];
 }
 
-const filters = [
-  {
-    key: "paymentStatus",
-    label: "Paiement",
-    options: [
-      { label: "Payé", value: "paid" },
-      { label: "En attente", value: "pending" },
-      { label: "En retard", value: "overdue" },
-      { label: "Non payé", value: "unpaid" },
-    ],
-  },
-  {
-    key: "planId",
-    label: "Plan",
-    options: Object.entries(PLAN_META).map(([id, plan]) => ({
-      label: plan.name,
-      value: id,
-    })),
-  },
-];
-
 const orderFilters = [
   {
     key: "status",
@@ -663,16 +646,35 @@ const orderFilters = [
 export default function SubscriptionsPage() {
   const { data: parentsData = [], isLoading: parentsLoading } = useParents();
   const { data: ordersData = [], isLoading: ordersLoading } = useAllOrders();
+  const { data: plans = [] } = usePlans();
   const refundMutation = useRefundOrder();
 
   const [viewParent, setViewParent] = useState<Parent | null>(null);
   const [viewOrder, setViewOrder] = useState<PaymentOrder | null>(null);
   const [refundOrder, setRefundOrder] = useState<PaymentOrder | null>(null);
 
+  const filters = [
+    {
+      key: "paymentStatus",
+      label: "Paiement",
+      options: [
+        { label: "Payé", value: "paid" },
+        { label: "En attente", value: "pending" },
+        { label: "En retard", value: "overdue" },
+        { label: "Non payé", value: "unpaid" },
+      ],
+    },
+    {
+      key: "planId",
+      label: "Plan",
+      options: getPlanFilterOptions(plans),
+    },
+  ];
+
   const parents = parentsData.map(adaptParent);
   const orders = ordersData;
 
-  const subscriptionColumns = buildSubscriptionColumns(setViewParent);
+  const subscriptionColumns = buildSubscriptionColumns(setViewParent, plans);
   const orderColumns = buildOrderColumns(setViewOrder, setRefundOrder);
 
   const handleRefund = async () => {

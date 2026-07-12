@@ -1,64 +1,50 @@
 import type { AdminParent } from "@/hooks/parents/api";
-import type { Parent, ParentStatus, PlanId } from "@/types";
+import type { Plan } from "@/hooks/settings";
+import type { Parent, ParentStatus } from "@/types";
 
-export const PLAN_META: Record<
-  PlanId,
-  {
-    name: string;
-    color: string;
-    price: number;
-    description: string;
-    maxChildren: number | null;
-    resourceAccess: boolean;
-    prioritySupport: boolean;
-  }
-> = {
-  starter: {
-    name: "Starter",
-    color: "oklch(0.58 0.16 155)",
-    price: 29,
-    description: "Plan d'entrée pour un enfant.",
-    maxChildren: 1,
-    resourceAccess: true,
-    prioritySupport: false,
-  },
-  family: {
-    name: "Family",
-    color: "oklch(0.62 0.16 80)",
-    price: 59,
-    description: "Plan famille avec plus de flexibilité.",
-    maxChildren: 3,
-    resourceAccess: true,
-    prioritySupport: true,
-  },
-  premium: {
-    name: "Premium",
-    color: "oklch(0.52 0.14 250)",
-    price: 89,
-    description: "Plan avancé avec support prioritaire.",
-    maxChildren: null,
-    resourceAccess: true,
-    prioritySupport: true,
-  },
-  custom: {
-    name: "Custom",
-    color: "oklch(0.68 0.18 20)",
-    price: 0,
-    description: "Plan personnalisé selon les besoins.",
-    maxChildren: null,
-    resourceAccess: true,
-    prioritySupport: true,
-  },
-};
+const PLAN_COLORS = [
+  "oklch(0.58 0.16 155)",
+  "oklch(0.62 0.16 80)",
+  "oklch(0.52 0.14 250)",
+  "oklch(0.68 0.18 20)",
+];
 
-export function getPlanMeta(planId?: PlanId) {
-  return planId ? PLAN_META[planId] : undefined;
+export interface PlanMeta {
+  id: string;
+  name: string;
+  color: string;
+  price: number;
+  description: string;
+  maxChildren: number | null;
+  resourceAccess: boolean;
+  prioritySupport: boolean;
 }
 
-export function normalizePlanId(name?: string | null): PlanId | undefined {
-  if (!name) return undefined;
-  const slug = name.toLowerCase().trim() as PlanId;
-  return slug in PLAN_META ? slug : undefined;
+export function adaptPlanMeta(plan: Plan, index: number): PlanMeta {
+  return {
+    id: plan.id,
+    name: plan.name,
+    color: PLAN_COLORS[index % PLAN_COLORS.length],
+    price: plan.price,
+    description: plan.description ?? "",
+    maxChildren: plan.maxChildren,
+    resourceAccess: plan.includesFreeResources || plan.includesPaidResources,
+    prioritySupport: plan.hasPrioritySupport,
+  };
+}
+
+export function getPlanMeta(
+  planId: string | null | undefined,
+  plans: Plan[],
+): PlanMeta | undefined {
+  if (!planId) return undefined;
+  const index = plans.findIndex((p) => p.id === planId);
+  if (index === -1) return undefined;
+  return adaptPlanMeta(plans[index], index);
+}
+
+export function getPlanFilterOptions(plans: Plan[]) {
+  return plans.map((p) => ({ label: p.name, value: p.id }));
 }
 
 export function calculateAge(dateOfBirth: string | null): number {
@@ -81,14 +67,13 @@ export function adaptParent(parent: AdminParent): Parent {
       : normalizedStatus === "SUSPENDED"
         ? "suspended"
         : "inactive";
-  const planId = normalizePlanId(parent.subscription?.plan?.name);
 
   return {
     id: parent.id,
     name: `${parent.firstName} ${parent.lastName}`.trim(),
     email: parent.user.email,
-    phone: "—" as const,
-    location: "—" as const,
+    phone: parent.phone ?? "—",
+    location: parent.location ?? "—",
     status,
     children: parent.children.map((child) => ({
       name: child.name,
@@ -101,7 +86,7 @@ export function adaptParent(parent: AdminParent): Parent {
       month: "short",
       year: "numeric",
     }),
-    planId,
+    planId: parent.planId,
     notes: parent.notes ?? "",
     totalPayments: parent.totalPayments,
     monthlyFee: parent.monthlyFee ?? undefined,

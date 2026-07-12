@@ -197,18 +197,6 @@ export interface Tutor {
 
 export type ParentStatus = "active" | "inactive" | "suspended";
 export type PaymentStatus = "paid" | "unpaid" | "overdue" | "pending";
-export type PlanId = "starter" | "family" | "premium" | "custom";
-
-export interface ParentPlan {
-  id: PlanId;
-  name: string;
-  price: number;
-  color: string;
-  maxChildren: number | null;
-  resourceAccess: boolean;
-  prioritySupport: boolean;
-  description: string;
-}
 
 export interface Child {
   name: string;
@@ -227,7 +215,7 @@ export interface Parent {
   children: Child[];
   paymentStatus: PaymentStatus;
   joinedDate: string;
-  planId?: PlanId;
+  planId: string | null;
   notes?: string;
   totalPayments?: number;
   lastPaymentDate?: string;

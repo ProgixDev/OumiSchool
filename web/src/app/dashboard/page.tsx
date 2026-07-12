@@ -3,6 +3,7 @@
 import { InfoCard, InfoCardContainer } from "@/components/ui/info-card";
 import { useOverviewMetrics } from "@/hooks/overview";
 import { api } from "@/lib/api-client";
+import { useAuthStore } from "@/store/auth";
 import { useQuery } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -84,6 +85,25 @@ export default function DashboardPage() {
     queryKey: ["subjects"],
     queryFn: () => api.get<SubjectOption[]>("/subjects"),
   });
+  const { data: health, isError: healthError } = useQuery({
+    queryKey: ["health"],
+    queryFn: () => api.get<{ status: string }>("/health"),
+    refetchInterval: 60_000,
+    retry: false,
+  });
+  const isHealthy = !healthError && health?.status === "ok";
+  const user = useAuthStore((s) => s.user);
+  const displayName =
+    user?.firstName || user?.name || user?.email?.split("@")[0] || "Admin";
+  const todayLabel = (() => {
+    const raw = new Date().toLocaleDateString("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  })();
   const subjectNameById = new Map(
     subjects.map((subject) => [subject.id, subject.name]),
   );
@@ -101,26 +121,26 @@ export default function DashboardPage() {
         metrics?.satisfactionRate != null
           ? `${metrics.satisfactionRate.toFixed(0)}%`
           : "—",
-      trend: "+2%",
-      up: true,
     },
     {
       label: "Cours aujourd\u2019hui",
       value: metrics?.classesToday?.toString() ?? "—",
-      trend: "+4",
-      up: true,
+      trend:
+        metrics?.classesTodayTrend != null
+          ? `${metrics.classesTodayTrend > 0 ? "+" : ""}${metrics.classesTodayTrend}`
+          : undefined,
+      up:
+        metrics?.classesTodayTrend != null
+          ? metrics.classesTodayTrend >= 0
+          : undefined,
     },
     {
       label: "Approbations en attente",
       value: metrics?.pendingApprovals?.toString() ?? "—",
-      trend: "-3",
-      up: false,
     },
     {
       label: "Sessions actives",
       value: metrics?.activeSessions?.toString() ?? "—",
-      trend: "+11",
-      up: true,
     },
   ];
 
@@ -165,7 +185,7 @@ export default function DashboardPage() {
           day: "2-digit",
           month: "short",
         }),
-        students: 1,
+        students: item.studentsCount,
         color: upcomingColors[index % upcomingColors.length],
       }))
     : [];
@@ -179,23 +199,37 @@ export default function DashboardPage() {
             Tableau de bord
           </h1>
           <p className="text-xs text-muted-foreground">
-            Jeudi, 20 février 2026 — Bienvenue, Admin
+            {todayLabel} — Bienvenue, {displayName}
           </p>
         </div>
         <div className="flex items-center gap-2.5">
           <div
             className="flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium"
-            style={{
-              background: "oklch(0.95 0.018 155)",
-              borderColor: "oklch(0.85 0.06 155)",
-              color: "oklch(0.42 0.12 155)",
-            }}
+            style={
+              isHealthy
+                ? {
+                    background: "oklch(0.95 0.018 155)",
+                    borderColor: "oklch(0.85 0.06 155)",
+                    color: "oklch(0.42 0.12 155)",
+                  }
+                : {
+                    background: "oklch(0.96 0.025 20)",
+                    borderColor: "oklch(0.88 0.08 20)",
+                    color: "oklch(0.48 0.16 20)",
+                  }
+            }
           >
             <span
               className="h-1.5 w-1.5 rounded-full"
-              style={{ background: "oklch(0.58 0.16 155)" }}
+              style={{
+                background: isHealthy
+                  ? "oklch(0.58 0.16 155)"
+                  : "oklch(0.62 0.16 20)",
+              }}
             />
-            Tous les systèmes opérationnels
+            {isHealthy
+              ? "Tous les systèmes opérationnels"
+              : "Problème de connexion au serveur"}
           </div>
         </div>
       </header>
@@ -248,23 +282,25 @@ export default function DashboardPage() {
                   <span className="text-2xl font-bold text-foreground">
                     {m.value}
                   </span>
-                  <span
-                    className="stat-pill"
-                    style={
-                      m.up
-                        ? {
-                            background: "oklch(0.95 0.018 155)",
-                            color: "oklch(0.42 0.12 155)",
-                          }
-                        : {
-                            background: "oklch(0.96 0.025 20)",
-                            color: "oklch(0.48 0.16 20)",
-                          }
-                    }
-                  >
-                    <TrendingUp className="h-3 w-3" />
-                    {m.trend}
-                  </span>
+                  {"trend" in m && m.trend !== undefined && (
+                    <span
+                      className="stat-pill"
+                      style={
+                        m.up
+                          ? {
+                              background: "oklch(0.95 0.018 155)",
+                              color: "oklch(0.42 0.12 155)",
+                            }
+                          : {
+                              background: "oklch(0.96 0.025 20)",
+                              color: "oklch(0.48 0.16 20)",
+                            }
+                      }
+                    >
+                      <TrendingUp className="h-3 w-3" />
+                      {m.trend}
+                    </span>
+                  )}
                 </div>
               </div>
             ))}

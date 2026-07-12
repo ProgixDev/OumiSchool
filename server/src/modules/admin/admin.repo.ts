@@ -149,6 +149,7 @@ export function findUpcomingClasses(limit = 5) {
     include: {
       tutor: { include: { user: true } },
       child: true,
+      sessionChildren: true,
     },
     orderBy: { startTime: "asc" },
     take: limit,
